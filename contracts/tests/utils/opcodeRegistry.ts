@@ -3,9 +3,10 @@ import * as path from 'path'
 import { Slice } from '@ton/core'
 import { setupGenBindings } from '../../testing/helpers/common/setupGenBindings'
 
-// Generated bindings: the published contracts plus the test-only ones.
+// Generated bindings: the published packages plus the test-only ones.
 const GEN_DIRS = [
-  path.resolve(__dirname, '../../wrappers/gen'),
+  path.resolve(__dirname, '../../../packages/ton-ccip-contracts/src/bindings'),
+  path.resolve(__dirname, '../../../packages/ton-mcms-contracts/src/bindings'),
   path.resolve(__dirname, '../../testing/wrappers'),
 ]
 
@@ -52,7 +53,7 @@ let names: Map<number, Set<string>> | undefined
 
 /**
  * Builds a map of 32-bit opcode prefix -> candidate decoders, by scanning every generated
- * wrapper under `wrappers/gen` and `testing/wrappers` for structs with a `PREFIX` + `fromSlice`. This means new
+ * binding in the published packages and under `testing/wrappers` for structs with a `PREFIX` + `fromSlice`. This means new
  * contracts or regenerated bindings are picked up automatically without touching this file.
  *
  * The same struct is often redeclared per-contract-file (e.g. `OnRamp_Send` appears in both

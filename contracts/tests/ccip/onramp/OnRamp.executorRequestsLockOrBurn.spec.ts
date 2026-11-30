@@ -1,9 +1,9 @@
 import { Address, beginCell, Sender, toNano } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import * as or from '../../../wrappers/gen/ccip/OnRamp'
-import * as rt from '../../../wrappers/gen/ccip/Router'
-import * as ex from '../../../wrappers/gen/ccip/CCIPSendExecutor'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import * as ex from '@chainlink/ton-ccip-contracts/bindings/CCIPSendExecutor'
 import * as dep from '../../../testing/helpers/lib/Deployable'
 import * as bouncer from '../../../testing/helpers/mock/Bouncer'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'

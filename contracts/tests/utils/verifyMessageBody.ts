@@ -1,7 +1,7 @@
 import { Cell, Slice } from '@ton/core'
 import * as manualJettonWallet from '../../testing/helpers/jetton/JettonWallet'
-import * as jetton from '../../wrappers/gen/ccip/cct/JettonWallet'
-import * as rt from '../../wrappers/gen/ccip/Router'
+import * as jetton from '@chainlink/ton-ccip-contracts/bindings/cct/JettonWallet'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import { CellCodec } from '../../testing/helpers/common/setupGenBindings'
 
 export function verifyBodyMessage<T>(

@@ -12,7 +12,7 @@
   ],
   "scripts": {
     "bp": "blueprint",
-    "start": "blueprint run",
+    "start": "NODE_OPTIONS=\"--require ./scripts/workspacePaths.js\" blueprint run",
     "clean": "[ -d build ] && rm -rf build || true",
     "build-only": "acton build && yarn build:adapt-acton-artifacts",
     "build": "yarn clean && acton build && yarn build:adapt-acton-artifacts && yarn build:pin-artifacts && yarn generate-pkg",

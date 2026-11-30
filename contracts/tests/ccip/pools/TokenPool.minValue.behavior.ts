@@ -6,7 +6,7 @@ import {
   TokenPool_LockOrBurnInV1,
   TokenPool_Transfer,
   TokenPool_TransferDetails,
-} from '../../../wrappers/gen/ccip/pools/TokenPool'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
 import { TokenPoolBehaviorContext, deliveryTo, releaseRequest } from './TokenPool.behavior'
 import { CCIPNamespace } from '../../../testing/helpers/ccip/NameSpace'
 

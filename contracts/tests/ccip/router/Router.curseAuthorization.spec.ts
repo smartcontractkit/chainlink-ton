@@ -5,7 +5,7 @@ import { LogTypes } from '../../../testing/helpers/ccip/Logs'
 import { assertLog } from '../../Logs'
 import * as coverage from '../../coverage/coverage'
 
-import * as rt from '../../../wrappers/gen/ccip/Router'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import {
   CURSE_ROLE,
   UNCURSE_ROLE,

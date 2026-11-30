@@ -6,7 +6,7 @@ import * as coverage from '../../coverage/coverage'
 
 import * as ocr from '../../../testing/helpers/lib/ocr/MultiOCR3Base'
 
-import * as of from '../../../wrappers/gen/ccip/OffRamp'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
 
 import * as s from './OffRamp.Setup'
 

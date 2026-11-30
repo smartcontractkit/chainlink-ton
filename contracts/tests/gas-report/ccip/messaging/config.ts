@@ -3,7 +3,7 @@ import { Cell, beginCell } from '@ton/core'
 import { asSnakedCell } from '../../../../testing/helpers/common/utils'
 import { testSnakeData } from '../../../utils/snakeData'
 
-import * as rt from '../../../../wrappers/gen/ccip/Router'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 
 // `MaxDataBytes` of the FeeQuoter dest chain config TON lanes are deployed with
 // (deployment/ccip/1_6_0/sequences/connect_chains.go).

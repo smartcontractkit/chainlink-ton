@@ -9,7 +9,7 @@ import {
   SendMode,
 } from '@ton/core'
 
-import * as of from '../../../wrappers/gen/ccip/OffRamp'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
 
 export type FiredrillOffRampStorage = {
   id: bigint

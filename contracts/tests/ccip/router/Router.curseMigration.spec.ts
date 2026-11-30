@@ -1,7 +1,7 @@
 import { toNano, beginCell, contractAddress } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import * as rt from '../../../wrappers/gen/ccip/Router'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import {
   CURSE_ROLE,
   UNCURSE_ROLE,

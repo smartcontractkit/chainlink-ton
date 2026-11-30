@@ -9,7 +9,7 @@ import {
   FiredrillOffRampStorage,
 } from '../../testing/helpers/firedrill/FiredrillOffRamp'
 import { FiredrillEntrypoint } from '../../testing/helpers/firedrill/FiredrillEntrypoint'
-import * as rt from '../../wrappers/gen/ccip/Router'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import * as CrossChainAddressCodec from '../../testing/helpers/ccip/CrossChainAddressCodec'
 
 import { generateRandomContractId } from '../../testing/helpers/common/utils'

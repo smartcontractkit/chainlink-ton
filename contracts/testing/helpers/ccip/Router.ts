@@ -3,7 +3,7 @@ import { Address, beginCell, Builder, Cell, toNano } from '@ton/core'
 import { crc32 } from 'zlib'
 import { errorCode, facilityId } from '../common/wrapperUtils'
 import { contractCode } from '../common/codeLoader'
-import * as rt from '../../../wrappers/gen/ccip/Router'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import { asSnakedCell } from '../common/utils'
 import { Costs as RegistryCosts } from './TokenAdminRegistry'
 

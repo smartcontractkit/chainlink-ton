@@ -4,9 +4,9 @@ import { randomAddress } from '@ton/test-utils'
 
 import * as coverage from '../../coverage/coverage'
 
-import * as or from '../../../wrappers/gen/ccip/OnRamp'
-import * as rt from '../../../wrappers/gen/ccip/Router'
-import * as sx from '../../../wrappers/gen/ccip/CCIPSendExecutor'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import * as sx from '@chainlink/ton-ccip-contracts/bindings/CCIPSendExecutor'
 import * as deployable from '../../../testing/helpers/lib/Deployable'
 import { setup } from './OnRamp.Setup'
 import { NATIVE_GRAM } from '../../../testing/helpers/common/utils'

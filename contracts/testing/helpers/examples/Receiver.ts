@@ -4,7 +4,7 @@ import { crc32 } from 'zlib'
 import { errorCode, facilityId } from '../common/wrapperUtils'
 import { contractCode } from '../common/codeLoader'
 
-import * as receiver from '../../../wrappers/gen/ccip/Receiver'
+import * as receiver from '@chainlink/ton-ccip-contracts/bindings/lib/Receiver'
 
 export const FACILITY_NAME = 'link.chain.ton.ccip.test.Receiver'
 export const FACILITY_ID = facilityId(crc32(FACILITY_NAME))

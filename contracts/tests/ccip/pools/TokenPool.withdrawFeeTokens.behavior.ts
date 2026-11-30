@@ -7,10 +7,10 @@ import {
   JettonWithdrawable_Withdraw,
   JettonWithdrawable_WithdrawFeeTransfer,
   TokenPool,
-} from '../../../wrappers/gen/ccip/pools/TokenPool'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
 import { JettonMinter, JettonWallet } from '../../../testing/helpers/examples/jetton'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
-import * as da from '../../../wrappers/gen/ccip/DepositAccount'
+import * as da from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
 import { sendMessageAsync, captureAccountChanges } from '../../utils/sendInternalMessage'
 
 // ———————————————————————————————————————————————————————————————————————————————

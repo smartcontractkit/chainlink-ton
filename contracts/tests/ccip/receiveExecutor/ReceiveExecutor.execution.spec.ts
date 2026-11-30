@@ -12,11 +12,11 @@ import { crc32 } from 'zlib'
 import { generateRandomTonAddress } from '../../../testing/helpers/common/utils'
 import * as coverage from '../../coverage/coverage'
 
-import * as of from '../../../wrappers/gen/ccip/OffRamp'
-import * as rx from '../../../wrappers/gen/ccip/ReceiveExecutor'
-import { TransferNotificationForRecipient } from '../../../wrappers/gen/ccip/pools/TokenPool'
-import { Jetton_ForwardPayloadWrap } from '../../../wrappers/gen/ccip/DepositAccount'
-import { JettonLockBox_Withdraw } from '../../../wrappers/gen/ccip/pools/JettonLockBox'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
+import * as rx from '@chainlink/ton-ccip-contracts/bindings/ReceiveExecutor'
+import { TransferNotificationForRecipient } from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
+import { Jetton_ForwardPayloadWrap } from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
+import { JettonLockBox_Withdraw } from '@chainlink/ton-ccip-contracts/bindings/pool/JettonLockBox'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import {
   createTestMessage,

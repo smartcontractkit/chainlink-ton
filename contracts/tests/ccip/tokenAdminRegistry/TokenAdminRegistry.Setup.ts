@@ -6,8 +6,8 @@ import { Blockchain, BlockchainTransaction, SandboxContract, TreasuryContract } 
 import { generateRandomContractId } from '../../../testing/helpers/common/utils'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import * as namespace from '../../../testing/helpers/ccip/NameSpace'
-import * as tar from '../../../wrappers/gen/ccip/TokenAdminRegistry'
-import * as tare from '../../../wrappers/gen/ccip/TokenAdminRegistryEntry'
+import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
+import * as tare from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistryEntry'
 import { ContractCoverageConfig } from '../../coverage/coverage'
 
 type Result = { transactions: BlockchainTransaction[] }

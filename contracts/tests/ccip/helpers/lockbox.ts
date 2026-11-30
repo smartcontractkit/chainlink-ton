@@ -7,7 +7,7 @@ import {
   AccessControl_Data,
   JettonLockBox,
   JettonLockBox_Init,
-} from '../../../wrappers/gen/ccip/pools/JettonLockBox'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/JettonLockBox'
 import { ContractClient as AccessControlClient } from '../../../testing/helpers/lib/access/AccessControl'
 
 // Role constants on the JettonLockBox RBAC.

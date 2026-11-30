@@ -16,7 +16,7 @@ import * as ownable2StepSpec from '../../lib/access/Ownable2StepSpec'
 
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { deployLegacyOffRampContract, deployOffRampContract } from './OffRamp.Setup'
-import * as of from '../../../wrappers/gen/ccip/OffRamp'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
 import * as ofManual from '../../../testing/helpers/ccip/OffRamp'
 import { generateMockTonAddress, ZERO_ADDRESS } from '../../../testing/helpers/common/utils'
 import { errorCode, facilityId } from '../../../testing/helpers/common/wrapperUtils'

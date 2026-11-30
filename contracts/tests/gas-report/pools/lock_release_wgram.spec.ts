@@ -12,12 +12,15 @@ import {
   TokenPool_AdminConfig,
   TokenPool_DynamicConfig,
   TokenPool_LocalPolicy,
-} from '../../../wrappers/gen/ccip/pools/TokenPool'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
 import {
   JettonClient,
   LockReleaseLockboxTokenPool,
-} from '../../../wrappers/gen/ccip/pools/LockReleaseLockboxTokenPool'
-import { JettonLockBox, AccessControl_Data } from '../../../wrappers/gen/ccip/pools/JettonLockBox'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/LockReleaseLockboxTokenPool'
+import {
+  JettonLockBox,
+  AccessControl_Data,
+} from '@chainlink/ton-ccip-contracts/bindings/pool/JettonLockBox'
 import { ContractClient as AccessControlClient } from '../../../testing/helpers/lib/access/AccessControl'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { deployCctHarness } from '../harness'

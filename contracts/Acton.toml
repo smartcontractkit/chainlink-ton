@@ -5,57 +5,57 @@ version = "1.6.2"
 license = "see LICENSE in LICENSE"
 
 [wrappers.typescript]
-output-dir = "wrappers/gen"
+output-dir = "../packages"
 
 # CCIP contracts
 
 [contracts.Router]
 display-name = "link.chain.ton.ccip.Router"
 src = "contracts/ccip/router/contract.tolk"
-domain = "ccip"
+domain = "ton-ccip-contracts/src/bindings"
 depends = ["Deployable", "DepositAccount"]
 
 [contracts.OnRamp]
 display-name = "link.chain.ton.ccip.OnRamp"
 src = "contracts/ccip/onramp/contract.tolk"
-domain = "ccip"
+domain = "ton-ccip-contracts/src/bindings"
 depends = ["Deployable", "CCIPSendExecutor"]
 
 [contracts.OffRamp]
 display-name = "link.chain.ton.ccip.OffRamp"
 src = "contracts/ccip/offramp/contract.tolk"
-domain = "ccip"
+domain = "ton-ccip-contracts/src/bindings"
 depends = ["Deployable", "MerkleRoot", "ReceiveExecutor"]
 
 [contracts.FeeQuoter]
 display-name = "link.chain.ton.ccip.FeeQuoter"
 src = "contracts/ccip/fee_quoter/contract.tolk"
-domain = "ccip"
+domain = "ton-ccip-contracts/src/bindings"
 depends = []
 
 
 [contracts.CCIPSendExecutor]
 display-name = "link.chain.ton.ccip.CCIPSendExecutor"
 src = "contracts/ccip/ccipsend_executor/contract.tolk"
-domain = "ccip"
+domain = "ton-ccip-contracts/src/bindings"
 depends = ["Deployable", "DepositAccount"]
 
 [contracts.DepositAccount]
 display-name = "link.chain.ton.ccip.account.DepositAccount"
 src = "contracts/ccip/accounts/deposit/contract.tolk"
-domain = "ccip"
+domain = "ton-ccip-contracts/src/bindings/account"
 depends = []
 
 [contracts.ReceiveExecutor]
 display-name = "link.chain.ton.ccip.ReceiveExecutor"
 src = "contracts/ccip/receive_executor/contract.tolk"
-domain = "ccip"
+domain = "ton-ccip-contracts/src/bindings"
 depends = []
 
 [contracts.MerkleRoot]
 display-name = "link.chain.ton.ccip.MerkleRoot"
 src = "contracts/ccip/merkle_root/contract.tolk"
-domain = "ccip"
+domain = "ton-ccip-contracts/src/bindings"
 depends = []
 
 # CCIP Libraries
@@ -75,7 +75,7 @@ depends = []
 display-name = "link.chain.ton.ccip.lib.Receiver"
 src = "contracts/test/mock/bouncer.boc"
 types = "contracts/ccip/lib/client/receiver/CCIPReceiver.tolk"
-domain = "ccip"
+domain = "ton-ccip-contracts/src/bindings/lib"
 depends = []
 
 
@@ -94,13 +94,13 @@ output-dir = "testing/wrappers/ccip"
 [contracts.JettonMinter]
 display-name = "link.chain.ton.ccip.cct.JettonMinter"
 src = "contracts/ccip/cct/JettonMinter.tolk"
-domain = "ccip/cct"
+domain = "ton-ccip-contracts/src/bindings/cct"
 depends = []
 
 [contracts.JettonWallet]
 display-name = "link.chain.ton.ccip.cct.JettonWallet"
 src = "contracts/ccip/cct/JettonWallet.tolk"
-domain = "ccip/cct"
+domain = "ton-ccip-contracts/src/bindings/cct"
 depends = []
 
 # Stub for the TokenPool library. Do not deploy.
@@ -108,25 +108,25 @@ depends = []
 display-name = "link.chain.ton.ccip.pool.TokenPool"
 src = "contracts/test/mock/bouncer.boc"
 types = "contracts/ccip/pools/TokenPool.tolk"
-domain = "ccip/pools"
+domain = "ton-ccip-contracts/src/bindings/pool"
 depends = ["Deployable"]
 
 [contracts.JettonLockBox]
 display-name = "link.chain.ton.ccip.pool.JettonLockBox"
 src = "contracts/ccip/pools/lockbox/JettonLockBox.tolk"
-domain = "ccip/pools"
+domain = "ton-ccip-contracts/src/bindings/pool"
 depends = []
 
 [contracts.BurnMintTokenPool]
 display-name = "link.chain.ton.ccip.pool.BurnMintTokenPool"
 src = "contracts/ccip/pools/burn_mint/contract.tolk"
-domain = "ccip/pools"
+domain = "ton-ccip-contracts/src/bindings/pool"
 depends = ["Deployable"]
 
 [contracts.LockReleaseLockboxTokenPool]
 display-name = "link.chain.ton.ccip.pool.LockReleaseLockboxTokenPool"
 src = "contracts/ccip/pools/lock_release_lockbox/contract.tolk"
-domain = "ccip/pools"
+domain = "ton-ccip-contracts/src/bindings/pool"
 depends = ["Deployable"]
 
 [contracts.MockAdvancedPoolHooks]
@@ -140,13 +140,13 @@ output-dir = "testing/wrappers/ccip"
 [contracts.TokenAdminRegistry]
 display-name = "link.chain.ton.ccip.TokenAdminRegistry"
 src = "contracts/ccip/token_admin_registry/contract.tolk"
-domain = "ccip"
+domain = "ton-ccip-contracts/src/bindings"
 depends = ["TokenAdminRegistryEntry", "Deployable"]
 
 [contracts.TokenAdminRegistryEntry]
 display-name = "link.chain.ton.ccip.TokenAdminRegistryEntry"
 src = "contracts/ccip/token_admin_registry_entry/contract.tolk"
-domain = "ccip"
+domain = "ton-ccip-contracts/src/bindings"
 depends = []
 
 [contracts.UpgradeTarget]
@@ -160,13 +160,13 @@ output-dir = "testing/wrappers/ccip"
 [contracts.Timelock]
 display-name = "link.chain.ton.mcms.Timelock"
 src = "contracts/mcms/rbac_timelock.tolk"
-domain = "mcms"
+domain = "ton-mcms-contracts/src/bindings"
 depends = []
 
 [contracts.MCMS]
 display-name = "link.chain.ton.mcms.MCMS"
 src = "contracts/mcms/mcms.tolk"
-domain = "mcms"
+domain = "ton-mcms-contracts/src/bindings"
 depends = []
 
 # Testing wrappers

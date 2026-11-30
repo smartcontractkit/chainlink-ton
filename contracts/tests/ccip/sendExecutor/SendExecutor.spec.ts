@@ -17,7 +17,7 @@ import { NATIVE_GRAM } from '../../../testing/helpers/common/utils'
 
 import { setup as ccipSendExecutor, sendDeployOnBlockchain, setup } from './SendExecutor.Setup'
 import * as TypeAndVersionSpec from '../../lib/versioning/TypeAndVersionSpec'
-import * as sx from '../../../wrappers/gen/ccip/CCIPSendExecutor'
+import * as sx from '@chainlink/ton-ccip-contracts/bindings/CCIPSendExecutor'
 import { Costs } from '../../../testing/helpers/ccip/Router'
 import {
   FACILITY_NAME,
@@ -25,9 +25,9 @@ import {
   FACILITY_ID,
   ERROR_CODE,
 } from '../../../testing/helpers/ccip/CCIPSendExecutor'
-import * as or from '../../../wrappers/gen/ccip/OnRamp'
-import * as tp from '../../../wrappers/gen/ccip/pools/TokenPool'
-import * as fq from '../../../wrappers/gen/ccip/FeeQuoter'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import * as tp from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
+import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
 import * as dep from '../../../testing/helpers/lib/Deployable'
 import * as bouncer from '../../../testing/helpers/mock/Bouncer'
 

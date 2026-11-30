@@ -20,10 +20,10 @@ import {
   JettonWithdrawable_Withdraw,
   JettonWithdrawable_WithdrawFeeTransfer,
   AccessControl_RoleData,
-} from '../../../wrappers/gen/ccip/pools/JettonLockBox'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/JettonLockBox'
 import { ContractClient as AccessControlClient } from '../../../testing/helpers/lib/access/AccessControl'
-import { TransferNotificationForRecipient } from '../../../wrappers/gen/ccip/pools/TokenPool'
-import { AskToTransfer } from '../../../wrappers/gen/ccip/pools/LockReleaseLockboxTokenPool'
+import { TransferNotificationForRecipient } from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
+import { AskToTransfer } from '@chainlink/ton-ccip-contracts/bindings/pool/LockReleaseLockboxTokenPool'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { MIN_VALUE } from '../../utils/minValue'
 

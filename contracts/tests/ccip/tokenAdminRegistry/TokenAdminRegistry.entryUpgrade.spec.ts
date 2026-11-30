@@ -5,8 +5,8 @@ import { Blockchain } from '@ton/sandbox'
 
 import * as coverage from '../../coverage/coverage'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
-import * as tar from '../../../wrappers/gen/ccip/TokenAdminRegistry'
-import * as tare from '../../../wrappers/gen/ccip/TokenAdminRegistryEntry'
+import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
+import * as tare from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistryEntry'
 import { UpgradeTarget } from '../../../testing/wrappers/ccip/UpgradeTarget'
 import {
   Costs,

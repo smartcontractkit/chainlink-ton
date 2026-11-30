@@ -13,7 +13,7 @@ import {
 import { JettonOpcodes } from './constants'
 import { CellCodec } from '../common/wrapperUtils'
 import { CellCodec as GenCellCodec } from '../common/setupGenBindings'
-import * as jetton from '../../../wrappers/gen/ccip/cct/JettonWallet'
+import * as jetton from '@chainlink/ton-ccip-contracts/bindings/cct/JettonWallet'
 
 export type JettonWalletConfig = {
   ownerAddress: Address

@@ -19,7 +19,7 @@ import {
   TokenPool_ReleaseOrMintInV1,
   TokenPool_Transfer,
   TokenPool_TransferDetails,
-} from '../../../wrappers/gen/ccip/pools/TokenPool'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
 import * as CrossChainAddressCodec from '../../../testing/helpers/ccip/CrossChainAddressCodec'
 import { CctHarnessContract } from '../harness'
 import { vmGasUsed } from '../token/gas'

@@ -80,7 +80,7 @@ compatibility, authorization, or broader lint safety.
 
 ## Bindings
 
-Generated TypeScript wrappers live under `contracts/wrappers/gen` (published contracts) and
+Generated TypeScript bindings live under `packages/*/src/bindings` (published) and
 `contracts/testing/wrappers` (test-only contracts). They are generated from Tolk and are not
 manually edited. Hand-written test code lives in `contracts/testing/helpers`.
 

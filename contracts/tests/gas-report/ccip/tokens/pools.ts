@@ -5,11 +5,11 @@ import '@ton/test-utils'
 import { generateRandomContractId } from '../../../../testing/helpers/common/utils'
 import { contractCode } from '../../../../testing/helpers/common/codeLoader'
 import { createEmptyCursePolicy } from '../../../../testing/helpers/ccip/Router'
-import * as cct from '../../../../wrappers/gen/ccip/cct/JettonMinter'
-import * as tp from '../../../../wrappers/gen/ccip/pools/TokenPool'
-import * as bmp from '../../../../wrappers/gen/ccip/pools/BurnMintTokenPool'
-import * as lrp from '../../../../wrappers/gen/ccip/pools/LockReleaseLockboxTokenPool'
-import { JettonLockBox } from '../../../../wrappers/gen/ccip/pools/JettonLockBox'
+import * as cct from '@chainlink/ton-ccip-contracts/bindings/cct/JettonMinter'
+import * as tp from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
+import * as bmp from '@chainlink/ton-ccip-contracts/bindings/pool/BurnMintTokenPool'
+import * as lrp from '@chainlink/ton-ccip-contracts/bindings/pool/LockReleaseLockboxTokenPool'
+import { JettonLockBox } from '@chainlink/ton-ccip-contracts/bindings/pool/JettonLockBox'
 import {
   buildJettonLockBox,
   grantLockBoxOperatorRole,

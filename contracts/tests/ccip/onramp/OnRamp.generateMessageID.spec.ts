@@ -7,11 +7,11 @@ import { testSnakeData } from '../../utils/snakeData'
 import * as coverage from '../../coverage/coverage'
 import EVM_ADDRESS from '../../utils/evmAddress'
 
-import * as or from '../../../wrappers/gen/ccip/OnRamp'
-import * as ex from '../../../wrappers/gen/ccip/CCIPSendExecutor'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import * as ex from '@chainlink/ton-ccip-contracts/bindings/CCIPSendExecutor'
 import * as dep from '../../../testing/helpers/lib/Deployable'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
-import * as on from '../../../wrappers/gen/ccip/OnRamp'
+import * as on from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
 import generateMessageID, {
   getMetadataHash,
 } from '../../../testing/helpers/ccip/onramp/generateMessageID'

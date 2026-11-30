@@ -7,9 +7,9 @@ import { assertLog } from '../../Logs'
 import * as coverage from '../../coverage/coverage'
 import { LogTypes } from '../../../testing/helpers/ccip/Logs'
 
-import * as rt from '../../../wrappers/gen/ccip/Router'
-import * as or from '../../../wrappers/gen/ccip/OnRamp'
-import * as fq from '../../../wrappers/gen/ccip/FeeQuoter'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
 import * as Setup from './Router.Setup'
 import { ChainSelectors } from '../../utils/Selectors'
 

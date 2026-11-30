@@ -3,10 +3,10 @@ import { Address, Cell, toNano } from '@ton/core'
 import '@ton/test-utils'
 
 import { offRampRetains } from '../offRampRetains'
-import * as of from '../../../../wrappers/gen/ccip/OffRamp'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
 import { Costs } from '../../../../testing/helpers/ccip/OffRamp'
-import * as rt from '../../../../wrappers/gen/ccip/Router'
-import * as tp from '../../../../wrappers/gen/ccip/pools/TokenPool'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import * as tp from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
 import generateMessageID from '../../../../testing/helpers/ccip/offramp/generateMessageID'
 import {
   getDefaultMetadataHash,

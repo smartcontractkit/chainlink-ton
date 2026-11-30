@@ -1,6 +1,6 @@
 import * as c from '@ton/core'
 import { uint8ArrayToBigInt } from '../../common/utils'
-import * as on from '../../../../wrappers/gen/ccip/OnRamp'
+import * as on from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
 
 export function getMetadataHash(
   sourceChainSelector: bigint,

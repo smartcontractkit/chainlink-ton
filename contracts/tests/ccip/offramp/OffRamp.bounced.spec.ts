@@ -17,9 +17,9 @@ import { TolkError } from '../../utils/tvmErrors'
 import { ChainSelectors } from '../../utils/Selectors'
 import generateMessageID from '../../../testing/helpers/ccip/offramp/generateMessageID'
 
-import * as of from '../../../wrappers/gen/ccip/OffRamp'
-import * as fq from '../../../wrappers/gen/ccip/FeeQuoter'
-import * as rx from '../../../wrappers/gen/ccip/ReceiveExecutor'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
+import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
+import * as rx from '@chainlink/ton-ccip-contracts/bindings/ReceiveExecutor'
 
 import * as CCIPLogs from '../../../testing/helpers/ccip/Logs'
 

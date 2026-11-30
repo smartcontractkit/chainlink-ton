@@ -1,7 +1,7 @@
 import { Address } from '@ton/core'
-import * as rt from '../../../../wrappers/gen/ccip/Router'
-import * as onr from '../../../../wrappers/gen/ccip/OnRamp'
-import * as fq from '../../../../wrappers/gen/ccip/FeeQuoter'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import * as onr from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
 import { Blockchain } from '@ton/sandbox'
 
 // Gets the validated fee for a CCIPSend message with off-chain getters

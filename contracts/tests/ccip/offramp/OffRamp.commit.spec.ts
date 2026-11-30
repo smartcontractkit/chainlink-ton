@@ -7,7 +7,7 @@ import { ChainSelectors } from '../../utils/Selectors'
 import generateMessageID from '../../../testing/helpers/ccip/offramp/generateMessageID'
 
 import * as ocr from '../../../testing/helpers/lib/ocr/MultiOCR3Base'
-import * as of from '../../../wrappers/gen/ccip/OffRamp'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
 
 import { RMNREMOTE_GLOBAL_CURSE_SUBJECT } from '../../../testing/helpers/ccip/Router'
 

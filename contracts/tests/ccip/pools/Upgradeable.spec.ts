@@ -14,13 +14,13 @@ import {
   TokenPool_DynamicConfig,
   TokenPool_LocalPolicy,
   Upgradeable_Upgrade,
-} from '../../../wrappers/gen/ccip/pools/BurnMintTokenPool'
-import { LockReleaseLockboxTokenPool } from '../../../wrappers/gen/ccip/pools/LockReleaseLockboxTokenPool'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/BurnMintTokenPool'
+import { LockReleaseLockboxTokenPool } from '@chainlink/ton-ccip-contracts/bindings/pool/LockReleaseLockboxTokenPool'
 import {
   AccessControl_Data,
   AccessControl_RoleData,
   JettonLockBox,
-} from '../../../wrappers/gen/ccip/pools/JettonLockBox'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/JettonLockBox'
 import { UpgradeTarget } from '../../../testing/wrappers/ccip/UpgradeTarget'
 
 function makePoolData(owner: Address): TokenPool_Data {

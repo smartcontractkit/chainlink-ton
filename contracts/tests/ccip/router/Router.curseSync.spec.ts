@@ -1,8 +1,8 @@
 import { toNano } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import * as rt from '../../../wrappers/gen/ccip/Router'
-import * as of from '../../../wrappers/gen/ccip/OffRamp'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
 import { createCursePolicy } from '../../../testing/helpers/ccip/Router'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { generateRandomContractId } from '../../../testing/helpers/common/utils'

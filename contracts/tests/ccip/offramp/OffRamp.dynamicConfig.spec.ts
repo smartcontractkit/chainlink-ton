@@ -5,7 +5,7 @@ import {
   generateRandomTonAddress,
   uint8ArrayToBigInt,
 } from '../../../testing/helpers/common/utils'
-import * as of from '../../../wrappers/gen/ccip/OffRamp'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
 import * as coverage from '../../coverage/coverage'
 import { ChainSelectors } from '../../utils/Selectors'
 import { OffRampTestSetup } from './OffRamp.Setup'

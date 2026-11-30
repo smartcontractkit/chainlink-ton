@@ -35,13 +35,13 @@ import {
   TokenPool_TokenTransferFeeConfigArgs,
   JettonWithdrawable_Withdraw,
   JettonWithdrawable_WithdrawFeeTransfer,
-} from '../../../wrappers/gen/ccip/pools/TokenPool'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
 import {
   JettonClient,
   AskToTransfer,
   LockReleaseLockboxTokenPool,
   LockReleaseLockboxTokenPool_LockContext,
-} from '../../../wrappers/gen/ccip/pools/LockReleaseLockboxTokenPool'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/LockReleaseLockboxTokenPool'
 import {
   JettonLockBox,
   AccessControl_Data,
@@ -51,7 +51,7 @@ import {
   JettonLockBox_Deposit,
   JettonLockBox_DepositFailed,
   JettonLockBox_Info,
-} from '../../../wrappers/gen/ccip/pools/JettonLockBox'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/JettonLockBox'
 import { ContractClient as AccessControlClient } from '../../../testing/helpers/lib/access/AccessControl'
 import { MockAdvancedPoolHooks } from '../../../testing/wrappers/ccip/MockAdvancedPoolHooks'
 import * as CrossChainAddressCodec from '../../../testing/helpers/ccip/CrossChainAddressCodec'
@@ -71,7 +71,7 @@ import {
 import { runTokenPoolCcvFeesBehaviorTests } from './TokenPool.ccvFees.behavior'
 import { deriveSenderAccountAddress } from '../../../testing/helpers/ccip/SenderAccount'
 import { ZERO_ADDRESS } from '../../../testing/helpers/common/utils'
-import * as da from '../../../wrappers/gen/ccip/DepositAccount'
+import * as da from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
 import { CCIPNamespace } from '../../../testing/helpers/ccip/NameSpace'
 import * as NameSpace from '../../../testing/helpers/ccip/NameSpace'
 import * as Deployable from '../../../testing/helpers/lib/Deployable'

@@ -9,8 +9,8 @@ import {
   TokenPool_ReleaseOrMintDelivery,
   TokenPool_Transfer,
   TokenPool_TransferDetails,
-} from '../../../wrappers/gen/ccip/pools/TokenPool'
-import { BurnMintTokenPool } from '../../../wrappers/gen/ccip/pools/BurnMintTokenPool'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
+import { BurnMintTokenPool } from '@chainlink/ton-ccip-contracts/bindings/pool/BurnMintTokenPool'
 import { CCIPNamespace } from '../../../testing/helpers/ccip/NameSpace'
 import { TokenPoolBehaviorContext, releaseRequest } from './TokenPool.behavior'
 

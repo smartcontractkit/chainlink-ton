@@ -11,7 +11,7 @@ import * as UpgradeableSpec from '../../lib/versioning/UpgradeableSpec'
 import * as ownable2StepSpec from '../../../tests/lib/access/Ownable2StepSpec'
 
 import * as ownable2step from '../../../testing/helpers/lib/access/Ownable2Step'
-import * as fq from '../../../wrappers/gen/ccip/FeeQuoter'
+import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
 import { Cell, toNano } from '@ton/core'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import {

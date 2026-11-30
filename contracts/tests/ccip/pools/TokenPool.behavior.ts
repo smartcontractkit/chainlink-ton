@@ -32,17 +32,17 @@ import {
   TokenPool_ReleaseOrMintBudget,
   TokenPool_TokenTransferFeeConfig,
   TokenPool_TokenTransferFeeConfigArgs,
-} from '../../../wrappers/gen/ccip/pools/TokenPool'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
 import { CCIPNamespace } from '../../../testing/helpers/ccip/NameSpace'
 import { CURSE_ROLE } from '../../../testing/helpers/ccip/Router'
-import { BurnMintTokenPool } from '../../../wrappers/gen/ccip/pools/BurnMintTokenPool'
+import { BurnMintTokenPool } from '@chainlink/ton-ccip-contracts/bindings/pool/BurnMintTokenPool'
 import { MockAdvancedPoolHooks } from '../../../testing/wrappers/ccip/MockAdvancedPoolHooks'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { getExternals, testLog } from '../../Logs'
 import {
   Ownable2Step_AcceptOwnership,
   Ownable2Step_TransferOwnership,
-} from '../../../wrappers/gen/ccip/Router'
+} from '@chainlink/ton-ccip-contracts/bindings/Router'
 import * as ownable2step from '../../../testing/helpers/lib/access/Ownable2Step'
 import { setTokenPoolBudget } from '../../utils/minValue'
 

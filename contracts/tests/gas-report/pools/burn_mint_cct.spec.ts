@@ -4,7 +4,7 @@ import { Address, toNano } from '@ton/core'
 
 import { JettonMinter, JettonWallet } from '../../../testing/helpers/examples/jetton'
 import { createEmptyCursePolicy } from '../../../testing/helpers/ccip/Router'
-import * as cct from '../../../wrappers/gen/ccip/cct/JettonMinter'
+import * as cct from '@chainlink/ton-ccip-contracts/bindings/cct/JettonMinter'
 import {
   Ownable2Step,
   TokenPool,
@@ -12,8 +12,11 @@ import {
   TokenPool_AdminConfig,
   TokenPool_DynamicConfig,
   TokenPool_LocalPolicy,
-} from '../../../wrappers/gen/ccip/pools/TokenPool'
-import { JettonClient, BurnMintTokenPool } from '../../../wrappers/gen/ccip/pools/BurnMintTokenPool'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
+import {
+  JettonClient,
+  BurnMintTokenPool,
+} from '@chainlink/ton-ccip-contracts/bindings/pool/BurnMintTokenPool'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { deployCctHarness } from '../harness'
 import {

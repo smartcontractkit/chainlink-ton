@@ -34,6 +34,11 @@
     "experimentalDecorators": true /* Enables experimental support for ES7 decorators. */,
     "emitDecoratorMetadata": true /* Enables experimental support for emitting type metadata for decorators. */,
     "resolveJsonModule": true /* Allows importing modules with a '.json' extension */,
+    "paths": {
+      "@chainlink/ton-contracts/*": ["../packages/ton-contracts/src/*"],
+      "@chainlink/ton-ccip-contracts/*": ["../packages/ton-ccip-contracts/src/*"],
+      "@chainlink/ton-mcms-contracts/*": ["../packages/ton-mcms-contracts/src/*"]
+    },
     "types": ["node", "jest"]
   }
 }

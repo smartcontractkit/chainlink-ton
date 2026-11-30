@@ -6,7 +6,7 @@ import * as coverage from '../../coverage/coverage'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 
 import { deployOnRampContract } from './OnRamp.Setup'
-import * as or from '../../../wrappers/gen/ccip/OnRamp'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
 import * as ownable2step from '../../../testing/helpers/lib/access/Ownable2Step'
 
 describe('OnRamp - set Dynamic Config', () => {

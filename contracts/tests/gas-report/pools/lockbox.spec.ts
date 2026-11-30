@@ -12,8 +12,8 @@ import {
   JettonLockBox_Deposited,
   JettonLockBox_Withdraw,
   JettonLockBox_WithdrawExtra,
-} from '../../../wrappers/gen/ccip/pools/JettonLockBox'
-import { AskToTransfer } from '../../../wrappers/gen/ccip/pools/LockReleaseLockboxTokenPool'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/JettonLockBox'
+import { AskToTransfer } from '@chainlink/ton-ccip-contracts/bindings/pool/LockReleaseLockboxTokenPool'
 import { ContractClient as AccessControlClient } from '../../../testing/helpers/lib/access/AccessControl'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { deployJettonLockBoxHarness } from '../harness'

@@ -3,8 +3,8 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
 import * as coverage from '../../coverage/coverage'
 
-import * as or from '../../../wrappers/gen/ccip/OnRamp'
-import * as ex from '../../../wrappers/gen/ccip/CCIPSendExecutor'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import * as ex from '@chainlink/ton-ccip-contracts/bindings/CCIPSendExecutor'
 import * as dep from '../../../testing/helpers/lib/Deployable'
 import { setup } from './OnRamp.Setup'
 import * as bouncer from '../../../testing/helpers/mock/Bouncer'

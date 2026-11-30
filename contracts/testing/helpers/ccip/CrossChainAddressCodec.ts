@@ -1,5 +1,5 @@
 import * as c from '@ton/core'
-import * as rt from '../../../wrappers/gen/ccip/Router'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import { CellCodec } from '../common/wrapperUtils'
 
 export function ToBuffer(cca: c.Slice): Buffer {

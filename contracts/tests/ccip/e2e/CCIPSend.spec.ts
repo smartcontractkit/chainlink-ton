@@ -12,9 +12,9 @@ import {
 import { NATIVE_GRAM } from '../../../testing/helpers/common/utils'
 
 import { getValidatedFee } from '../../../testing/helpers/ccip/ccipSend/fee'
-import * as fq from '../../../wrappers/gen/ccip/FeeQuoter'
-import * as or from '../../../wrappers/gen/ccip/OnRamp'
-import * as rt from '../../../wrappers/gen/ccip/Router'
+import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import { sendGetValidatedFee } from '../onramp/OnChainGetValidatedFee'
 import { setup, contractsCoverageConfig } from '../router/Router.Setup'
 import EVM_ADDRESS from '../../utils/evmAddress'

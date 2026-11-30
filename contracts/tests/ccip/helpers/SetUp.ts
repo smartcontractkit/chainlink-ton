@@ -18,7 +18,7 @@ import {
   PriceUpdates,
   Storage,
   TimestampedPrice,
-} from '../../../wrappers/gen/ccip/FeeQuoter'
+} from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
 
 export const setupTestFeeQuoter = async (
   deployer: SandboxContract<TreasuryContract>,

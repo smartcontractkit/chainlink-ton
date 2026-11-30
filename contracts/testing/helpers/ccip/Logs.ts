@@ -1,5 +1,5 @@
 import { crc32 } from 'zlib'
-import * as of from '../../../wrappers/gen/ccip/OffRamp'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
 
 export const LogTypes = {
   CCIPMessageSent: 'CCIPMessageSent',

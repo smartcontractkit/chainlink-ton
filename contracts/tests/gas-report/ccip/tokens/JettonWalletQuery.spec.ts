@@ -6,8 +6,8 @@ import * as path from 'path'
 
 import { contractCode } from '../../../../testing/helpers/common/codeLoader'
 import { Costs } from '../../../../testing/helpers/ccip/TokenAdminRegistry'
-import * as tare from '../../../../wrappers/gen/ccip/TokenAdminRegistryEntry'
-import * as cct from '../../../../wrappers/gen/ccip/cct/JettonMinter'
+import * as tare from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistryEntry'
+import * as cct from '@chainlink/ton-ccip-contracts/bindings/cct/JettonMinter'
 import { JettonMinter } from '../../../../testing/helpers/jetton/JettonMinter'
 import {
   Fixture,

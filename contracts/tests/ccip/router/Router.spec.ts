@@ -11,7 +11,7 @@ import * as UpgradeableSpec from '../../lib/versioning/UpgradeableSpec'
 import { newWithdrawableSpec } from '../../lib/funding/WithdrawableSpec'
 import { ownable2StepSpec } from '../../lib/access/Ownable2StepSpec'
 import * as ownable2step from '../../../testing/helpers/lib/access/Ownable2Step'
-import * as rt from '../../../wrappers/gen/ccip/Router'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import {
   FACILITY_NAME,
   ROUTER_CONTRACT_VERSION,

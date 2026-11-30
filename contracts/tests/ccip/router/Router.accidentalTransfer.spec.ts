@@ -5,7 +5,7 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { JettonMinter } from '../../../testing/helpers/jetton/JettonMinter'
 import { JettonWallet } from '../../../testing/helpers/jetton/JettonWallet'
-import * as rt from '../../../wrappers/gen/ccip/Router'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import { setup } from './Router.Setup'
 
 describe('Router - accidental jetton transfers', () => {

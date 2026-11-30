@@ -18,7 +18,7 @@ import {
   FACILITY_ID,
   ERROR_CODE,
 } from '../../../testing/helpers/ccip/MerkleRoot'
-import * as mr from '../../../wrappers/gen/ccip/MerkleRoot'
+import * as mr from '@chainlink/ton-ccip-contracts/bindings/MerkleRoot'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { ChainSelectors } from '../../utils/Selectors'
 import EVM_ADDRESS from '../../utils/evmAddress'

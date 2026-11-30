@@ -5,7 +5,7 @@ import { generateRandomContractId } from '../../../testing/helpers/common/utils'
 import * as NameSpace from '../../../testing/helpers/ccip/NameSpace'
 
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
-import * as sx from '../../../wrappers/gen/ccip/CCIPSendExecutor'
+import * as sx from '@chainlink/ton-ccip-contracts/bindings/CCIPSendExecutor'
 import * as dep from '../../../testing/helpers/lib/Deployable'
 import { deploySendExecutorCost } from '../../../testing/helpers/ccip/CCIPSendExecutor'
 

@@ -21,7 +21,7 @@ import {
   TokenPool_ReleaseOrMintPrepared,
   TokenPool_Transfer,
   TokenPool_TransferDetails,
-} from '../../../wrappers/gen/ccip/pools/TokenPool'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
 import { MockAdvancedPoolHooks } from '../../../testing/wrappers/ccip/MockAdvancedPoolHooks'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { setTokenPoolSafetyFloor } from '../../utils/minValue'

@@ -7,11 +7,11 @@ import * as path from 'path'
 import { contractCode } from '../../../../testing/helpers/common/codeLoader'
 import { createEmptyCursePolicy } from '../../../../testing/helpers/ccip/Router'
 import { Costs } from '../../../../testing/helpers/ccip/TokenAdminRegistry'
-import * as tar from '../../../../wrappers/gen/ccip/TokenAdminRegistry'
-import * as tare from '../../../../wrappers/gen/ccip/TokenAdminRegistryEntry'
-import * as cct from '../../../../wrappers/gen/ccip/cct/JettonMinter'
-import { BurnMintTokenPool } from '../../../../wrappers/gen/ccip/pools/BurnMintTokenPool'
-import { LockReleaseLockboxTokenPool } from '../../../../wrappers/gen/ccip/pools/LockReleaseLockboxTokenPool'
+import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
+import * as tare from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistryEntry'
+import * as cct from '@chainlink/ton-ccip-contracts/bindings/cct/JettonMinter'
+import { BurnMintTokenPool } from '@chainlink/ton-ccip-contracts/bindings/pool/BurnMintTokenPool'
+import { LockReleaseLockboxTokenPool } from '@chainlink/ton-ccip-contracts/bindings/pool/LockReleaseLockboxTokenPool'
 import {
   JettonClient,
   Ownable2Step,
@@ -19,7 +19,7 @@ import {
   TokenPool_Data,
   TokenPool_DynamicConfig,
   TokenPool_LocalPolicy,
-} from '../../../../wrappers/gen/ccip/pools/TokenPool'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
 import {
   Fixture,
   entryAddress,

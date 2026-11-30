@@ -3,9 +3,9 @@ import { Blockchain, internal, SandboxContract, TreasuryContract } from '@ton/sa
 
 import * as coverage from '../../coverage/coverage'
 
-import * as or from '../../../wrappers/gen/ccip/OnRamp'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
-import * as fq from '../../../wrappers/gen/ccip/FeeQuoter'
+import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
 import { setup } from './OnRamp.Setup'
 import * as bouncer from '../../../testing/helpers/mock/Bouncer'
 import { NATIVE_GRAM } from '../../../testing/helpers/common/utils'

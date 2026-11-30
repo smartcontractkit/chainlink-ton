@@ -11,7 +11,7 @@ import {
   FACILITY_ID,
   ERROR_CODE,
 } from '../../../testing/helpers/ccip/ReceiveExecutor'
-import * as rx from '../../../wrappers/gen/ccip/ReceiveExecutor'
+import * as rx from '@chainlink/ton-ccip-contracts/bindings/ReceiveExecutor'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { setupTestReceiveExecutor } from './ReceiveExecutor.Setup'
 

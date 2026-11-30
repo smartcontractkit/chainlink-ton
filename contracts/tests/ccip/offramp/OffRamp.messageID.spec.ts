@@ -5,7 +5,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { bigIntToUint8Array } from '../../../testing/helpers/common/utils'
 import * as CrossChainAddressCodec from '../../../testing/helpers/ccip/CrossChainAddressCodec'
-import * as of from '../../../wrappers/gen/ccip/OffRamp'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
 import { ChainSelectors } from '../../utils/Selectors'
 import generateMessageID, {
   getMetadataHash,

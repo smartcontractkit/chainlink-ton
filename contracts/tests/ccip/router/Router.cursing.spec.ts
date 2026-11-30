@@ -6,7 +6,7 @@ import { assertLog } from '../../Logs'
 import * as coverage from '../../coverage/coverage'
 import { NATIVE_GRAM } from '../../../testing/helpers/common/utils'
 
-import * as rt from '../../../wrappers/gen/ccip/Router'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import { ccipSendCost, RMNREMOTE_GLOBAL_CURSE_SUBJECT } from '../../../testing/helpers/ccip/Router'
 import { setup, contractsCoverageConfig } from './Router.Setup'
 import EVM_ADDRESS from '../../utils/evmAddress'

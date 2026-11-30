@@ -9,7 +9,7 @@ import {
   TokenPool_GetCCVsFailed,
   TokenPool_TokenTransferFeeConfig,
   TokenPool_TokenTransferFeeConfigArgs,
-} from '../../../wrappers/gen/ccip/pools/TokenPool'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
 import { MockAdvancedPoolHooks } from '../../../testing/wrappers/ccip/MockAdvancedPoolHooks'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { TokenPoolBehaviorContext } from './TokenPool.behavior'

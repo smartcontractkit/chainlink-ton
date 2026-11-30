@@ -4,8 +4,8 @@ import { toNano } from '@ton/core'
 import { Blockchain } from '@ton/sandbox'
 
 import * as coverage from '../../coverage/coverage'
-import * as tar from '../../../wrappers/gen/ccip/TokenAdminRegistry'
-import * as tare from '../../../wrappers/gen/ccip/TokenAdminRegistryEntry'
+import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
+import * as tare from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistryEntry'
 import { Costs, ENTRY_VERSION, EventTopics } from '../../../testing/helpers/ccip/TokenAdminRegistry'
 import {
   EntryErrors,

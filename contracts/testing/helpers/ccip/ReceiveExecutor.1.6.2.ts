@@ -17,7 +17,7 @@ import { errorCode, facilityId, CellCodec } from '../common/wrapperUtils'
 import { OCR3Base } from '../lib/ocr/MultiOCR3Base'
 
 import * as typeAndVersion from '../lib/versioning/TypeAndVersion'
-import * as of from '../../../wrappers/gen/ccip/OffRamp'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
 
 export const VERSION = '1.6.2'
 

@@ -3,8 +3,8 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
 import * as coverage from '../../coverage/coverage'
 
-import * as rt from '../../../wrappers/gen/ccip/Router'
-import * as or from '../../../wrappers/gen/ccip/OnRamp'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
 import { setup, contractsCoverageConfig } from './Router.Setup'
 import EVM_ADDRESS from '../../utils/evmAddress'
 import { ChainSelectors } from '../../utils/Selectors'

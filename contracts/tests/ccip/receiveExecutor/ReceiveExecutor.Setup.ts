@@ -5,8 +5,8 @@ import '@ton/test-utils'
 import { generateRandomContractId } from '../../../testing/helpers/common/utils'
 import * as CrossChainAddressCodec from '../../../testing/helpers/ccip/CrossChainAddressCodec'
 
-import * as of from '../../../wrappers/gen/ccip/OffRamp'
-import * as rx from '../../../wrappers/gen/ccip/ReceiveExecutor'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
+import * as rx from '@chainlink/ton-ccip-contracts/bindings/ReceiveExecutor'
 import EVM_ADDRESS from '../../utils/evmAddress'
 import { DEFAULT_TOKEN_DEST_GAS_AMOUNT } from '../../../testing/helpers/ccip/OffRamp'
 

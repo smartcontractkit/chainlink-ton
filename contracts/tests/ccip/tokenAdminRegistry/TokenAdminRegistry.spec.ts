@@ -13,8 +13,8 @@ import * as UpgradeableSpec from '../../lib/versioning/UpgradeableSpec'
 import { ownable2StepSpec } from '../../lib/access/Ownable2StepSpec'
 import * as ownable2step from '../../../testing/helpers/lib/access/Ownable2Step'
 import * as upgradeable from '../../../testing/helpers/lib/versioning/Upgradeable'
-import * as tar from '../../../wrappers/gen/ccip/TokenAdminRegistry'
-import * as tare from '../../../wrappers/gen/ccip/TokenAdminRegistryEntry'
+import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
+import * as tare from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistryEntry'
 import {
   CONTRACT_VERSION,
   ENTRY_VERSION,

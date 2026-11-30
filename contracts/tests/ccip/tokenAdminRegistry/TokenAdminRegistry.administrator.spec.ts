@@ -5,8 +5,8 @@ import { Blockchain } from '@ton/sandbox'
 
 import * as coverage from '../../coverage/coverage'
 import * as ownable2step from '../../../testing/helpers/lib/access/Ownable2Step'
-import * as tar from '../../../wrappers/gen/ccip/TokenAdminRegistry'
-import * as tare from '../../../wrappers/gen/ccip/TokenAdminRegistryEntry'
+import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
+import * as tare from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistryEntry'
 import { Costs, EventTopics } from '../../../testing/helpers/ccip/TokenAdminRegistry'
 import {
   CELL_UNDERFLOW,

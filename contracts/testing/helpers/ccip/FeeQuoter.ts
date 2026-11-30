@@ -5,8 +5,8 @@ import { errorCode, facilityId } from '../common/wrapperUtils'
 import { asSnakedCell, fromSnakeData } from '../common/utils'
 import { contractCode } from '../common/codeLoader'
 
-import * as rtGen from '../../../wrappers/gen/ccip/Router'
-import * as fqGen from '../../../wrappers/gen/ccip/FeeQuoter'
+import * as rtGen from '@chainlink/ton-ccip-contracts/bindings/Router'
+import * as fqGen from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
 import * as CrossChainAddressCodec from './CrossChainAddressCodec'
 
 // Copied from rtGen.Router_CCIPSend.store, but with the extraArgs as Cell

@@ -3,8 +3,8 @@ import { Blockchain, SandboxContract, TreasuryContract, internal } from '@ton/sa
 import { Address, beginCell, Cell, toNano } from '@ton/core'
 import { JettonMinter, JettonWallet } from '../../../testing/helpers/examples/jetton'
 import { createEmptyCursePolicy } from '../../../testing/helpers/ccip/Router'
-import * as cct from '../../../wrappers/gen/ccip/cct/JettonMinter'
-import { CCT_AskToBurn } from '../../../wrappers/gen/ccip/cct/JettonWallet'
+import * as cct from '@chainlink/ton-ccip-contracts/bindings/cct/JettonMinter'
+import { CCT_AskToBurn } from '@chainlink/ton-ccip-contracts/bindings/cct/JettonWallet'
 import {
   Ownable2Step,
   CrossChainAddress,
@@ -37,13 +37,13 @@ import {
   TokenPool_TokenTransferFeeConfig,
   TokenPool_TokenTransferFeeConfigArgs,
   TransferNotificationForRecipient,
-} from '../../../wrappers/gen/ccip/pools/TokenPool'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
 import {
   JettonClient,
   BurnMintTokenPool,
   BurnMintTokenPool_BurnContext,
-} from '../../../wrappers/gen/ccip/pools/BurnMintTokenPool'
-import { CCT_ReturnExcessesBack } from '../../../wrappers/gen/ccip/cct/JettonMinter'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/BurnMintTokenPool'
+import { CCT_ReturnExcessesBack } from '@chainlink/ton-ccip-contracts/bindings/cct/JettonMinter'
 import { MockAdvancedPoolHooks } from '../../../testing/wrappers/ccip/MockAdvancedPoolHooks'
 import * as CrossChainAddressCodec from '../../../testing/helpers/ccip/CrossChainAddressCodec'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
@@ -67,7 +67,7 @@ import { runTokenPoolContinuationBehaviorTests } from './TokenPool.continuation.
 import { runTokenPoolMinValueBehaviorTests } from './TokenPool.minValue.behavior'
 import { setTokenPoolSafetyFloor } from '../../utils/minValue'
 import { deriveSenderAccountAddress } from '../../../testing/helpers/ccip/SenderAccount'
-import * as da from '../../../wrappers/gen/ccip/DepositAccount'
+import * as da from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
 
 // The Bouncer test contract throws `0xFFFF`; the pool relays the raw bounce exit code.
 const BOUNCER_EXIT_CODE = 0xffffn

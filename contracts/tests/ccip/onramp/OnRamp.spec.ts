@@ -8,7 +8,7 @@ import { errorCode, facilityId } from '../../../testing/helpers/common/wrapperUt
 import * as UpgradeableSpec from '../../lib/versioning/UpgradeableSpec'
 import * as TypeAndVersionSpec from '../../lib/versioning/TypeAndVersionSpec'
 import * as Ownable2StepSpec from '../../../tests/lib/access/Ownable2StepSpec'
-import * as or from '../../../wrappers/gen/ccip/OnRamp'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
 import {
   FACILITY_NAME,
   CONTRACT_VERSION,
