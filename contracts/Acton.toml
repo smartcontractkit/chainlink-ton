@@ -74,7 +74,7 @@ depends = []
 [contracts.Receiver]
 display-name = "link.chain.ton.ccip.lib.Receiver"
 src = "contracts/test/mock/bouncer.boc"
-types = "contracts/lib/receiver/CCIPReceiver.tolk"
+types = "contracts/ccip/lib/client/receiver/CCIPReceiver.tolk"
 domain = "ccip"
 depends = []
 
