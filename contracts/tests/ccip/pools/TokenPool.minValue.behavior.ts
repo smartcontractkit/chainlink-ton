@@ -8,7 +8,7 @@ import {
   TokenPool_TransferDetails,
 } from '../../../wrappers/gen/ccip/pools/TokenPool'
 import { TokenPoolBehaviorContext, deliveryTo, releaseRequest } from './TokenPool.behavior'
-import { CCIPNamespace } from '../../../wrappers/ccip/NameSpace'
+import { CCIPNamespace } from '../../../testing/helpers/ccip/NameSpace'
 
 const MIN_RENT = toNano('0.05')
 const INSUFFICIENT_MESSAGE_VALUE = TokenPool.Errors['TokenPool_Error.InsufficientMessageValue']

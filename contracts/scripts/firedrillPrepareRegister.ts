@@ -1,6 +1,6 @@
 import { Address, toNano } from '@ton/core'
 import { NetworkProvider } from '@ton/blueprint'
-import { FiredrillEntrypoint } from '../wrappers/firedrill/FiredrillEntrypoint'
+import { FiredrillEntrypoint } from '../testing/helpers/firedrill/FiredrillEntrypoint'
 
 export async function run(provider: NetworkProvider) {
   // Get entrypoint address from user

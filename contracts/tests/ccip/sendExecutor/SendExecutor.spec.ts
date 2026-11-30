@@ -10,26 +10,26 @@ import { ChainFamilySelectors, ChainSelectors } from '../../utils/Selectors'
 import { crc32 } from 'zlib'
 
 import * as coverage from '../../coverage/coverage'
-import { contractCode } from '../../../wrappers/codeLoader'
-import { errorCode, facilityId } from '../../../wrappers/utils'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import { errorCode, facilityId } from '../../../testing/helpers/common/wrapperUtils'
 import EVM_ADDRESS from '../../utils/evmAddress'
-import { NATIVE_GRAM } from '../../../src/utils'
+import { NATIVE_GRAM } from '../../../testing/helpers/common/utils'
 
 import { setup as ccipSendExecutor, sendDeployOnBlockchain, setup } from './SendExecutor.Setup'
 import * as TypeAndVersionSpec from '../../lib/versioning/TypeAndVersionSpec'
 import * as sx from '../../../wrappers/gen/ccip/CCIPSendExecutor'
-import { Costs } from '../../../wrappers/ccip/Router'
+import { Costs } from '../../../testing/helpers/ccip/Router'
 import {
   FACILITY_NAME,
   CONTRACT_VERSION,
   FACILITY_ID,
   ERROR_CODE,
-} from '../../../wrappers/ccip/CCIPSendExecutor'
+} from '../../../testing/helpers/ccip/CCIPSendExecutor'
 import * as or from '../../../wrappers/gen/ccip/OnRamp'
 import * as tp from '../../../wrappers/gen/ccip/pools/TokenPool'
 import * as fq from '../../../wrappers/gen/ccip/FeeQuoter'
-import * as dep from '../../../wrappers/libraries/Deployable'
-import * as bouncer from '../../../wrappers/test/mock/Bouncer'
+import * as dep from '../../../testing/helpers/lib/Deployable'
+import * as bouncer from '../../../testing/helpers/mock/Bouncer'
 
 /** A realistic admission for executor tests; the minter check is what these tests target. */
 const TEST_ADMISSION = sx.TokenPool_AdmissionBudget.create({

@@ -3,7 +3,7 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { crc32 } from 'zlib'
 
 import * as coverage from '../../coverage/coverage'
-import { errorCode, facilityId } from '../../../wrappers/utils'
+import { errorCode, facilityId } from '../../../testing/helpers/common/wrapperUtils'
 
 import * as UpgradeableSpec from '../../lib/versioning/UpgradeableSpec'
 import * as TypeAndVersionSpec from '../../lib/versioning/TypeAndVersionSpec'
@@ -15,11 +15,11 @@ import {
   SUPPORTED_PREV_VERSIONS,
   FACILITY_ID,
   ERROR_CODE,
-} from '../../../wrappers/ccip/OnRamp'
-import { contractCode } from '../../../wrappers/codeLoader'
+} from '../../../testing/helpers/ccip/OnRamp'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { deployLegacyOnRampContract, deployOnRampContract, setup } from './OnRamp.Setup'
 import { ChainSelectors } from '../../utils/Selectors'
-import { ZERO_ADDRESS } from '../../../src/utils'
+import { ZERO_ADDRESS } from '../../../testing/helpers/common/utils'
 
 describe('OnRamp - TypeAndVersion Tests', () => {
   const currentVersionSpec = TypeAndVersionSpec.newInstance({

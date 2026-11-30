@@ -1,9 +1,9 @@
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Cell, toNano } from '@ton/core'
 import '@ton/test-utils'
-import * as withdrawableWallet from '../../../wrappers/examples/funding/WithdrawableWallet'
+import * as withdrawableWallet from '../../../testing/helpers/examples/funding/WithdrawableWallet'
 import { newWithdrawableSpec } from '../../lib/funding/WithdrawableSpec'
-import * as ownable2step from '../../../wrappers/libraries/access/Ownable2Step'
+import * as ownable2step from '../../../testing/helpers/lib/access/Ownable2Step'
 
 async function setUpTest(
   initialBalance: bigint,

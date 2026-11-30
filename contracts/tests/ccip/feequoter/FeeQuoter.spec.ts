@@ -2,7 +2,7 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { crc32 } from 'zlib'
 
 import * as coverage from '../../coverage/coverage'
-import { errorCode, facilityId } from '../../../wrappers/utils'
+import { errorCode, facilityId } from '../../../testing/helpers/common/wrapperUtils'
 
 import { setupTestFeeQuoter } from '../helpers/SetUp'
 import { newWithdrawableSpec } from '../../lib/funding/WithdrawableSpec'
@@ -10,17 +10,17 @@ import * as TypeAndVersionSpec from '../../lib/versioning/TypeAndVersionSpec'
 import * as UpgradeableSpec from '../../lib/versioning/UpgradeableSpec'
 import * as ownable2StepSpec from '../../../tests/lib/access/Ownable2StepSpec'
 
-import * as ownable2step from '../../../wrappers/libraries/access/Ownable2Step'
+import * as ownable2step from '../../../testing/helpers/lib/access/Ownable2Step'
 import * as fq from '../../../wrappers/gen/ccip/FeeQuoter'
 import { Cell, toNano } from '@ton/core'
-import { contractCode } from '../../../wrappers/codeLoader'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import {
   FACILITY_NAME,
   FEE_QUOTER_CONTRACT_VERSION,
   SUPPORTED_PREV_VERSIONS,
   FACILITY_ID,
   ERROR_CODE,
-} from '../../../wrappers/ccip/FeeQuoter'
+} from '../../../testing/helpers/ccip/FeeQuoter'
 
 describe('FeeQuoter - Withdrawable Tests', () => {
   const withdrawableSpec = newWithdrawableSpec({

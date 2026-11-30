@@ -3,11 +3,11 @@ import '@ton/test-utils'
 import { Cell, toNano } from '@ton/core'
 import { SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import { asSnakedCell } from '../../src/utils'
+import { asSnakedCell } from '../../testing/helpers/common/utils'
 
-import { ac } from '../../wrappers/lib/access'
-import { rbactl } from '../../wrappers/mcms'
-import * as counter from '../../wrappers/examples/Counter'
+import { ac } from '../../testing/helpers/lib/access'
+import { rbactl } from '../../testing/helpers/mcms'
+import * as counter from '../../testing/helpers/examples/Counter'
 
 import { BaseTestSetup, TestCode } from './BaseTest'
 

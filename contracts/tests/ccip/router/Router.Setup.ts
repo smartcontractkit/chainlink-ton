@@ -2,18 +2,25 @@ import { Dictionary, beginCell, toNano, Cell, Address, contractAddress } from '@
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
 import { assertLog } from '../../Logs'
-import { LogTypes } from '../../../wrappers/ccip/Logs'
-import { generateRandomContractId, LINK_TOKEN, NATIVE_GRAM } from '../../../src/utils'
+import { LogTypes } from '../../../testing/helpers/ccip/Logs'
+import {
+  generateRandomContractId,
+  LINK_TOKEN,
+  NATIVE_GRAM,
+} from '../../../testing/helpers/common/utils'
 import * as Decimals from '../../lib/pricing/Decimals'
 import { ContractCoverageConfig } from '../../coverage/coverage'
 
-import { contractCode } from '../../../wrappers/codeLoader'
-import { createCursePolicy, createRMNAccessControl } from '../../../wrappers/ccip/Router'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import { createCursePolicy, createRMNAccessControl } from '../../../testing/helpers/ccip/Router'
 import * as fq from '../../../wrappers/gen/ccip/FeeQuoter'
 import * as or from '../../../wrappers/gen/ccip/OnRamp'
 import * as of from '../../../wrappers/gen/ccip/OffRamp'
 import * as rt from '../../../wrappers/gen/ccip/Router'
-import { DEFAULT_MIN_GASLIMIT, DEFAULT_MIN_TT_GASLIMIT } from '../../../wrappers/ccip/OffRamp'
+import {
+  DEFAULT_MIN_GASLIMIT,
+  DEFAULT_MIN_TT_GASLIMIT,
+} from '../../../testing/helpers/ccip/OffRamp'
 import { ChainFamilySelectors, ChainSelectors } from '../../utils/Selectors'
 import EVM_ADDRESS from '../../utils/evmAddress'
 

@@ -3,9 +3,9 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
 import * as rt from '../../../wrappers/gen/ccip/Router'
 import * as of from '../../../wrappers/gen/ccip/OffRamp'
-import { createCursePolicy } from '../../../wrappers/ccip/Router'
-import { contractCode } from '../../../wrappers/codeLoader'
-import { generateRandomContractId } from '../../../src/utils'
+import { createCursePolicy } from '../../../testing/helpers/ccip/Router'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import { generateRandomContractId } from '../../../testing/helpers/common/utils'
 import { deployOffRampContract } from '../offramp/OffRamp.Setup'
 import { ChainSelectors } from '../../utils/Selectors'
 

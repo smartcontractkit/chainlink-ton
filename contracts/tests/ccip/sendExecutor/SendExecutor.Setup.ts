@@ -1,13 +1,13 @@
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Address, beginCell, toNano } from '@ton/core'
 
-import { generateRandomContractId } from '../../../src/utils'
-import * as NameSpace from '../../../wrappers/ccip/NameSpace'
+import { generateRandomContractId } from '../../../testing/helpers/common/utils'
+import * as NameSpace from '../../../testing/helpers/ccip/NameSpace'
 
-import { contractCode } from '../../../wrappers/codeLoader'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import * as sx from '../../../wrappers/gen/ccip/CCIPSendExecutor'
-import * as dep from '../../../wrappers/libraries/Deployable'
-import { deploySendExecutorCost } from '../../../wrappers/ccip/CCIPSendExecutor'
+import * as dep from '../../../testing/helpers/lib/Deployable'
+import { deploySendExecutorCost } from '../../../testing/helpers/ccip/CCIPSendExecutor'
 
 export async function setup(
   blockchain: Blockchain,

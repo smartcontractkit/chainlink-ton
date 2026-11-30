@@ -8,8 +8,8 @@ import {
   JettonWithdrawable_WithdrawFeeTransfer,
   TokenPool,
 } from '../../../wrappers/gen/ccip/pools/TokenPool'
-import { JettonMinter, JettonWallet } from '../../../wrappers/examples/jetton'
-import { contractCode } from '../../../wrappers/codeLoader'
+import { JettonMinter, JettonWallet } from '../../../testing/helpers/examples/jetton'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import * as da from '../../../wrappers/gen/ccip/DepositAccount'
 import { sendMessageAsync, captureAccountChanges } from '../../utils/sendInternalMessage'
 

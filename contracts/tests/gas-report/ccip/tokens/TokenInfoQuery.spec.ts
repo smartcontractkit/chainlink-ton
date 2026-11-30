@@ -4,10 +4,10 @@ import '@ton/test-utils'
 import * as fs from 'fs'
 import * as path from 'path'
 
-import { contractCode } from '../../../../wrappers/codeLoader'
-import * as namespace from '../../../../wrappers/ccip/NameSpace'
+import { contractCode } from '../../../../testing/helpers/common/codeLoader'
+import * as namespace from '../../../../testing/helpers/ccip/NameSpace'
 import * as tar from '../../../../wrappers/gen/ccip/TokenAdminRegistry'
-import { Costs } from '../../../../wrappers/ccip/TokenAdminRegistry'
+import { Costs } from '../../../../testing/helpers/ccip/TokenAdminRegistry'
 import * as tare from '../../../../wrappers/gen/ccip/TokenAdminRegistryEntry'
 
 // Token-info query cost for the CCIP read path, counting every transaction

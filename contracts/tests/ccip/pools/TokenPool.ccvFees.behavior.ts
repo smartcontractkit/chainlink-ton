@@ -10,8 +10,8 @@ import {
   TokenPool_TokenTransferFeeConfig,
   TokenPool_TokenTransferFeeConfigArgs,
 } from '../../../wrappers/gen/ccip/pools/TokenPool'
-import { MockAdvancedPoolHooks } from '../../../wrappers/gen/ccip/test/MockAdvancedPoolHooks'
-import { contractCode } from '../../../wrappers/codeLoader'
+import { MockAdvancedPoolHooks } from '../../../testing/wrappers/ccip/MockAdvancedPoolHooks'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { TokenPoolBehaviorContext } from './TokenPool.behavior'
 
 // CCV & Fees behavior: TON-native async req/res replacement for EVM `getRequiredCCVs` + `getFee`.

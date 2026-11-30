@@ -4,10 +4,10 @@ import '@ton/test-utils'
 
 import { offRampRetains } from '../offRampRetains'
 import * as of from '../../../../wrappers/gen/ccip/OffRamp'
-import { Costs } from '../../../../wrappers/ccip/OffRamp'
+import { Costs } from '../../../../testing/helpers/ccip/OffRamp'
 import * as rt from '../../../../wrappers/gen/ccip/Router'
 import * as tp from '../../../../wrappers/gen/ccip/pools/TokenPool'
-import generateMessageID from '../../../../src/offramp/generateMessageID'
+import generateMessageID from '../../../../testing/helpers/ccip/offramp/generateMessageID'
 import {
   getDefaultMetadataHash,
   OffRampWithTokenPoolTestSetup,

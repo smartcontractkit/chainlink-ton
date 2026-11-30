@@ -1,20 +1,20 @@
 import { Address, beginCell, Cell, Sender, toNano } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import { generateRandomContractId, NATIVE_GRAM } from '../../../src/utils'
+import { generateRandomContractId, NATIVE_GRAM } from '../../../testing/helpers/common/utils'
 import * as coverage from '../../coverage/coverage'
 
 import * as or from '../../../wrappers/gen/ccip/OnRamp'
 import * as ex from '../../../wrappers/gen/ccip/CCIPSendExecutor'
 import * as rt from '../../../wrappers/gen/ccip/Router'
 import * as tar from '../../../wrappers/gen/ccip/TokenAdminRegistry'
-import * as dep from '../../../wrappers/libraries/Deployable'
+import * as dep from '../../../testing/helpers/lib/Deployable'
 import { setup } from './OnRamp.Setup'
-import { contractCode } from '../../../wrappers/codeLoader'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { ChainFamilySelectors, ChainSelectors } from '../../utils/Selectors'
 import EVM_ADDRESS from '../../utils/evmAddress'
-import * as cca from '../../../wrappers/ccip/common/CrossChainAddressCodec'
-import { onrampSendCost } from '../../../wrappers/ccip/OnRamp'
+import * as cca from '../../../testing/helpers/ccip/CrossChainAddressCodec'
+import { onrampSendCost } from '../../../testing/helpers/ccip/OnRamp'
 
 describe('OnRamp - executor exit', () => {
   let blockchain: Blockchain

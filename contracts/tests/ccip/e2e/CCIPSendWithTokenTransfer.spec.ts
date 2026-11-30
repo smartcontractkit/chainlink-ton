@@ -2,40 +2,40 @@ import '@ton/test-utils'
 import { toNano, Cell, Address, beginCell } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import { LogTypes } from '../../../wrappers/ccip/Logs'
+import { LogTypes } from '../../../testing/helpers/ccip/Logs'
 import { assertLog } from '../../Logs'
-import { NATIVE_GRAM } from '../../../src/utils'
-import { Costs, createEmptyCursePolicy } from '../../../wrappers/ccip/Router'
+import { NATIVE_GRAM } from '../../../testing/helpers/common/utils'
+import { Costs, createEmptyCursePolicy } from '../../../testing/helpers/ccip/Router'
 
 import * as fq from '../../../wrappers/gen/ccip/FeeQuoter'
 import * as or from '../../../wrappers/gen/ccip/OnRamp'
 import * as rt from '../../../wrappers/gen/ccip/Router'
 import * as dep from '../../../wrappers/gen/ccip/DepositAccount'
 import * as exe from '../../../wrappers/gen/ccip/CCIPSendExecutor'
-import * as deployable from '../../../wrappers/libraries/Deployable'
+import * as deployable from '../../../testing/helpers/lib/Deployable'
 import * as tr from '../../../wrappers/gen/ccip/TokenAdminRegistryEntry'
 import * as tar from '../../../wrappers/gen/ccip/TokenAdminRegistry'
 import * as lrp from '../../../wrappers/gen/ccip/pools/LockReleaseLockboxTokenPool'
 import * as tp from '../../../wrappers/gen/ccip/pools/TokenPool'
-import { JettonMinter } from '../../../wrappers/jetton/JettonMinter'
-import * as jw from '../../../wrappers/jetton/JettonWallet'
+import { JettonMinter } from '../../../testing/helpers/jetton/JettonMinter'
+import * as jw from '../../../testing/helpers/jetton/JettonWallet'
 import { JettonLockBox } from '../../../wrappers/gen/ccip/pools/JettonLockBox'
-import { WGRAM_MINT_OPCODE } from '../../../wrappers/wgram'
+import { WGRAM_MINT_OPCODE } from '../../../testing/helpers/wgram'
 
 import { setup } from '../router/Router.Setup'
-import { getValidatedFee } from '../../../src/ccipSend/fee'
+import { getValidatedFee } from '../../../testing/helpers/ccip/ccipSend/fee'
 import {
   buildJettonLockBox,
   grantLockBoxOperatorRole,
   initJettonLockBox,
   OPERATOR_ROLE_VALUE,
 } from '../helpers/lockbox'
-import { ContractClient as AccessControlClient } from '../../../wrappers/lib/access/AccessControl'
+import { ContractClient as AccessControlClient } from '../../../testing/helpers/lib/access/AccessControl'
 import EVM_ADDRESS from '../../utils/evmAddress'
 import { ChainSelectors } from '../../utils/Selectors'
-import { contractCode } from '../../../wrappers/codeLoader'
-import { FromBuffer } from '../../../wrappers/ccip/common/CrossChainAddressCodec'
-import { CCIPNamespace } from '../../../wrappers/ccip/NameSpace'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import { FromBuffer } from '../../../testing/helpers/ccip/CrossChainAddressCodec'
+import { CCIPNamespace } from '../../../testing/helpers/ccip/NameSpace'
 
 // Destination-chain token address the pool returns from lockOrBurn. In production this
 // is configured on the pool via TokenPool_ApplyChainUpdates.

@@ -10,16 +10,16 @@ import {
   OFFRAMP_CONTRACT_VERSION,
   SUPPORTED_PREV_VERSIONS,
   ARTIFACT_NAME,
-} from '../../../wrappers/ccip/OffRamp'
-import * as ownable2step from '../../../wrappers/libraries/access/Ownable2Step'
+} from '../../../testing/helpers/ccip/OffRamp'
+import * as ownable2step from '../../../testing/helpers/lib/access/Ownable2Step'
 import * as ownable2StepSpec from '../../lib/access/Ownable2StepSpec'
 
-import { contractCode } from '../../../wrappers/codeLoader'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { deployLegacyOffRampContract, deployOffRampContract } from './OffRamp.Setup'
 import * as of from '../../../wrappers/gen/ccip/OffRamp'
-import * as ofManual from '../../../wrappers/ccip/OffRamp'
-import { generateMockTonAddress, ZERO_ADDRESS } from '../../../src/utils'
-import { errorCode, facilityId } from '../../../wrappers/utils'
+import * as ofManual from '../../../testing/helpers/ccip/OffRamp'
+import { generateMockTonAddress, ZERO_ADDRESS } from '../../../testing/helpers/common/utils'
+import { errorCode, facilityId } from '../../../testing/helpers/common/wrapperUtils'
 import { crc32 } from 'zlib'
 import { ChainSelectors } from '../../utils/Selectors'
 import { PERMISSIONLESS_EXECUTION_THRESHOLD_SECONDS } from './OffRamp.Setup'

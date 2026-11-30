@@ -8,7 +8,7 @@ import {
   AccountState,
 } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
-import { createCursePolicy, createEmptyCursePolicy } from '../../../wrappers/ccip/Router'
+import { createCursePolicy, createEmptyCursePolicy } from '../../../testing/helpers/ccip/Router'
 import { KeyPair } from '@ton/crypto'
 
 import {
@@ -16,12 +16,12 @@ import {
   uint8ArrayToBigInt,
   generateEd25519KeyPair,
   generateRandomContractId,
-} from '../../../src/utils'
-import { contractCode } from '../../../wrappers/codeLoader'
+} from '../../../testing/helpers/common/utils'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 
-import * as ocr from '../../../wrappers/libraries/ocr/MultiOCR3Base'
-import * as OCR3Logs from '../../../wrappers/libraries/ocr/Logs'
-import * as deployable from '../../../wrappers/libraries/Deployable'
+import * as ocr from '../../../testing/helpers/lib/ocr/MultiOCR3Base'
+import * as OCR3Logs from '../../../testing/helpers/lib/ocr/Logs'
+import * as deployable from '../../../testing/helpers/lib/Deployable'
 import { ChainSelectors } from '../../utils/Selectors'
 import { setupTestFeeQuoter } from '../helpers/SetUp'
 import { buildJettonLockBox, grantLockBoxOperatorRole, initJettonLockBox } from '../helpers/lockbox'
@@ -29,24 +29,26 @@ import { buildJettonLockBox, grantLockBoxOperatorRole, initJettonLockBox } from 
 import * as rt from '../../../wrappers/gen/ccip/Router'
 import * as of from '../../../wrappers/gen/ccip/OffRamp'
 import * as fq from '../../../wrappers/gen/ccip/FeeQuoter'
-import * as tr from '../../../wrappers/gen/ccip/TestReceiver'
+import * as tr from '../../../testing/wrappers/ccip/TestReceiver'
 import { JettonLockBox } from '../../../wrappers/gen/ccip/pools/JettonLockBox'
 import * as lrp from '../../../wrappers/gen/ccip/pools/LockReleaseLockboxTokenPool'
 import * as tp from '../../../wrappers/gen/ccip/pools/TokenPool'
 import * as trg from '../../../wrappers/gen/ccip/TokenAdminRegistryEntry'
 import * as tar from '../../../wrappers/gen/ccip/TokenAdminRegistry'
-import { Costs } from '../../../wrappers/ccip/TokenAdminRegistry'
+import { Costs } from '../../../testing/helpers/ccip/TokenAdminRegistry'
 import * as da from '../../../wrappers/gen/ccip/DepositAccount'
 import * as cct from '../../../wrappers/gen/ccip/cct/JettonMinter'
 import { JettonWallet } from '../../../wrappers/gen/ccip/cct/JettonWallet'
 
 export const PERMISSIONLESS_EXECUTION_THRESHOLD_SECONDS = BigInt(60)
 
-import * as CrossChainAddressCodec from '../../../wrappers/ccip/common/CrossChainAddressCodec'
+import * as CrossChainAddressCodec from '../../../testing/helpers/ccip/CrossChainAddressCodec'
 
-import * as CCIPLogs from '../../../wrappers/ccip/Logs'
-import * as NameSpace from '../../../wrappers/ccip/NameSpace'
-import generateMessageID, { getMetadataHash } from '../../../src/offramp/generateMessageID'
+import * as CCIPLogs from '../../../testing/helpers/ccip/Logs'
+import * as NameSpace from '../../../testing/helpers/ccip/NameSpace'
+import generateMessageID, {
+  getMetadataHash,
+} from '../../../testing/helpers/ccip/offramp/generateMessageID'
 import { MerkleHelper } from '../../lib/merkle_proof/helpers/MerkleMultiProofHelper'
 import { assertLog } from '../../Logs'
 import {
@@ -55,7 +57,7 @@ import {
   DEFAULT_MIN_GASLIMIT,
   DEFAULT_MIN_TT_GASLIMIT,
   DEFAULT_TOKEN_DEST_GAS_AMOUNT,
-} from '../../../wrappers/ccip/OffRamp'
+} from '../../../testing/helpers/ccip/OffRamp'
 
 export async function deployOffRampContract(
   blockchain: Blockchain,

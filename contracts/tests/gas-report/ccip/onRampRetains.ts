@@ -1,6 +1,6 @@
 import { toNano } from '@ton/core'
-import { Costs } from '../../../wrappers/ccip/Router'
-import { Costs as RegistryCosts } from '../../../wrappers/ccip/TokenAdminRegistry'
+import { Costs } from '../../../testing/helpers/ccip/Router'
+import { Costs as RegistryCosts } from '../../../testing/helpers/ccip/TokenAdminRegistry'
 import * as fq from '../../../wrappers/gen/ccip/FeeQuoter'
 import * as tar from '../../../wrappers/gen/ccip/TokenAdminRegistry'
 import type { PoolKind } from './tokens/pools'

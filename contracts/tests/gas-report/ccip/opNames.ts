@@ -7,7 +7,7 @@ import * as sendExecutor from '../../../wrappers/gen/ccip/CCIPSendExecutor'
 import * as receiveExecutor from '../../../wrappers/gen/ccip/ReceiveExecutor'
 import * as merkleRoot from '../../../wrappers/gen/ccip/MerkleRoot'
 import * as depositAccount from '../../../wrappers/gen/ccip/DepositAccount'
-import * as testReceiver from '../../../wrappers/gen/ccip/TestReceiver'
+import * as testReceiver from '../../../testing/wrappers/ccip/TestReceiver'
 import * as tokenAdminRegistry from '../../../wrappers/gen/ccip/TokenAdminRegistry'
 import * as tokenAdminRegistryEntry from '../../../wrappers/gen/ccip/TokenAdminRegistryEntry'
 import * as tokenPool from '../../../wrappers/gen/ccip/pools/TokenPool'
@@ -16,8 +16,8 @@ import * as lockReleaseTokenPool from '../../../wrappers/gen/ccip/pools/LockRele
 import * as jettonLockBox from '../../../wrappers/gen/ccip/pools/JettonLockBox'
 import * as cctMinter from '../../../wrappers/gen/ccip/cct/JettonMinter'
 import * as cctWallet from '../../../wrappers/gen/ccip/cct/JettonWallet'
-import * as deployable from '../../../wrappers/libraries/Deployable'
-import { JettonOpcodes } from '../../../wrappers/jetton/constants'
+import * as deployable from '../../../testing/helpers/lib/Deployable'
+import { JettonOpcodes } from '../../../testing/helpers/jetton/constants'
 
 // Opcode -> message name, collected from every generated message wrapper (`PREFIX`).
 const names = new Map<number, string>()

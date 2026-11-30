@@ -14,10 +14,13 @@ import {
 import { findTransactionRequired } from '@ton/test-utils'
 import * as da from '../../../wrappers/gen/ccip/DepositAccount'
 import { TransferNotificationForRecipient } from '../../../wrappers/gen/ccip/pools/TokenPool'
-import { contractCode } from '../../../wrappers/codeLoader'
-import * as NameSpace from '../../../wrappers/ccip/NameSpace'
-import * as Deployable from '../../../wrappers/libraries/Deployable'
-import { generateRandomContractId, generateRandomTonAddress } from '../../../src/utils'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import * as NameSpace from '../../../testing/helpers/ccip/NameSpace'
+import * as Deployable from '../../../testing/helpers/lib/Deployable'
+import {
+  generateRandomContractId,
+  generateRandomTonAddress,
+} from '../../../testing/helpers/common/utils'
 
 describe('DepositAccount', () => {
   let blockchain: Blockchain

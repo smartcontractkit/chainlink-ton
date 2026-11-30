@@ -3,8 +3,8 @@ import '@ton/test-utils'
 import { beginCell, Cell, contractAddress, toNano } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import { LispListContainer, TestLispList, Byte } from '../../wrappers/gen/test/TestLispList'
-import { contractCode } from '../../wrappers/codeLoader'
+import { LispListContainer, TestLispList, Byte } from '../../testing/wrappers/examples/TestLispList'
+import { contractCode } from '../../testing/helpers/common/codeLoader'
 
 class LispListContract extends TestLispList {
   static create(code: Cell, data: Cell = Cell.EMPTY, workchain = 0) {

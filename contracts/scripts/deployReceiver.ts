@@ -1,8 +1,8 @@
 import { Address, toNano } from '@ton/core'
 import { NetworkProvider } from '@ton/blueprint'
-import { contractCode } from '../wrappers/codeLoader'
-import * as tr from '../wrappers/gen/ccip/TestReceiver'
-import { generateRandomContractId } from '../src/utils'
+import { contractCode } from '../testing/helpers/common/codeLoader'
+import * as tr from '../testing/wrappers/ccip/TestReceiver'
+import { generateRandomContractId } from '../testing/helpers/common/utils'
 
 export async function run(provider: NetworkProvider, args: string[]) {
   const [routerRaw] = args

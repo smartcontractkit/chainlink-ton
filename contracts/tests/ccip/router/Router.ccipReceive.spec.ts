@@ -5,7 +5,7 @@ import * as coverage from '../../coverage/coverage'
 
 import * as rt from '../../../wrappers/gen/ccip/Router'
 import * as rec from '../../../wrappers/gen/ccip/Receiver'
-import { Costs as OffRampCosts } from '../../../wrappers/ccip/OffRamp'
+import { Costs as OffRampCosts } from '../../../testing/helpers/ccip/OffRamp'
 import { setup, contractsCoverageConfig, genexecId } from './Router.Setup'
 import EVM_ADDRESS from '../../utils/evmAddress'
 import { ChainSelectors } from '../../utils/Selectors'

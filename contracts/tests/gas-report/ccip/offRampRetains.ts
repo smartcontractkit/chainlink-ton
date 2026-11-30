@@ -1,6 +1,6 @@
 import { toNano } from '@ton/core'
-import { Costs } from '../../../wrappers/ccip/OffRamp'
-import { Costs as RegistryCosts } from '../../../wrappers/ccip/TokenAdminRegistry'
+import { Costs } from '../../../testing/helpers/ccip/OffRamp'
+import { Costs as RegistryCosts } from '../../../testing/helpers/ccip/TokenAdminRegistry'
 import * as rx from '../../../wrappers/gen/ccip/ReceiveExecutor'
 import { onRampRetains } from './onRampRetains'
 import type { PoolKind } from './tokens/pools'

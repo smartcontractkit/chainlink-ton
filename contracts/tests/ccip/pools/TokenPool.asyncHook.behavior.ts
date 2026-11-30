@@ -22,11 +22,11 @@ import {
   TokenPool_Transfer,
   TokenPool_TransferDetails,
 } from '../../../wrappers/gen/ccip/pools/TokenPool'
-import { MockAdvancedPoolHooks } from '../../../wrappers/gen/ccip/test/MockAdvancedPoolHooks'
-import { contractCode } from '../../../wrappers/codeLoader'
+import { MockAdvancedPoolHooks } from '../../../testing/wrappers/ccip/MockAdvancedPoolHooks'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { setTokenPoolSafetyFloor } from '../../utils/minValue'
 import { TokenPoolBehaviorContext, deliveryTo, releaseRequest } from './TokenPool.behavior'
-import { CCIPNamespace } from '../../../wrappers/ccip/NameSpace'
+import { CCIPNamespace } from '../../../testing/helpers/ccip/NameSpace'
 // Async Hook Behavior Tests (TON-TP/6)
 // ———————————————————————————————————————————————————————————————————————————————
 

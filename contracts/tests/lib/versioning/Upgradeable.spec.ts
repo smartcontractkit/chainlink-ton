@@ -1,6 +1,6 @@
-import * as upgradeable from '../../../wrappers/libraries/versioning/Upgradeable'
+import * as upgradeable from '../../../testing/helpers/lib/versioning/Upgradeable'
 import { crc32 } from 'zlib'
-import { errorCode } from '../../../wrappers/utils'
+import { errorCode } from '../../../testing/helpers/common/wrapperUtils'
 
 describe('Upgradeable', () => {
   it('should compute error code', async () => {

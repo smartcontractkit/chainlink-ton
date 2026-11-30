@@ -2,8 +2,12 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Cell, toNano } from '@ton/core'
 
 import { ChainSelectors } from '../../utils/Selectors'
-import { contractCode } from '../../../wrappers/codeLoader'
-import { generateRandomContractId, LINK_TOKEN, NATIVE_GRAM } from '../../../src/utils'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import {
+  generateRandomContractId,
+  LINK_TOKEN,
+  NATIVE_GRAM,
+} from '../../../testing/helpers/common/utils'
 import {
   FeeQuoter,
   FeeQuoterDestChainConfig,

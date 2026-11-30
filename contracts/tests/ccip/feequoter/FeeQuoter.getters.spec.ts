@@ -5,7 +5,7 @@ import { Address, toNano } from '@ton/core'
 import { FeeQuoterSetup } from './FeeQuoterSetup'
 import { Blockchain } from '@ton/sandbox'
 import * as coverage from '../../coverage/coverage'
-import { generateRandomTonAddress } from '../../../src/utils'
+import { generateRandomTonAddress } from '../../../testing/helpers/common/utils'
 import { ChainSelectors } from '../../utils/Selectors'
 import * as feeQuoter from '../../../wrappers/gen/ccip/FeeQuoter'
 

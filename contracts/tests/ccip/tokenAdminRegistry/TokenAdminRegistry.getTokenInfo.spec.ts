@@ -5,7 +5,7 @@ import { Blockchain } from '@ton/sandbox'
 
 import * as coverage from '../../coverage/coverage'
 import * as tar from '../../../wrappers/gen/ccip/TokenAdminRegistry'
-import { Costs } from '../../../wrappers/ccip/TokenAdminRegistry'
+import { Costs } from '../../../testing/helpers/ccip/TokenAdminRegistry'
 import * as tare from '../../../wrappers/gen/ccip/TokenAdminRegistryEntry'
 import {
   EntryErrors,

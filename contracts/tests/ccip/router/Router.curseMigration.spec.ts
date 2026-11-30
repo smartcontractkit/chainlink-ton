@@ -7,11 +7,11 @@ import {
   UNCURSE_ROLE,
   ROUTER_CONTRACT_VERSION,
   SUPPORTED_PREV_VERSIONS,
-} from '../../../wrappers/ccip/Router'
-import { contractCode } from '../../../wrappers/codeLoader'
+} from '../../../testing/helpers/ccip/Router'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { deployRouterContract } from './Router.Setup'
-import { LINK_TOKEN } from '../../../src/utils'
-import * as upgradeable from '../../../wrappers/libraries/versioning/Upgradeable'
+import { LINK_TOKEN } from '../../../testing/helpers/common/utils'
+import * as upgradeable from '../../../testing/helpers/lib/versioning/Upgradeable'
 
 const SUBJECT = 1n
 

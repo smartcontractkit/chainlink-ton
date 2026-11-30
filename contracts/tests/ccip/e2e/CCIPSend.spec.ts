@@ -2,16 +2,16 @@ import { toNano, Cell, Address, beginCell } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { crc32 } from 'zlib'
 
-import { LogTypes } from '../../../wrappers/ccip/Logs'
+import { LogTypes } from '../../../testing/helpers/ccip/Logs'
 import { assertLog, getExternals } from '../../Logs'
 import * as coverage from '../../coverage/coverage'
 import {
   verifyBodyIsRouterMessageSent,
   verifyBodyIsRouterCCIPSendACK,
 } from '../../utils/verifyMessageBody'
-import { NATIVE_GRAM } from '../../../src/utils'
+import { NATIVE_GRAM } from '../../../testing/helpers/common/utils'
 
-import { getValidatedFee } from '../../../src/ccipSend/fee'
+import { getValidatedFee } from '../../../testing/helpers/ccip/ccipSend/fee'
 import * as fq from '../../../wrappers/gen/ccip/FeeQuoter'
 import * as or from '../../../wrappers/gen/ccip/OnRamp'
 import * as rt from '../../../wrappers/gen/ccip/Router'
@@ -19,7 +19,7 @@ import { sendGetValidatedFee } from '../onramp/OnChainGetValidatedFee'
 import { setup, contractsCoverageConfig } from '../router/Router.Setup'
 import EVM_ADDRESS from '../../utils/evmAddress'
 import { ChainSelectors } from '../../utils/Selectors'
-import { ccipSendCost } from '../../../wrappers/ccip/Router'
+import { ccipSendCost } from '../../../testing/helpers/ccip/Router'
 
 describe('Router', () => {
   let blockchain: Blockchain

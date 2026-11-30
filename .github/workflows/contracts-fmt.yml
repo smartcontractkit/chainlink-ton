@@ -32,7 +32,7 @@ jobs:
           if [ -n "$(git status --porcelain)" ]; then
             echo "Generated TypeScript wrappers are out of date. Run 'nix run .#abigen' and commit the result."
             git status --short
-            git --no-pager diff -- contracts/wrappers/gen
+            git --no-pager diff -- contracts/wrappers/gen contracts/testing/wrappers
             exit 1
           fi
 

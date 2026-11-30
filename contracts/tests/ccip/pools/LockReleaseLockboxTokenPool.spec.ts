@@ -1,8 +1,8 @@
 import '@ton/test-utils'
 import { Blockchain, SandboxContract, TreasuryContract, internal } from '@ton/sandbox'
 import { Address, Cell, beginCell, Dictionary, toNano } from '@ton/core'
-import { JettonMinter, JettonWallet } from '../../../wrappers/examples/jetton'
-import { createEmptyCursePolicy } from '../../../wrappers/ccip/Router'
+import { JettonMinter, JettonWallet } from '../../../testing/helpers/examples/jetton'
+import { createEmptyCursePolicy } from '../../../testing/helpers/ccip/Router'
 import {
   CrossChainAddress,
   CursedSubjects,
@@ -52,10 +52,10 @@ import {
   JettonLockBox_DepositFailed,
   JettonLockBox_Info,
 } from '../../../wrappers/gen/ccip/pools/JettonLockBox'
-import { ContractClient as AccessControlClient } from '../../../wrappers/lib/access/AccessControl'
-import { MockAdvancedPoolHooks } from '../../../wrappers/gen/ccip/test/MockAdvancedPoolHooks'
-import * as CrossChainAddressCodec from '../../../wrappers/ccip/common/CrossChainAddressCodec'
-import { contractCode } from '../../../wrappers/codeLoader'
+import { ContractClient as AccessControlClient } from '../../../testing/helpers/lib/access/AccessControl'
+import { MockAdvancedPoolHooks } from '../../../testing/wrappers/ccip/MockAdvancedPoolHooks'
+import * as CrossChainAddressCodec from '../../../testing/helpers/ccip/CrossChainAddressCodec'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import {
   deliveryTo,
   parseDepositAccountNotify,
@@ -69,12 +69,12 @@ import {
   runTokenPoolPreInitBehaviorTests,
 } from './TokenPool.init.behavior'
 import { runTokenPoolCcvFeesBehaviorTests } from './TokenPool.ccvFees.behavior'
-import { deriveSenderAccountAddress } from '../../../wrappers/ccip/SenderAccount'
-import { ZERO_ADDRESS } from '../../../src/utils'
+import { deriveSenderAccountAddress } from '../../../testing/helpers/ccip/SenderAccount'
+import { ZERO_ADDRESS } from '../../../testing/helpers/common/utils'
 import * as da from '../../../wrappers/gen/ccip/DepositAccount'
-import { CCIPNamespace } from '../../../wrappers/ccip/NameSpace'
-import * as NameSpace from '../../../wrappers/ccip/NameSpace'
-import * as Deployable from '../../../wrappers/libraries/Deployable'
+import { CCIPNamespace } from '../../../testing/helpers/ccip/NameSpace'
+import * as NameSpace from '../../../testing/helpers/ccip/NameSpace'
+import * as Deployable from '../../../testing/helpers/lib/Deployable'
 
 // `LockReleaseLockBoxTokenPool_Error.LockBoxDepositFailed`. The pool relays it as a failure code
 // instead of throwing it, so it is intentionally absent from the generated `Errors` map.

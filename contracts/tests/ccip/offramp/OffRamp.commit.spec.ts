@@ -1,18 +1,18 @@
 import { toNano, beginCell } from '@ton/core'
 import { Blockchain } from '@ton/sandbox'
 
-import { generateMockTonAddress, bigIntToBuffer } from '../../../src/utils'
+import { generateMockTonAddress, bigIntToBuffer } from '../../../testing/helpers/common/utils'
 import * as coverage from '../../coverage/coverage'
 import { ChainSelectors } from '../../utils/Selectors'
-import generateMessageID from '../../../src/offramp/generateMessageID'
+import generateMessageID from '../../../testing/helpers/ccip/offramp/generateMessageID'
 
-import * as ocr from '../../../wrappers/libraries/ocr/MultiOCR3Base'
+import * as ocr from '../../../testing/helpers/lib/ocr/MultiOCR3Base'
 import * as of from '../../../wrappers/gen/ccip/OffRamp'
 
-import { RMNREMOTE_GLOBAL_CURSE_SUBJECT } from '../../../wrappers/ccip/Router'
+import { RMNREMOTE_GLOBAL_CURSE_SUBJECT } from '../../../testing/helpers/ccip/Router'
 
 import * as s from './OffRamp.Setup'
-import { Costs as OffRampCosts } from '../../../wrappers/ccip/OffRamp'
+import { Costs as OffRampCosts } from '../../../testing/helpers/ccip/OffRamp'
 import { findTransactionRequired } from '@ton/test-utils'
 
 export const PERMISSIONLESS_EXECUTION_THRESHOLD_SECONDS = BigInt(60)

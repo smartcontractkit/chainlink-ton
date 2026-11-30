@@ -4,12 +4,12 @@ import { beginCell, toNano } from '@ton/core'
 import { Blockchain } from '@ton/sandbox'
 
 import * as coverage from '../../coverage/coverage'
-import { contractCode } from '../../../wrappers/codeLoader'
-import * as ownable2step from '../../../wrappers/libraries/access/Ownable2Step'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import * as ownable2step from '../../../testing/helpers/lib/access/Ownable2Step'
 import * as tar from '../../../wrappers/gen/ccip/TokenAdminRegistry'
 import * as tare from '../../../wrappers/gen/ccip/TokenAdminRegistryEntry'
-import { Costs, ENTRY_VERSION, EventTopics } from '../../../wrappers/ccip/TokenAdminRegistry'
-import { generateRandomTonAddress } from '../../../src/utils'
+import { Costs, ENTRY_VERSION, EventTopics } from '../../../testing/helpers/ccip/TokenAdminRegistry'
+import { generateRandomTonAddress } from '../../../testing/helpers/common/utils'
 import {
   CELL_UNDERFLOW,
   EntryErrors,

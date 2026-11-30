@@ -62,7 +62,7 @@ depends = []
 
 # Deployable's bytecode is pinned and must never change (see contracts/lib/deployable/README.md):
 # src points directly at the precompiled .boc so acton never recompiles it from
-# contract.tolk. Runtime code-hash checks (wrappers/codeLoader.ts,
+# contract.tolk. Runtime code-hash checks (testing/helpers/common/codeLoader.ts,
 # deployment/utils/compiled_contracts.go) still verify it against DEPLOYABLE_HASH
 # on every load.
 [contracts.Deployable]
@@ -84,8 +84,10 @@ depends = []
 [contracts.TestReceiver]
 display-name = "link.chain.ton.ccip.test.Receiver"
 src = "contracts/ccip/test/receiver/contract.tolk"
-domain = "ccip"
 depends = []
+
+[contracts.TestReceiver.wrappers.typescript]
+output-dir = "testing/wrappers/ccip"
 
 # TokenTransfer contracts
 
@@ -130,8 +132,10 @@ depends = ["Deployable"]
 [contracts.MockAdvancedPoolHooks]
 display-name = "link.chain.ton.ccip.test.MockAdvancedPoolHooks"
 src = "contracts/ccip/test/mock_advanced_pool_hooks.tolk"
-domain = "ccip/test"
 depends = ["Deployable"]
+
+[contracts.MockAdvancedPoolHooks.wrappers.typescript]
+output-dir = "testing/wrappers/ccip"
 
 [contracts.TokenAdminRegistry]
 display-name = "link.chain.ton.ccip.TokenAdminRegistry"
@@ -148,8 +152,10 @@ depends = []
 [contracts.UpgradeTarget]
 display-name = "link.chain.ton.ccip.test.UpgradeTarget"
 src = "contracts/ccip/test/upgrade_target/contract.tolk"
-domain = "test"
 depends = []
+
+[contracts.UpgradeTarget.wrappers.typescript]
+output-dir = "testing/wrappers/ccip"
 
 [contracts.Timelock]
 display-name = "link.chain.ton.mcms.Timelock"
@@ -168,14 +174,18 @@ depends = []
 [contracts.TestLibMath]
 display-name = "link.chain.ton.test.lib.math"
 src = "contracts/test/lib/math.tolk"
-domain = "test"
 depends = []
+
+[contracts.TestLibMath.wrappers.typescript]
+output-dir = "testing/wrappers/lib"
 
 [contracts.TestMsgHasher]
 display-name = "link.chain.ton.test.lib.MsgHasher"
 src = "contracts/test/lib/msg_hasher.tolk"
-domain = "test"
 depends = []
+
+[contracts.TestMsgHasher.wrappers.typescript]
+output-dir = "testing/wrappers/lib"
 
 # Example contracts (built for parity with the old `blueprint build --all`, not
 # wired up for TypeScript wrapper generation via nix run .#abigen -- see the
@@ -280,8 +290,10 @@ depends = []
 [contracts.TestLispList]
 display-name = "link.chain.ton.test.examples.LispList"
 src = "contracts/test/examples/lisp_list.tolk"
-domain = "test"
 depends = []
+
+[contracts.TestLispList.wrappers.typescript]
+output-dir = "testing/wrappers/examples"
 
 # Gas calibration harnesses (test-only): expose on-chain cost model constants/functions as getters
 # so off-chain gas-report tests compare measured gas against the exact on-chain estimates.
@@ -289,26 +301,34 @@ depends = []
 [contracts.CctCostHarness]
 display-name = "link.chain.ton.test.gas.CctCostHarness"
 src = "contracts/test/gas/cct_cost_harness.tolk"
-domain = "test/gas"
 depends = []
+
+[contracts.CctCostHarness.wrappers.typescript]
+output-dir = "testing/wrappers/gas"
 
 [contracts.WgramCostHarness]
 display-name = "link.chain.ton.test.gas.WgramCostHarness"
 src = "contracts/test/gas/wgram_cost_harness.tolk"
-domain = "test/gas"
 depends = []
+
+[contracts.WgramCostHarness.wrappers.typescript]
+output-dir = "testing/wrappers/gas"
 
 [contracts.JettonLockBoxCostHarness]
 display-name = "link.chain.ton.test.gas.JettonLockBoxCostHarness"
 src = "contracts/test/gas/jetton_lockbox_cost_harness.tolk"
-domain = "test/gas"
 depends = []
+
+[contracts.JettonLockBoxCostHarness.wrappers.typescript]
+output-dir = "testing/wrappers/gas"
 
 [contracts.TokenPoolCostHarness]
 display-name = "link.chain.ton.test.gas.TokenPoolCostHarness"
 src = "contracts/test/gas/token_pool_cost_harness.tolk"
-domain = "test/gas"
 depends = []
+
+[contracts.TokenPoolCostHarness.wrappers.typescript]
+output-dir = "testing/wrappers/gas"
 
 # fmt is not very mature yet
 [fmt]

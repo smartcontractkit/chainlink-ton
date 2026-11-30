@@ -2,9 +2,9 @@ import '@ton/test-utils'
 
 import { Address, beginCell } from '@ton/core'
 
-import { asSnakedCell } from '../../src/utils'
+import { asSnakedCell } from '../../testing/helpers/common/utils'
 
-import { rbactl } from '../../wrappers/mcms'
+import { rbactl } from '../../testing/helpers/mcms'
 
 /**
  * Cross-implementation compatibility tests for SnakedCell<Timelock_Call> encoding.

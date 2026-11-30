@@ -1,5 +1,5 @@
-import { buildStagedConfigMessages } from '../../src/mcms/staged-config'
-import * as mcms from '../../wrappers/mcms/MCMS'
+import { buildStagedConfigMessages } from '../../testing/helpers/mcms/utils/staged-config'
+import * as mcms from '../../testing/helpers/mcms/MCMS'
 
 const makeInput = (signerCount: number, groupCount = 1) => ({
   queryId: 1n,

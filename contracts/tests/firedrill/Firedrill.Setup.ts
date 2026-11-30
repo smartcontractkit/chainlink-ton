@@ -2,17 +2,17 @@ import { Address, beginCell, toNano } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { randomAddress } from '@ton/test-utils'
 
-import { contractCode } from '../../wrappers/codeLoader'
-import { FiredrillOnRamp } from '../../wrappers/firedrill/FiredrillOnRamp'
+import { contractCode } from '../../testing/helpers/common/codeLoader'
+import { FiredrillOnRamp } from '../../testing/helpers/firedrill/FiredrillOnRamp'
 import {
   FiredrillOffRamp,
   FiredrillOffRampStorage,
-} from '../../wrappers/firedrill/FiredrillOffRamp'
-import { FiredrillEntrypoint } from '../../wrappers/firedrill/FiredrillEntrypoint'
+} from '../../testing/helpers/firedrill/FiredrillOffRamp'
+import { FiredrillEntrypoint } from '../../testing/helpers/firedrill/FiredrillEntrypoint'
 import * as rt from '../../wrappers/gen/ccip/Router'
-import * as CrossChainAddressCodec from '../../wrappers/ccip/common/CrossChainAddressCodec'
+import * as CrossChainAddressCodec from '../../testing/helpers/ccip/CrossChainAddressCodec'
 
-import { generateRandomContractId } from '../../src/utils'
+import { generateRandomContractId } from '../../testing/helpers/common/utils'
 
 export const CHAINSEL_TON_TEST = 13879075125137744094n
 export const TOKEN_ADDRESS = randomAddress()

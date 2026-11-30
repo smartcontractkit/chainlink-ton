@@ -2,10 +2,10 @@ import '@ton/test-utils'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { toNano } from '@ton/core'
 
-import { generateRandomTonAddress } from '../../../src/utils'
+import { generateRandomTonAddress } from '../../../testing/helpers/common/utils'
 import { assertLog } from '../../Logs'
 import * as coverage from '../../coverage/coverage'
-import { LogTypes } from '../../../wrappers/ccip/Logs'
+import { LogTypes } from '../../../testing/helpers/ccip/Logs'
 
 import * as rt from '../../../wrappers/gen/ccip/Router'
 import * as or from '../../../wrappers/gen/ccip/OnRamp'

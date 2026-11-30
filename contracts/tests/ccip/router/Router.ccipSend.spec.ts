@@ -8,11 +8,11 @@ import * as or from '../../../wrappers/gen/ccip/OnRamp'
 import { setup, contractsCoverageConfig } from './Router.Setup'
 import EVM_ADDRESS from '../../utils/evmAddress'
 import { ChainSelectors } from '../../utils/Selectors'
-import { ccipSendCost, Costs } from '../../../wrappers/ccip/Router'
-import { NATIVE_GRAM } from '../../../src/utils'
+import { ccipSendCost, Costs } from '../../../testing/helpers/ccip/Router'
+import { NATIVE_GRAM } from '../../../testing/helpers/common/utils'
 import { FeeQuoterSetup } from '../feequoter/FeeQuoterSetup'
-import * as bouncer from '../../../wrappers/test/mock/Bouncer'
-import { contractCode } from '../../../wrappers/codeLoader'
+import * as bouncer from '../../../testing/helpers/mock/Bouncer'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 
 describe('Router.ccipSend', () => {
   let blockchain: Blockchain

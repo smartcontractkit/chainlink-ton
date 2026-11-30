@@ -2,8 +2,8 @@ import '@ton/test-utils'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Address, Cell, Dictionary, beginCell, toNano } from '@ton/core'
 
-import { JettonMinter, JettonWallet } from '../../../wrappers/examples/jetton'
-import { WGRAM_MINT_OPCODE } from '../../../wrappers/wgram'
+import { JettonMinter, JettonWallet } from '../../../testing/helpers/examples/jetton'
+import { WGRAM_MINT_OPCODE } from '../../../testing/helpers/wgram'
 import {
   AccessControl_Data,
   JettonLockBox,
@@ -14,8 +14,8 @@ import {
   JettonLockBox_WithdrawExtra,
 } from '../../../wrappers/gen/ccip/pools/JettonLockBox'
 import { AskToTransfer } from '../../../wrappers/gen/ccip/pools/LockReleaseLockboxTokenPool'
-import { ContractClient as AccessControlClient } from '../../../wrappers/lib/access/AccessControl'
-import { contractCode } from '../../../wrappers/codeLoader'
+import { ContractClient as AccessControlClient } from '../../../testing/helpers/lib/access/AccessControl'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { deployJettonLockBoxHarness } from '../harness'
 import { vmGasUsed } from '../token/gas'
 import { SendResult, transactionFee } from './gas'

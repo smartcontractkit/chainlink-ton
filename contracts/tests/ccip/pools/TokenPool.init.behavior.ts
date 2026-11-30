@@ -11,7 +11,7 @@ import {
   TokenPool_TransferDetails,
 } from '../../../wrappers/gen/ccip/pools/TokenPool'
 import { BurnMintTokenPool } from '../../../wrappers/gen/ccip/pools/BurnMintTokenPool'
-import { CCIPNamespace } from '../../../wrappers/ccip/NameSpace'
+import { CCIPNamespace } from '../../../testing/helpers/ccip/NameSpace'
 import { TokenPoolBehaviorContext, releaseRequest } from './TokenPool.behavior'
 
 type JettonWalletClient = {

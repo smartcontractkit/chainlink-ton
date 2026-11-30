@@ -4,7 +4,7 @@ import { toNano } from '@ton/core'
 
 import * as cct from '../../../wrappers/gen/ccip/cct/JettonMinter'
 import * as cctWallet from '../../../wrappers/gen/ccip/cct/JettonWallet'
-import { contractCode } from '../../../wrappers/codeLoader'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { deployCctHarness } from '../harness'
 import { runTokenGasCalibration } from './gas'
 

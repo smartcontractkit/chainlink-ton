@@ -4,11 +4,15 @@ import '@ton/test-utils'
 import { crc32 } from 'zlib'
 
 import * as coverage from '../../coverage/coverage'
-import { errorCode, facilityId } from '../../../wrappers/utils'
+import { errorCode, facilityId } from '../../../testing/helpers/common/wrapperUtils'
 
-import { FACILITY_NAME, FACILITY_ID, ERROR_CODE } from '../../../wrappers/ccip/ReceiveExecutor'
+import {
+  FACILITY_NAME,
+  FACILITY_ID,
+  ERROR_CODE,
+} from '../../../testing/helpers/ccip/ReceiveExecutor'
 import * as rx from '../../../wrappers/gen/ccip/ReceiveExecutor'
-import { contractCode } from '../../../wrappers/codeLoader'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { setupTestReceiveExecutor } from './ReceiveExecutor.Setup'
 
 describe('ReceiveExecutor', () => {

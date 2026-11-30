@@ -12,7 +12,7 @@ This document describes some examples developed to illustrate async communicatio
 ## Directory structure
 
 - Contracts: `/contracts/contracts/examples/async-communication/<experiment_name>`
-- Wrappers: `/contracts/wrappers/examples/async-communication/<experiment_name>`
+- Wrappers: `/contracts/testing/helpers/examples/async-communication/<experiment_name>`
 - Tests: `/contracts/tests/async-communication/<experiment_name>_test.go`
 
 ## Running tests

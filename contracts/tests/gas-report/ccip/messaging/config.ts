@@ -1,6 +1,6 @@
 import { Cell, beginCell } from '@ton/core'
 
-import { asSnakedCell } from '../../../../src/utils'
+import { asSnakedCell } from '../../../../testing/helpers/common/utils'
 import { testSnakeData } from '../../../utils/snakeData'
 
 import * as rt from '../../../../wrappers/gen/ccip/Router'

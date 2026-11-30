@@ -3,12 +3,12 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Address, beginCell, Cell, toNano } from '@ton/core'
 
 import * as coverage from '../../coverage/coverage'
-import { contractCode } from '../../../wrappers/codeLoader'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import * as rt from '../../../wrappers/gen/ccip/Router'
 import * as deposit from '../../../wrappers/gen/ccip/DepositAccount'
-import * as dep from '../../../wrappers/libraries/Deployable'
-import * as NameSpace from '../../../wrappers/ccip/NameSpace'
-import { Costs } from '../../../wrappers/ccip/Router'
+import * as dep from '../../../testing/helpers/lib/Deployable'
+import * as NameSpace from '../../../testing/helpers/ccip/NameSpace'
+import { Costs } from '../../../testing/helpers/ccip/Router'
 import { setup, contractsCoverageConfig } from './Router.Setup'
 
 const getSenderAccountValue = Costs.getSenderAccount

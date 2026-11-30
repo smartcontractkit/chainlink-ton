@@ -2,8 +2,8 @@ import '@ton/test-utils'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Address, toNano } from '@ton/core'
 
-import { JettonMinter, JettonWallet } from '../../../wrappers/examples/jetton'
-import { createEmptyCursePolicy } from '../../../wrappers/ccip/Router'
+import { JettonMinter, JettonWallet } from '../../../testing/helpers/examples/jetton'
+import { createEmptyCursePolicy } from '../../../testing/helpers/ccip/Router'
 import * as cct from '../../../wrappers/gen/ccip/cct/JettonMinter'
 import {
   Ownable2Step,
@@ -14,7 +14,7 @@ import {
   TokenPool_LocalPolicy,
 } from '../../../wrappers/gen/ccip/pools/TokenPool'
 import { JettonClient, BurnMintTokenPool } from '../../../wrappers/gen/ccip/pools/BurnMintTokenPool'
-import { contractCode } from '../../../wrappers/codeLoader'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { deployCctHarness } from '../harness'
 import {
   assertWalletFeeCoversHop,

@@ -1,8 +1,8 @@
 import '@ton/test-utils'
 import { toNano, beginCell, Cell } from '@ton/core'
 
-import { merkleProof } from '../../src/mcms'
-import * as mcms from '../../wrappers/mcms/MCMS'
+import { merkleProof } from '../../testing/helpers/mcms/utils'
+import * as mcms from '../../testing/helpers/mcms/MCMS'
 
 import { MCMSBaseSetRootAndExecuteTestSetup, TestSigner } from './ManyChainMultiSigBaseTest'
 

@@ -12,7 +12,7 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
 import * as coverage from '../../coverage/coverage'
 
-import * as ownable2step from '../../../wrappers/libraries/access/Ownable2Step'
+import * as ownable2step from '../../../testing/helpers/lib/access/Ownable2Step'
 
 export async function ownable2StepSpec(
   deployer: SandboxContract<TreasuryContract>,

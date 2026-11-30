@@ -2,8 +2,8 @@ import '@ton/test-utils'
 import { Blockchain, SandboxContract, TreasuryContract, internal } from '@ton/sandbox'
 import { Address, beginCell, toNano, Dictionary, Cell } from '@ton/core'
 import { crc32 } from 'zlib'
-import { JettonMinter } from '../../../wrappers/jetton/JettonMinter'
-import { JettonWallet } from '../../../wrappers/jetton/JettonWallet'
+import { JettonMinter } from '../../../testing/helpers/jetton/JettonMinter'
+import { JettonWallet } from '../../../testing/helpers/jetton/JettonWallet'
 import {
   AccessControl_Data,
   JettonLockBox,
@@ -21,10 +21,10 @@ import {
   JettonWithdrawable_WithdrawFeeTransfer,
   AccessControl_RoleData,
 } from '../../../wrappers/gen/ccip/pools/JettonLockBox'
-import { ContractClient as AccessControlClient } from '../../../wrappers/lib/access/AccessControl'
+import { ContractClient as AccessControlClient } from '../../../testing/helpers/lib/access/AccessControl'
 import { TransferNotificationForRecipient } from '../../../wrappers/gen/ccip/pools/TokenPool'
 import { AskToTransfer } from '../../../wrappers/gen/ccip/pools/LockReleaseLockboxTokenPool'
-import { contractCode } from '../../../wrappers/codeLoader'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { MIN_VALUE } from '../../utils/minValue'
 
 // Role constants

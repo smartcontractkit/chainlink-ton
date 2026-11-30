@@ -1,9 +1,13 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { Slice } from '@ton/core'
-import { setupGenBindings } from '../../wrappers/gen'
+import { setupGenBindings } from '../../testing/helpers/common/setupGenBindings'
 
-const GEN_DIR = path.resolve(__dirname, '../../wrappers/gen')
+// Generated bindings: the published contracts plus the test-only ones.
+const GEN_DIRS = [
+  path.resolve(__dirname, '../../wrappers/gen'),
+  path.resolve(__dirname, '../../testing/wrappers'),
+]
 
 export interface OpcodeEntry {
   name: string
@@ -48,7 +52,7 @@ let names: Map<number, Set<string>> | undefined
 
 /**
  * Builds a map of 32-bit opcode prefix -> candidate decoders, by scanning every generated
- * wrapper under `wrappers/gen` for structs with a `PREFIX` + `fromSlice`. This means new
+ * wrapper under `wrappers/gen` and `testing/wrappers` for structs with a `PREFIX` + `fromSlice`. This means new
  * contracts or regenerated bindings are picked up automatically without touching this file.
  *
  * The same struct is often redeclared per-contract-file (e.g. `OnRamp_Send` appears in both
@@ -70,7 +74,7 @@ export function getOpcodeRegistry(): Map<number, OpcodeEntry[]> {
 
   let localRegistry = new Map<number, OpcodeEntry[]>()
   let localNames = new Map<number, Set<string>>()
-  for (const file of collectGenFiles(GEN_DIR)) {
+  for (const file of GEN_DIRS.flatMap(collectGenFiles)) {
     let mod: Record<string, unknown>
     try {
       mod = require(file) as Record<string, unknown>

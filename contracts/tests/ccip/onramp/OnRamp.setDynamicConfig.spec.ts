@@ -3,11 +3,11 @@ import { randomAddress } from '@ton/test-utils'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
 import * as coverage from '../../coverage/coverage'
-import { contractCode } from '../../../wrappers/codeLoader'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 
 import { deployOnRampContract } from './OnRamp.Setup'
 import * as or from '../../../wrappers/gen/ccip/OnRamp'
-import * as ownable2step from '../../../wrappers/libraries/access/Ownable2Step'
+import * as ownable2step from '../../../testing/helpers/lib/access/Ownable2Step'
 
 describe('OnRamp - set Dynamic Config', () => {
   let blockchain: Blockchain

@@ -16,7 +16,7 @@ import {
   TransactionDescriptionGeneric,
 } from '@ton/core'
 import '@ton/test-utils'
-import * as withdrawable from '../../../wrappers/libraries/funding/Withdrawable'
+import * as withdrawable from '../../../testing/helpers/lib/funding/Withdrawable'
 import { ContractCoverageConfig, generateCoverageArtifacts } from '../../coverage/coverage'
 
 /**

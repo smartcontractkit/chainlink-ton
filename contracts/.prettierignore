@@ -3,3 +3,4 @@ build
 **/*.tact
 // Don't check generated TypeScript wrappers
 wrappers/gen/**
+testing/wrappers/**

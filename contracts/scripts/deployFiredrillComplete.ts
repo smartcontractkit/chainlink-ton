@@ -1,11 +1,11 @@
 import { Address, toNano } from '@ton/core'
 import { NetworkProvider } from '@ton/blueprint'
-import { contractCode } from '../wrappers/codeLoader'
-import { FiredrillEntrypoint } from '../wrappers/firedrill/FiredrillEntrypoint'
-import { FiredrillOnRamp } from '../wrappers/firedrill/FiredrillOnRamp'
-import { FiredrillOffRamp } from '../wrappers/firedrill/FiredrillOffRamp'
-import { generateRandomContractId, LINK_TOKEN } from '../src/utils'
-import * as CrossChainAddressCodec from '../wrappers/ccip/common/CrossChainAddressCodec'
+import { contractCode } from '../testing/helpers/common/codeLoader'
+import { FiredrillEntrypoint } from '../testing/helpers/firedrill/FiredrillEntrypoint'
+import { FiredrillOnRamp } from '../testing/helpers/firedrill/FiredrillOnRamp'
+import { FiredrillOffRamp } from '../testing/helpers/firedrill/FiredrillOffRamp'
+import { generateRandomContractId, LINK_TOKEN } from '../testing/helpers/common/utils'
+import * as CrossChainAddressCodec from '../testing/helpers/ccip/CrossChainAddressCodec'
 import { ChainSelectors } from '../tests/utils/Selectors'
 
 export async function run(provider: NetworkProvider) {

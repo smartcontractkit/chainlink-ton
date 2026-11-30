@@ -4,15 +4,15 @@ import { Address, Cell, Message, toNano } from '@ton/core'
 import { Blockchain } from '@ton/sandbox'
 
 import * as coverage from '../../coverage/coverage'
-import { contractCode } from '../../../wrappers/codeLoader'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import * as tar from '../../../wrappers/gen/ccip/TokenAdminRegistry'
 import * as tare from '../../../wrappers/gen/ccip/TokenAdminRegistryEntry'
-import { UpgradeTarget } from '../../../wrappers/gen/test/UpgradeTarget'
+import { UpgradeTarget } from '../../../testing/wrappers/ccip/UpgradeTarget'
 import {
   Costs,
   ENTRY_CONTRACT_VERSION,
   ENTRY_VERSION,
-} from '../../../wrappers/ccip/TokenAdminRegistry'
+} from '../../../testing/helpers/ccip/TokenAdminRegistry'
 import {
   EntryErrors,
   Fixture,

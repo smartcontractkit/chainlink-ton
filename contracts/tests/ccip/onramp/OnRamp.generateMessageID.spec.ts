@@ -2,19 +2,21 @@ import { Address, beginCell, Cell, Sender, toNano } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
 import { ChainSelectors } from '../../utils/Selectors'
-import { NATIVE_GRAM } from '../../../src/utils'
+import { NATIVE_GRAM } from '../../../testing/helpers/common/utils'
 import { testSnakeData } from '../../utils/snakeData'
 import * as coverage from '../../coverage/coverage'
 import EVM_ADDRESS from '../../utils/evmAddress'
 
 import * as or from '../../../wrappers/gen/ccip/OnRamp'
 import * as ex from '../../../wrappers/gen/ccip/CCIPSendExecutor'
-import * as dep from '../../../wrappers/libraries/Deployable'
-import { contractCode } from '../../../wrappers/codeLoader'
+import * as dep from '../../../testing/helpers/lib/Deployable'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import * as on from '../../../wrappers/gen/ccip/OnRamp'
-import generateMessageID, { getMetadataHash } from '../../../src/onramp/generateMessageID'
-import * as tmh from '../../../wrappers/gen/test/TestMsgHasher'
-import { onrampSendCost } from '../../../wrappers/ccip/OnRamp'
+import generateMessageID, {
+  getMetadataHash,
+} from '../../../testing/helpers/ccip/onramp/generateMessageID'
+import * as tmh from '../../../testing/wrappers/lib/TestMsgHasher'
+import { onrampSendCost } from '../../../testing/helpers/ccip/OnRamp'
 import { setup } from './OnRamp.Setup'
 
 describe('OnRamp - generate message id', () => {

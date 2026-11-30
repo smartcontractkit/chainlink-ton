@@ -4,13 +4,13 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { sha256 } from '@ton/crypto'
 import * as coverage from '../coverage/coverage'
 
-import { merkleProof } from '../../src/mcms'
-import * as mcms from '../../wrappers/mcms/MCMS'
-import * as counter from '../../wrappers/examples/Counter'
+import { merkleProof } from '../../testing/helpers/mcms/utils'
+import * as mcms from '../../testing/helpers/mcms/MCMS'
+import * as counter from '../../testing/helpers/examples/Counter'
 import { MCMSBaseTestSetup, MCMSTestCode, TestSigner } from './ManyChainMultiSigBaseTest'
 import { computeAddress, SigningKey } from 'ethers'
 import { randomBytes } from 'crypto'
-import { generateRandomContractId } from '../../src/utils'
+import { generateRandomContractId } from '../../testing/helpers/common/utils'
 
 describe('MCMS - ManyChainMultiSigSubgroupsTest', () => {
   let blockchain: Blockchain

@@ -2,7 +2,7 @@ import '@ton/test-utils'
 
 import { crc32 } from 'zlib'
 import { Blockchain } from '@ton/sandbox'
-import { opcodes } from '../../../wrappers/lib/access/AccessControl'
+import { opcodes } from '../../../testing/helpers/lib/access/AccessControl'
 
 describe('AccessControl', () => {
   let blockchain: Blockchain

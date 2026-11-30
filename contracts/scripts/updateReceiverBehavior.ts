@@ -1,6 +1,6 @@
 import { Address, toNano } from '@ton/core'
 import { NetworkProvider } from '@ton/blueprint'
-import * as tr from '../wrappers/gen/ccip/TestReceiver'
+import * as tr from '../testing/wrappers/ccip/TestReceiver'
 
 export async function run(provider: NetworkProvider, args: string[]) {
   const [receiverRaw, behaviorRaw] = args

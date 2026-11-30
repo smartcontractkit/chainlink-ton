@@ -3,14 +3,16 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import '@ton/test-utils'
 import * as fs from 'fs'
 import * as path from 'path'
-import { bigIntToUint8Array } from '../../../src/utils'
-import * as CrossChainAddressCodec from '../../../wrappers/ccip/common/CrossChainAddressCodec'
+import { bigIntToUint8Array } from '../../../testing/helpers/common/utils'
+import * as CrossChainAddressCodec from '../../../testing/helpers/ccip/CrossChainAddressCodec'
 import * as of from '../../../wrappers/gen/ccip/OffRamp'
 import { ChainSelectors } from '../../utils/Selectors'
-import generateMessageID, { getMetadataHash } from '../../../src/offramp/generateMessageID'
+import generateMessageID, {
+  getMetadataHash,
+} from '../../../testing/helpers/ccip/offramp/generateMessageID'
 import { EVM_ONRAMP_ADDRESS_TEST, EVM_SENDER_ADDRESS_TEST } from './OffRamp.Setup'
-import * as tmh from '../../../wrappers/gen/test/TestMsgHasher'
-import { contractCode } from '../../../wrappers/codeLoader'
+import * as tmh from '../../../testing/wrappers/lib/TestMsgHasher'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 
 // Single source of truth for the expected MessageIDs of the fixed messages below, shared
 // with the Go implementation (cciplib/ccip/codec/msghasher_test.go). Golden values are

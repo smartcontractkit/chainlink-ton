@@ -2,13 +2,13 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Address, toNano } from '@ton/core'
 import { crc32 } from 'zlib'
 
-import { contractCode } from '../../../wrappers/codeLoader'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import {
   AccessControl_Data,
   JettonLockBox,
   JettonLockBox_Init,
 } from '../../../wrappers/gen/ccip/pools/JettonLockBox'
-import { ContractClient as AccessControlClient } from '../../../wrappers/lib/access/AccessControl'
+import { ContractClient as AccessControlClient } from '../../../testing/helpers/lib/access/AccessControl'
 
 // Role constants on the JettonLockBox RBAC.
 export const OPERATOR_ROLE_VALUE = BigInt(

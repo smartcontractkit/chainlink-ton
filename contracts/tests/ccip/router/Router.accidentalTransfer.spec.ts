@@ -2,9 +2,9 @@ import '@ton/test-utils'
 import { Address, beginCell, toNano } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import { contractCode } from '../../../wrappers/codeLoader'
-import { JettonMinter } from '../../../wrappers/jetton/JettonMinter'
-import { JettonWallet } from '../../../wrappers/jetton/JettonWallet'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import { JettonMinter } from '../../../testing/helpers/jetton/JettonMinter'
+import { JettonWallet } from '../../../testing/helpers/jetton/JettonWallet'
 import * as rt from '../../../wrappers/gen/ccip/Router'
 import { setup } from './Router.Setup'
 

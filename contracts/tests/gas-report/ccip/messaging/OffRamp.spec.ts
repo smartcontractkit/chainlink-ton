@@ -4,18 +4,18 @@ import '@ton/test-utils'
 
 import * as of from '../../../../wrappers/gen/ccip/OffRamp'
 import * as rt from '../../../../wrappers/gen/ccip/Router'
-import * as tr from '../../../../wrappers/gen/ccip/TestReceiver'
-import * as deployable from '../../../../wrappers/libraries/Deployable'
-import generateMessageID from '../../../../src/offramp/generateMessageID'
+import * as tr from '../../../../testing/wrappers/ccip/TestReceiver'
+import * as deployable from '../../../../testing/helpers/lib/Deployable'
+import generateMessageID from '../../../../testing/helpers/ccip/offramp/generateMessageID'
 import {
   createSignatures,
   getDefaultMetadataHash,
   OffRampTestSetup,
 } from '../../../ccip/offramp/OffRamp.Setup'
-import * as ocr from '../../../../wrappers/libraries/ocr/MultiOCR3Base'
-import { Costs } from '../../../../wrappers/ccip/OffRamp'
+import * as ocr from '../../../../testing/helpers/lib/ocr/MultiOCR3Base'
+import { Costs } from '../../../../testing/helpers/ccip/OffRamp'
 import { MerkleHelper } from '../../../lib/merkle_proof/helpers/MerkleMultiProofHelper'
-import { generateMockTonAddress } from '../../../../src/utils'
+import { generateMockTonAddress } from '../../../../testing/helpers/common/utils'
 import { ChainSelectors } from '../../../utils/Selectors'
 import { AddressBook, GasReport, gasReportConfig } from '../../utils'
 import { createPayloadBytes, LANE_MAX_DATA_BYTES } from './config'

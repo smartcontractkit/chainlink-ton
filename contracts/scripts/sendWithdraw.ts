@@ -2,7 +2,7 @@ import { Address, toNano, internal, external, storeMessageRelaxed, SendMode } fr
 import { NetworkProvider } from '@ton/blueprint'
 import { mnemonicToPrivateKey } from '@ton/crypto'
 import { WalletContractV4, WalletContractV5R1 } from '@ton/ton'
-import * as withdrawable from '../wrappers/libraries/funding/Withdrawable'
+import * as withdrawable from '../testing/helpers/lib/funding/Withdrawable'
 import * as fs from 'fs'
 import * as path from 'path'
 

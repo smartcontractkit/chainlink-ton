@@ -80,8 +80,9 @@ compatibility, authorization, or broader lint safety.
 
 ## Bindings
 
-Generated TypeScript wrappers live under `contracts/wrappers/gen`. They are
-generated from Tolk and are not manually edited.
+Generated TypeScript wrappers live under `contracts/wrappers/gen` (published contracts) and
+`contracts/testing/wrappers` (test-only contracts). They are generated from Tolk and are not
+manually edited. Hand-written test code lives in `contracts/testing/helpers`.
 
 Go bindings under `pkg/ccip/bindings` are handwritten. Handwritten bindings and
 Go codecs have higher drift risk because they are not generated from the Tolk

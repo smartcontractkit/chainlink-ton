@@ -1,6 +1,6 @@
 import { toNano } from '@ton/core'
 
-import * as mcms from '../../../wrappers/mcms/MCMS'
+import * as mcms from '../../../testing/helpers/mcms/MCMS'
 
 import {
   COMPUTE_GAS_LIMIT,

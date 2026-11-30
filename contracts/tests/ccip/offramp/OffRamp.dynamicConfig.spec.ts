@@ -4,7 +4,7 @@ import {
   generateMockTonAddress,
   generateRandomTonAddress,
   uint8ArrayToBigInt,
-} from '../../../src/utils'
+} from '../../../testing/helpers/common/utils'
 import * as of from '../../../wrappers/gen/ccip/OffRamp'
 import * as coverage from '../../coverage/coverage'
 import { ChainSelectors } from '../../utils/Selectors'

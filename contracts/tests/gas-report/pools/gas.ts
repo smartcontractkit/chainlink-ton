@@ -2,8 +2,8 @@ import '@ton/test-utils'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Address, beginCell, toNano } from '@ton/core'
 
-import { CCIPNamespace } from '../../../wrappers/ccip/NameSpace'
-import { JettonWallet } from '../../../wrappers/jetton/JettonWallet'
+import { CCIPNamespace } from '../../../testing/helpers/ccip/NameSpace'
+import { JettonWallet } from '../../../testing/helpers/jetton/JettonWallet'
 import {
   TokenPool,
   TokenPool_Budget,
@@ -20,7 +20,7 @@ import {
   TokenPool_Transfer,
   TokenPool_TransferDetails,
 } from '../../../wrappers/gen/ccip/pools/TokenPool'
-import * as CrossChainAddressCodec from '../../../wrappers/ccip/common/CrossChainAddressCodec'
+import * as CrossChainAddressCodec from '../../../testing/helpers/ccip/CrossChainAddressCodec'
 import { CctHarnessContract } from '../harness'
 import { vmGasUsed } from '../token/gas'
 

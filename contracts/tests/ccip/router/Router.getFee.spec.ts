@@ -1,7 +1,7 @@
 import { toNano, Cell, beginCell, Builder, Slice } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import { NATIVE_GRAM } from '../../../src/utils'
+import { NATIVE_GRAM } from '../../../testing/helpers/common/utils'
 import * as coverage from '../../coverage/coverage'
 
 import * as rt from '../../../wrappers/gen/ccip/Router'
@@ -10,9 +10,9 @@ import { setup, contractsCoverageConfig } from './Router.Setup'
 import EVM_ADDRESS from '../../utils/evmAddress'
 import { ChainSelectors } from '../../utils/Selectors'
 import { FeeQuoterSetup } from '../feequoter/FeeQuoterSetup'
-import { Costs } from '../../../wrappers/ccip/Router'
-import * as bouncer from '../../../wrappers/test/mock/Bouncer'
-import { contractCode } from '../../../wrappers/codeLoader'
+import { Costs } from '../../../testing/helpers/ccip/Router'
+import * as bouncer from '../../../testing/helpers/mock/Bouncer'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 
 const EVM_CC_ADDRESS: rt.CrossChainAddress = EVM_ADDRESS
 

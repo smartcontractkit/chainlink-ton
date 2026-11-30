@@ -33,17 +33,17 @@ import {
   TokenPool_TokenTransferFeeConfig,
   TokenPool_TokenTransferFeeConfigArgs,
 } from '../../../wrappers/gen/ccip/pools/TokenPool'
-import { CCIPNamespace } from '../../../wrappers/ccip/NameSpace'
-import { CURSE_ROLE } from '../../../wrappers/ccip/Router'
+import { CCIPNamespace } from '../../../testing/helpers/ccip/NameSpace'
+import { CURSE_ROLE } from '../../../testing/helpers/ccip/Router'
 import { BurnMintTokenPool } from '../../../wrappers/gen/ccip/pools/BurnMintTokenPool'
-import { MockAdvancedPoolHooks } from '../../../wrappers/gen/ccip/test/MockAdvancedPoolHooks'
-import { contractCode } from '../../../wrappers/codeLoader'
+import { MockAdvancedPoolHooks } from '../../../testing/wrappers/ccip/MockAdvancedPoolHooks'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { getExternals, testLog } from '../../Logs'
 import {
   Ownable2Step_AcceptOwnership,
   Ownable2Step_TransferOwnership,
 } from '../../../wrappers/gen/ccip/Router'
-import * as ownable2step from '../../../wrappers/libraries/access/Ownable2Step'
+import * as ownable2step from '../../../testing/helpers/lib/access/Ownable2Step'
 import { setTokenPoolBudget } from '../../utils/minValue'
 
 export type TokenPoolBehaviorContext = {
