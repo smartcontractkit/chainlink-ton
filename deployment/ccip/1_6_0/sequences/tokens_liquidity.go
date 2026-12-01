@@ -1,6 +1,7 @@
 package sequences
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math/big"
@@ -99,8 +100,13 @@ var AddLockBoxLiquidity = cldf_ops.NewSequence(
 				return sequences.OnChainOutput{}, err
 			}
 			defer func() {
-				if revokeErr := revokeLockBoxRole(tx, lockBoxAddr, operatorRole, deployer); revokeErr != nil {
-					b.Logger.Errorw("Failed to revoke the deployer's temporary lockbox OPERATOR_ROLE; revoke it manually", "lockbox", lockBoxAddr.String(), "err", revokeErr)
+				// Runs on a fresh context so the role is revoked even if the deposit was canceled.
+				cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), opston.DefaultWaitDuration.Duration())
+				defer cancel()
+				cleanup := *tx
+				cleanup.b.GetContext = func() context.Context { return cleanupCtx }
+				if revokeErr := revokeLockBoxRole(&cleanup, lockBoxAddr, operatorRole, deployer); revokeErr != nil {
+					err = errors.Join(err, fmt.Errorf("failed to revoke the deployer's temporary OPERATOR_ROLE on lockbox %s, revoke it manually: %w", lockBoxAddr, revokeErr))
 				}
 			}()
 		}

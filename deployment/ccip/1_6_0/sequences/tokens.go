@@ -16,7 +16,10 @@ import (
 	"github.com/xssnick/tonutils-go/ton"
 	"github.com/xssnick/tonutils-go/tvm/cell"
 
+	mcmstypes "github.com/smartcontractkit/mcms/types"
+
 	cldf_chain "github.com/smartcontractkit/chainlink-deployments-framework/chain"
+	cldf_ton "github.com/smartcontractkit/chainlink-deployments-framework/chain/ton"
 	"github.com/smartcontractkit/chainlink-deployments-framework/datastore"
 	cldf "github.com/smartcontractkit/chainlink-deployments-framework/deployment"
 	cldf_ops "github.com/smartcontractkit/chainlink-deployments-framework/operations"
@@ -195,9 +198,18 @@ func (a *TonTokenAdapter) DeployToken() *cldf_ops.Sequence[tokensapi.DeployToken
 			}
 			ctx := b.GetContext()
 
-			if existing, found := existingTokenRef(input); found {
+			existing, found := existingTokenRef(input)
+			if found {
 				b.Logger.Infow("Jetton already deployed, reusing it", "symbol", input.Symbol, "address", existing.Address)
-				return sequences.OnChainOutput{Addresses: []datastore.AddressRef{existing}}, nil
+				minterAddr, err := address.ParseAddr(existing.Address)
+				if err != nil {
+					return sequences.OnChainOutput{}, fmt.Errorf("failed to parse jetton address %q: %w", existing.Address, err)
+				}
+				batchOps, err := settleJetton(b, chain, minterAddr, input)
+				if err != nil {
+					return sequences.OnChainOutput{}, err
+				}
+				return sequences.OnChainOutput{Addresses: []datastore.AddressRef{existing}, BatchOps: batchOps}, nil
 			}
 
 			compiledContracts, err := utils.RetrieveCompiledTONContracts(ctx, b.Logger, &utils.RetrieveCompiledContractsOpts{
@@ -245,26 +257,8 @@ func (a *TonTokenAdapter) DeployToken() *cldf_ops.Sequence[tokensapi.DeployToken
 				minterAddr = deployed
 			}
 
-			tx, err := newTokenTx(b, chain, input.ExistingDataStore)
+			batchOps, err := settleJetton(b, chain, minterAddr, input)
 			if err != nil {
-				return sequences.OnChainOutput{}, err
-			}
-			admin, err := jettonAdmin(ctx, chain.Client, minterAddr)
-			if err != nil {
-				return sequences.OnChainOutput{}, err
-			}
-
-			if input.PreMint != nil && *input.PreMint > 0 {
-				if tx.isDeployer(admin) {
-					if err = preMint(b, tx, minterAddr, input); err != nil {
-						return sequences.OnChainOutput{}, err
-					}
-				} else {
-					b.Logger.Warnw("Skipping pre-mint: the deployer is not the jetton admin", "jetton", minterAddr.String(), "admin", admin.String())
-				}
-			}
-
-			if err = handOverJettonAdmin(tx, minterAddr, admin, input); err != nil {
 				return sequences.OnChainOutput{}, err
 			}
 
@@ -280,10 +274,36 @@ func (a *TonTokenAdapter) DeployToken() *cldf_ops.Sequence[tokensapi.DeployToken
 						jettonDecimalsLabelPrefix+strconv.Itoa(int(input.Decimals)),
 					),
 				}},
-				BatchOps: tx.batchOps,
+				BatchOps: batchOps,
 			}, nil
 		},
 	)
+}
+
+// settleJetton pre-mints while the deployer is the jetton admin, then hands the admin over to
+// ExternalAdmin. It also runs on reused jettons, so an interrupted hand-over is completed.
+func settleJetton(b cldf_ops.Bundle, chain cldf_ton.Chain, minterAddr *address.Address, input tokensapi.DeployTokenInput) ([]mcmstypes.BatchOperation, error) {
+	tx, err := newTokenTx(b, chain, input.ExistingDataStore)
+	if err != nil {
+		return nil, err
+	}
+	admin, err := jettonAdmin(b.GetContext(), chain.Client, minterAddr)
+	if err != nil {
+		return nil, err
+	}
+	if input.PreMint != nil && *input.PreMint > 0 {
+		if tx.isDeployer(admin) {
+			if err = preMint(b, tx, minterAddr, input); err != nil {
+				return nil, err
+			}
+		} else {
+			b.Logger.Warnw("Skipping pre-mint: the deployer is not the jetton admin", "jetton", minterAddr.String(), "admin", admin.String())
+		}
+	}
+	if err = handOverJettonAdmin(tx, minterAddr, admin, input); err != nil {
+		return nil, err
+	}
+	return tx.batchOps, nil
 }
 
 // tokenDecimalsFromRef reads the decimals label DeployToken puts on the jetton ref, looking the ref
@@ -1044,7 +1064,7 @@ func isAccountActive(ctx context.Context, client ton.APIClientWrapped, addr *add
 	if err != nil {
 		return false, fmt.Errorf("failed to get account %s: %w", addr, err)
 	}
-	return account.IsActive, nil
+	return account.IsActive && account.State != nil && account.State.Status == tlb.AccountStatusActive, nil
 }
 
 func jettonAdmin(ctx context.Context, client ton.APIClientWrapped, minterAddr *address.Address) (*address.Address, error) {

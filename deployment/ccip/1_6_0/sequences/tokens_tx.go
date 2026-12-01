@@ -16,6 +16,7 @@ import (
 	ccipdmcms "github.com/smartcontractkit/chainlink-ccip/deployment/utils/mcms"
 
 	"github.com/smartcontractkit/chainlink-ton/deployment/pkg/dep"
+	"github.com/smartcontractkit/chainlink-ton/pkg/bindings"
 	opsmcms "github.com/smartcontractkit/chainlink-ton/deployment/pkg/ops/mcms"
 	opston "github.com/smartcontractkit/chainlink-ton/deployment/pkg/ops/ton"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ton/tracetracking"
@@ -113,7 +114,8 @@ func (t *tokenTx) send(what string, msgs []opston.InternalMessage[any]) error {
 	if err = received.WaitForTrace(ctx, t.chain.Client); err != nil {
 		return fmt.Errorf("%s: failed to wait for trace: %w", what, err)
 	}
-	result, exitCode, err := received.TraceResult()
+	// The boundary skips expected failures such as role notifications to undeployed accounts.
+	result, exitCode, err := received.TraceResultWith(bindings.DefaultTraceStopCondition)
 	if err != nil {
 		return fmt.Errorf("%s: failed to read trace result: %w", what, err)
 	}

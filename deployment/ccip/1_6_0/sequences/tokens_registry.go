@@ -114,7 +114,7 @@ func registerToken(tx *tokenTx, in tokenRegistration) error {
 func updateRegistration(tx *tokenTx, in tokenRegistration, entry *tokenadminregistryentry.Storage) error {
 	administrator := entry.AdminConfig.Administrator
 	pending := entry.AdminConfig.PendingAdministrator
-	if administrator == nil && pending != nil && tx.canAct(pending) {
+	if pending != nil && tx.canAct(pending) {
 		if err := acceptAdminRole(tx, in, pending); err != nil {
 			return err
 		}
@@ -122,6 +122,9 @@ func updateRegistration(tx *tokenTx, in tokenRegistration, entry *tokenadminregi
 	}
 
 	entryAddr := deriveTokenAdminRegistryEntryAddress(in.registry, in.token, in.deployableCode)
+	if err := ensureTokenVerified(tx, in, entryAddr, entry); err != nil {
+		return err
+	}
 	switch {
 	case sameAddress(entry.TokenInfo.TokenPool, in.pool) && entry.PendingPool == nil:
 		tx.b.Logger.Infow("Token already registered with this pool", "token", in.token.String(), "pool", in.pool.String())
@@ -152,6 +155,43 @@ func updateRegistration(tx *tokenTx, in tokenRegistration, entry *tokenadminregi
 		return err
 	}
 	return waitForPoolSet(tx, entryAddr, in.pool)
+}
+
+// ensureTokenVerified has the entry re-query an unverified token, e.g. one whose TEP-89 query
+// bounced during registration. The token stays disabled until it answers.
+func ensureTokenVerified(tx *tokenTx, in tokenRegistration, entryAddr *address.Address, entry *tokenadminregistryentry.Storage) error {
+	if entry.TokenVerified {
+		return nil
+	}
+	queryID, err := ton_tvm.RandomQueryID()
+	if err != nil {
+		return err
+	}
+	if err = tx.send(fmt.Sprintf("verify token %s at TokenAdminRegistry %s", in.token, in.registry), []opston.InternalMessage[any]{{
+		Bounce:  true,
+		DstAddr: in.registry,
+		Amount:  tlb.MustFromTON("0.1"),
+		Body: codec.MustWrapMessage[any](bindings.TypeTokenAdminRegistry, tokenadminregistry.VerifyToken{
+			QueryID:      queryID,
+			TokenAddress: in.token,
+		}),
+	}}); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(tx.b.GetContext(), tokenAdminRegistryEntryTimeout)
+	defer cancel()
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for {
+		if current, err := readTokenAdminRegistryEntry(ctx, tx.chain.Client, entryAddr); err == nil && current != nil && current.TokenVerified {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("token %s did not answer the TEP-89 wallet query of TokenAdminRegistry entry %s within %s, so it stays disabled: %w", in.token, entryAddr, tokenAdminRegistryEntryTimeout, ctx.Err())
+		case <-ticker.C:
+		}
+	}
 }
 
 // waitForPoolSet waits for the entry to finish probing the pending pool. SetPool delists the token

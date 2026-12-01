@@ -106,11 +106,14 @@ func TestTonTokenAdapterDeployTokenAndPool(t *testing.T) {
 		ExistingDataStore: env.DataStore,
 	})
 	require.NoError(t, err)
-	require.Len(t, poolOut.Output.Addresses, 1)
+	require.Len(t, poolOut.Output.Addresses, 2)
 
 	poolRef := poolOut.Output.Addresses[0]
 	require.Equal(t, datastore.ContractType(bindings.ShortLockReleaseLockboxTokenPool), poolRef.Type)
 	require.Equal(t, "test-pool", poolRef.Qualifier)
+	lockBoxRef := poolOut.Output.Addresses[1]
+	require.Equal(t, datastore.ContractType(bindings.ShortJettonLockBox), lockBoxRef.Type)
+	require.Equal(t, "test-pool", lockBoxRef.Qualifier)
 
 	block, err = tonChain.Client.CurrentMasterchainInfo(t.Context())
 	require.NoError(t, err)
@@ -184,7 +187,7 @@ func TestTonTokenAdapterConfigureTokenForTransfers(t *testing.T) {
 		ExistingDataStore:  env.DataStore,
 	})
 	require.NoError(t, err)
-	require.Len(t, poolOut.Output.Addresses, 1)
+	require.Len(t, poolOut.Output.Addresses, 2)
 	poolRef := poolOut.Output.Addresses[0]
 
 	_, err = operations.ExecuteSequence(b, adapter.ConfigureTokenForTransfersSequence(), env.BlockChains, tokensapi.ConfigureTokenForTransfersInput{
