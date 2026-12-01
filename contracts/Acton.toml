@@ -65,15 +65,57 @@ depends = []
 # contract.tolk. Runtime code-hash checks (testing/helpers/common/codeLoader.ts,
 # deployment/utils/compiled_contracts.go) still verify it against DEPLOYABLE_HASH
 # on every load.
+# `types` points at a stub that declares the contract metadata (messages and errors) for the
+# wrapper, which `@chainlink/ton-contracts` ships.
 [contracts.Deployable]
 display-name = "link.chain.ton.ccip.Deployable"
 src = "contracts/lib/deployable/Deployable.boc"
+types = "contracts/lib/deployable/deployable_stub.tolk"
+domain = "ton-contracts/src/bindings/lib"
+depends = []
+
+# Stubs for generic libraries, so `@chainlink/ton-contracts` ships their message and event bindings. The
+# `I` prefix (interface) keeps the generated class from clashing with the library structs of the same name.
+# The src is a dummy precompiled boc. Do not deploy: `deployable = false` marks a stub, and
+# scripts/actonBuildAdapter.ts leaves its bytecode out of build/.
+
+[contracts.IOwnable2Step]
+display-name = "link.chain.ton.lib.access.Ownable2Step"
+src = "contracts/test/mock/bouncer.boc"
+deployable = false
+types = "contracts/lib/access/ownable_2step_stub.tolk"
+domain = "ton-contracts/src/bindings/lib/access"
+depends = []
+
+[contracts.IAccessControl]
+display-name = "link.chain.ton.lib.access.AccessControl"
+src = "contracts/test/mock/bouncer.boc"
+deployable = false
+types = "contracts/lib/access/access_control_stub.tolk"
+domain = "ton-contracts/src/bindings/lib/access"
+depends = []
+
+[contracts.IUpgradeable]
+display-name = "link.chain.ton.lib.versioning.Upgradeable"
+src = "contracts/test/mock/bouncer.boc"
+deployable = false
+types = "contracts/lib/versioning/upgradeable_stub.tolk"
+domain = "ton-contracts/src/bindings/lib/versioning"
+depends = []
+
+[contracts.IWithdrawable]
+display-name = "link.chain.ton.lib.funding.Withdrawable"
+src = "contracts/test/mock/bouncer.boc"
+deployable = false
+types = "contracts/lib/funding/withdrawable_stub.tolk"
+domain = "ton-contracts/src/bindings/lib/funding"
 depends = []
 
 # Stub for the CCIP Receiver library. Do not deploy.
 [contracts.Receiver]
 display-name = "link.chain.ton.ccip.lib.Receiver"
 src = "contracts/test/mock/bouncer.boc"
+deployable = false
 types = "contracts/ccip/lib/client/receiver/CCIPReceiver.tolk"
 domain = "ton-ccip-contracts/src/bindings/lib"
 depends = []
@@ -107,6 +149,7 @@ depends = []
 [contracts.TokenPool]
 display-name = "link.chain.ton.ccip.pool.TokenPool"
 src = "contracts/test/mock/bouncer.boc"
+deployable = false
 types = "contracts/ccip/pools/TokenPool.tolk"
 domain = "ton-ccip-contracts/src/bindings/pool"
 depends = ["Deployable"]
