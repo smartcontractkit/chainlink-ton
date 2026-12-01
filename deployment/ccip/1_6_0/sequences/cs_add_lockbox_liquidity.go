@@ -22,6 +22,8 @@ type AddLockBoxLiquidityConfig struct {
 	Amount string `json:"amount" yaml:"amount"`
 }
 
+// AddLockBoxLiquidityChangeset needs the deployer to be a lockbox operator or admin: run it before
+// UpdateAuthorities, or have the timelock grant the deployer OPERATOR_ROLE first.
 type AddLockBoxLiquidityChangeset struct{}
 
 func (cs AddLockBoxLiquidityChangeset) VerifyPreconditions(env cldf.Environment, cfg AddLockBoxLiquidityConfig) error {

@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"strconv"
+	"strings"
 
 	"github.com/Masterminds/semver/v3"
 
@@ -52,10 +54,9 @@ const (
 
 	defaultJettonContentURI = "smartcontract.com"
 
-	// jettonLockBoxID is the JettonLockBox storage id. It only feeds the lockbox's own
-	// address derivation, so a stable value keeps pool/lockbox addresses reproducible
-	// across reruns of the deployment pipeline.
-	jettonLockBoxID = 1
+	// jettonDecimalsLabelPrefix labels the jetton's datastore ref with its decimals, which the
+	// minter does not store on-chain and the pool needs at deploy time.
+	jettonDecimalsLabelPrefix = "decimals:"
 
 	// defaultJettonMintCoin is the TON value attached to a MintNewJettons message; it must
 	// cover the forwarded amount plus gas for deploying the recipient's jetton wallet.
@@ -253,9 +254,13 @@ func (a *TonTokenAdapter) DeployToken() *cldf_ops.Sequence[tokensapi.DeployToken
 				return sequences.OnChainOutput{}, err
 			}
 
-			if input.PreMint != nil && *input.PreMint > 0 && tx.isDeployer(admin) {
-				if err = preMint(b, tx, minterAddr, input); err != nil {
-					return sequences.OnChainOutput{}, err
+			if input.PreMint != nil && *input.PreMint > 0 {
+				if tx.isDeployer(admin) {
+					if err = preMint(b, tx, minterAddr, input); err != nil {
+						return sequences.OnChainOutput{}, err
+					}
+				} else {
+					b.Logger.Warnw("Skipping pre-mint: the deployer is not the jetton admin", "jetton", minterAddr.String(), "admin", admin.String())
 				}
 			}
 
@@ -270,12 +275,38 @@ func (a *TonTokenAdapter) DeployToken() *cldf_ops.Sequence[tokensapi.DeployToken
 					Type:          datastore.ContractType(bindings.ShortJettonMinter),
 					Version:       semver.MustParse("1.0.0"),
 					Qualifier:     input.Symbol,
-					Labels:        datastore.NewLabelSet("package:github.com/smartcontractkit/chainlink-ton/jetton"),
+					Labels: datastore.NewLabelSet(
+						"package:github.com/smartcontractkit/chainlink-ton/jetton",
+						jettonDecimalsLabelPrefix+strconv.Itoa(int(input.Decimals)),
+					),
 				}},
 				BatchOps: tx.batchOps,
 			}, nil
 		},
 	)
+}
+
+// tokenDecimalsFromRef reads the decimals label DeployToken puts on the jetton ref, looking the ref
+// up by address when the given one carries no labels.
+func tokenDecimalsFromRef(b cldf_ops.Bundle, ds datastore.DataStore, ref datastore.AddressRef) uint8 {
+	refs := []datastore.AddressRef{ref}
+	if ds != nil {
+		refs = append(refs, ds.Addresses().Filter(
+			datastore.AddressRefByChainSelector(ref.ChainSelector),
+			datastore.AddressRefByAddress(ref.Address),
+		)...)
+	}
+	for _, r := range refs {
+		for _, label := range r.Labels.List() {
+			if v, ok := strings.CutPrefix(label, jettonDecimalsLabelPrefix); ok {
+				if d, err := strconv.ParseUint(v, 10, 8); err == nil {
+					return uint8(d)
+				}
+			}
+		}
+	}
+	b.Logger.Warnw("Token decimals unknown, assuming the default", "token", ref.Address, "decimals", defaultJettonDecimals)
+	return defaultJettonDecimals
 }
 
 func existingTokenRef(input tokensapi.DeployTokenInput) (datastore.AddressRef, bool) {
@@ -484,6 +515,7 @@ func (a *TonTokenAdapter) DeployTokenPoolForToken() *cldf_ops.Sequence[tokensapi
 			// Mirrors the TokenPool_Data layout in contracts/contracts/ccip/pools/lib/token_pool.
 			// Remote chain configs are populated later via ApplyChainUpdates. An unseeded curse
 			// policy matches `CursePolicy.empty()`: the pool owner implicitly bears both curse roles.
+			decimals := tokenDecimalsFromRef(b, input.ExistingDataStore, *input.TokenRef)
 			poolData := tokenpool.Storage{
 				AdminConfig: tokenpool.AdminConfig{
 					Ownable: ownable2step.Storage{Owner: owner},
@@ -511,14 +543,20 @@ func (a *TonTokenAdapter) DeployTokenPoolForToken() *cldf_ops.Sequence[tokensapi
 						},
 					},
 				},
-				TokenDecimals: defaultJettonDecimals,
+				TokenDecimals: decimals,
 				AccruedFees:   tlb.ZeroCoins,
 			}
 
 			// `walletAddress` stays null in the deployed lockbox storage: its init handler writes
 			// it from the init message, so the lockbox address does not depend on it.
+			// Each pool gets its own lockbox: the ID is derived from the pool's parameters, so a
+			// re-run with the same inputs finds the same lockbox and a different pool never shares it.
+			poolDataCell, err := tlb.ToCell(poolData)
+			if err != nil {
+				return sequences.OnChainOutput{}, fmt.Errorf("failed to pack token pool data: %w", err)
+			}
 			lockBoxData := lockbox.Storage{
-				ID:            jettonLockBoxID,
+				ID:            binary.BigEndian.Uint64(poolDataCell.Hash()[:8]),
 				Initializer:   owner,
 				MinterAddress: tokenAddr,
 				RBAC:          rbac.Data{Roles: tlbe.NewEmptyDict[tlbe.Uint256, rbac.RoleRef]()},
@@ -703,7 +741,6 @@ func (a *TonTokenAdapter) ConfigureTokenForTransfersSequence() *cldf_ops.Sequenc
 				return sequences.OnChainOutput{}, err
 			}
 
-			// The pool must know its remote chains before the registry probes it.
 			if err = configureRemoteChains(tx, poolAddr, input.RemoteChains); err != nil {
 				return sequences.OnChainOutput{}, fmt.Errorf("failed to configure remote chains on token pool %s: %w", poolAddr, err)
 			}

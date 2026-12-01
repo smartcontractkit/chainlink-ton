@@ -38,6 +38,8 @@ type AddLockBoxLiquidityInput struct {
 // AddLockBoxLiquidity deposits jettons from the deployer into a LockReleaseLockboxTokenPool's
 // lockbox. Deposits are OPERATOR_ROLE-gated; when the deployer lacks the role but administers the
 // lockbox, it is granted for the deposit and revoked afterwards, since operators can also withdraw.
+// After UpdateAuthorities the deployer is no longer the lockbox admin, so the timelock must grant
+// it OPERATOR_ROLE first (and revoke it afterwards).
 var AddLockBoxLiquidity = cldf_ops.NewSequence(
 	"ton/sequences/ccip/token-pool/add-lockbox-liquidity",
 	semver.MustParse("1.6.0"),
@@ -91,7 +93,7 @@ var AddLockBoxLiquidity = cldf_ops.NewSequence(
 				return sequences.OnChainOutput{}, fmt.Errorf("failed to read lockbox role: %w", err)
 			}
 			if !isAdmin {
-				return sequences.OnChainOutput{}, fmt.Errorf("the deployer is neither an operator nor the admin of lockbox %s; have its admin grant it OPERATOR_ROLE (%d) first", lockBoxAddr, lockbox.OperatorRole)
+				return sequences.OnChainOutput{}, fmt.Errorf("the deployer is neither an operator nor the admin of lockbox %s, e.g. because UpdateAuthorities handed the lockbox to the timelock; have the lockbox admin grant the deployer OPERATOR_ROLE (%d) and run this again, or add liquidity before UpdateAuthorities", lockBoxAddr, lockbox.OperatorRole)
 			}
 			if err = grantLockBoxRole(tx, lockBoxAddr, lockbox.OperatorRole, deployer); err != nil {
 				return sequences.OnChainOutput{}, err
@@ -101,11 +103,6 @@ var AddLockBoxLiquidity = cldf_ops.NewSequence(
 					b.Logger.Errorw("Failed to revoke the deployer's temporary lockbox OPERATOR_ROLE; revoke it manually", "lockbox", lockBoxAddr.String(), "err", revokeErr)
 				}
 			}()
-		}
-
-		lockBoxBefore, err := jettonBalance(ctx, client, tokenAddr, lockBoxAddr)
-		if err != nil {
-			return sequences.OnChainOutput{}, err
 		}
 
 		amount := tlb.FromNanoTON(input.Amount)
@@ -138,13 +135,14 @@ var AddLockBoxLiquidity = cldf_ops.NewSequence(
 			return sequences.OnChainOutput{}, err
 		}
 
-		// A rejected deposit is caught by the lockbox and returned, so the trace alone is not proof.
-		lockBoxAfter, err := jettonBalance(ctx, client, tokenAddr, lockBoxAddr)
+		// A rejected deposit is caught by the lockbox and returned within the same trace, so the
+		// deployer's balance tells whether it landed. The lockbox balance moves with live traffic.
+		balanceAfter, err := jettonBalance(ctx, client, tokenAddr, deployer)
 		if err != nil {
 			return sequences.OnChainOutput{}, err
 		}
-		if added := new(big.Int).Sub(lockBoxAfter, lockBoxBefore); added.Cmp(input.Amount) != 0 {
-			return sequences.OnChainOutput{}, fmt.Errorf("lockbox %s balance changed by %s base units, expected %s; the deposit was likely rejected and returned", lockBoxAddr, added, input.Amount)
+		if spent := new(big.Int).Sub(balance, balanceAfter); spent.Cmp(input.Amount) != 0 {
+			return sequences.OnChainOutput{}, fmt.Errorf("deployer balance changed by %s base units, expected -%s; the lockbox rejected the deposit and returned it", spent, input.Amount)
 		}
 		return sequences.OnChainOutput{}, nil
 	},

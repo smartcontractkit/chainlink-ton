@@ -121,9 +121,13 @@ func updateRegistration(tx *tokenTx, in tokenRegistration, entry *tokenadminregi
 		administrator = pending
 	}
 
-	if sameAddress(entry.TokenInfo.TokenPool, in.pool) || sameAddress(entry.PendingPool, in.pool) {
+	entryAddr := deriveTokenAdminRegistryEntryAddress(in.registry, in.token, in.deployableCode)
+	switch {
+	case sameAddress(entry.TokenInfo.TokenPool, in.pool) && entry.PendingPool == nil:
 		tx.b.Logger.Infow("Token already registered with this pool", "token", in.token.String(), "pool", in.pool.String())
 		return nil
+	case sameAddress(entry.PendingPool, in.pool):
+		return waitForPoolSet(tx, entryAddr, in.pool)
 	}
 	if administrator == nil || !tx.canAct(administrator) {
 		return fmt.Errorf("token %s is registered with pool %v and its administrator (%v, pending %v) is neither the deployer nor the timelock, so it cannot be pointed at pool %s",
@@ -134,7 +138,7 @@ func updateRegistration(tx *tokenTx, in tokenRegistration, entry *tokenadminregi
 	if err != nil {
 		return err
 	}
-	_, err = tx.execute(administrator, fmt.Sprintf("set pool %s for token %s", in.pool, in.token), tarMetadata, opston.InternalMessage[any]{
+	sent, err := tx.execute(administrator, fmt.Sprintf("set pool %s for token %s", in.pool, in.token), tarMetadata, opston.InternalMessage[any]{
 		Bounce:  true,
 		DstAddr: in.registry,
 		Amount:  tlb.MustFromTON("0.1"),
@@ -144,7 +148,34 @@ func updateRegistration(tx *tokenTx, in tokenRegistration, entry *tokenadminregi
 			TokenPool:    in.pool,
 		}),
 	})
-	return err
+	if err != nil || !sent {
+		return err
+	}
+	return waitForPoolSet(tx, entryAddr, in.pool)
+}
+
+// waitForPoolSet waits for the entry to finish probing the pending pool. SetPool delists the token
+// right away and a failed probe leaves it delisted, so the outcome has to be read back.
+func waitForPoolSet(tx *tokenTx, entryAddr, pool *address.Address) error {
+	ctx, cancel := context.WithTimeout(tx.b.GetContext(), tokenAdminRegistryEntryTimeout)
+	defer cancel()
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for {
+		entry, err := readTokenAdminRegistryEntry(ctx, tx.chain.Client, entryAddr)
+		if err == nil && entry != nil && entry.PendingPool == nil {
+			if sameAddress(entry.TokenInfo.TokenPool, pool) {
+				return nil
+			}
+			return fmt.Errorf("TokenAdminRegistry entry %s did not accept pool %s (current pool %v): the pool did not answer the config probe, so the token is delisted until a pool is set again",
+				entryAddr, pool, entry.TokenInfo.TokenPool)
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("TokenAdminRegistry entry %s is still probing pool %s after %s: %w", entryAddr, pool, tokenAdminRegistryEntryTimeout, ctx.Err())
+		case <-ticker.C:
+		}
+	}
 }
 
 func acceptAdminRole(tx *tokenTx, in tokenRegistration, administrator *address.Address) error {

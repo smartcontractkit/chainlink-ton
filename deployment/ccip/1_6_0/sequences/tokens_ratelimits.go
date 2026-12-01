@@ -66,12 +66,15 @@ func configureRemoteChains(
 		if len(rc.RemoteToken) == 0 {
 			return fmt.Errorf("remote token address is empty for remote chain %d", remoteSelector)
 		}
-		buckets := remoteChainRateLimits(remoteSelector, rc, localDecimals)
-
 		existing, err := ton_tvm.CallGetterLatest(ctx, client, poolAddr, tokenpool.GetRemoteChainConfig, remoteSelector)
 		if err != nil {
 			return fmt.Errorf("failed to read remote chain config for %d: %w", remoteSelector, err)
 		}
+		var current *tokenpool.RemoteChainConfig
+		if existing.IsFound {
+			current = &existing.Config
+		}
+		buckets := remoteChainRateLimits(remoteSelector, rc, localDecimals, current)
 
 		if !existing.IsFound {
 			remoteTokenCell, err := tlbe.NewCellFrom(common.CrossChainAddress(rc.RemoteToken))
@@ -222,7 +225,8 @@ func rateLimitAuthority(tx *tokenTx, poolAddr *address.Address) (*address.Addres
 
 // remoteChainRateLimits converts the requested default and fast-finality buckets to the pool's
 // representation. Inbound limits are scaled by local decimals: TON pools account in local units.
-func remoteChainRateLimits(remoteSelector uint64, rc tokensapi.RemoteChainConfig[[]byte, string], localDecimals uint8) []tokenpool.RateLimitConfigArgs {
+// A direction left unspecified keeps its value from current, or is disabled when current is nil.
+func remoteChainRateLimits(remoteSelector uint64, rc tokensapi.RemoteChainConfig[[]byte, string], localDecimals uint8, current *tokenpool.RemoteChainConfig) []tokenpool.RateLimitConfigArgs {
 	outbounds := rc.GetOutboundRateLimitBuckets()
 	inbounds := rc.GetInboundRateLimitBuckets()
 	var out []tokenpool.RateLimitConfigArgs
@@ -234,6 +238,18 @@ func remoteChainRateLimits(remoteSelector uint64, rc tokensapi.RemoteChainConfig
 		}
 		ob, ib := tokensapi.GenerateTPRLConfigs(outbound.RateLimit, inbound.RateLimit, localDecimals, rc.RemoteDecimals,
 			chainsel.FamilyTon, ccipdutils.Version_1_6_0, bindings.ShortLockReleaseLockboxTokenPool)
+		if current != nil {
+			pair := current.RateLimiters
+			if fastFinality {
+				pair = current.FastFinalityRateLimiters
+			}
+			if !okOut {
+				ob = fromPoolTokenBucket(pair.Outbound)
+			}
+			if !okIn {
+				ib = fromPoolTokenBucket(pair.Inbound)
+			}
+		}
 		out = append(out, rateLimitConfigArgs(remoteSelector, fastFinality, ob, ib))
 	}
 	return out

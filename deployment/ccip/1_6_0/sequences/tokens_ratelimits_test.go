@@ -16,7 +16,7 @@ func TestRemoteChainRateLimits(t *testing.T) {
 	const remote = uint64(42)
 
 	t.Run("no buckets", func(t *testing.T) {
-		require.Empty(t, remoteChainRateLimits(remote, tokensapi.RemoteChainConfig[[]byte, string]{}, 9))
+		require.Empty(t, remoteChainRateLimits(remote, tokensapi.RemoteChainConfig[[]byte, string]{}, 9, nil))
 	})
 
 	t.Run("default and fast finality buckets", func(t *testing.T) {
@@ -30,7 +30,7 @@ func TestRemoteChainRateLimits(t *testing.T) {
 			},
 			RemoteDecimals: 18,
 		}
-		got := remoteChainRateLimits(remote, rc, 9)
+		got := remoteChainRateLimits(remote, rc, 9, nil)
 		require.Len(t, got, 2)
 
 		def := got[0]
@@ -46,6 +46,32 @@ func TestRemoteChainRateLimits(t *testing.T) {
 		require.True(t, fast.FastFinality)
 		require.Equal(t, "5000000000", fast.OutboundRateLimiterConfig.Capacity.String())
 		require.False(t, fast.InboundRateLimiterConfig.IsEnabled)
+	})
+
+	t.Run("unspecified direction keeps the on-chain value", func(t *testing.T) {
+		enabledInbound := tokenpool.RateLimiterTokenBucket{
+			Tokens:    tlbe.BigUint128{Int: big.NewInt(0)},
+			IsEnabled: true,
+			Capacity:  tlbe.BigUint128{Int: big.NewInt(7)},
+			Rate:      tlbe.BigUint128{Int: big.NewInt(1)},
+		}
+		disabled := tokenpool.RateLimiterTokenBucket{
+			Tokens:   tlbe.BigUint128{Int: big.NewInt(0)},
+			Capacity: tlbe.BigUint128{Int: big.NewInt(0)},
+			Rate:     tlbe.BigUint128{Int: big.NewInt(0)},
+		}
+		current := &tokenpool.RemoteChainConfig{
+			RateLimiters:             tokenpool.RateLimiterPair{Outbound: disabled, Inbound: enabledInbound},
+			FastFinalityRateLimiters: tokenpool.RateLimiterPair{Outbound: disabled, Inbound: disabled},
+		}
+		rc := tokensapi.RemoteChainConfig[[]byte, string]{
+			OutboundRateLimiterConfig: &tokensapi.RateLimiterConfigFloatInput{IsEnabled: true, Capacity: 100, Rate: 10},
+		}
+		got := remoteChainRateLimits(remote, rc, 9, current)
+		require.Len(t, got, 1)
+		require.True(t, got[0].OutboundRateLimiterConfig.IsEnabled)
+		require.True(t, got[0].InboundRateLimiterConfig.IsEnabled)
+		require.Equal(t, "7", got[0].InboundRateLimiterConfig.Capacity.String())
 	})
 }
 
