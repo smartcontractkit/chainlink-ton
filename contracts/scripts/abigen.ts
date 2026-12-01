@@ -14,6 +14,7 @@ import makeQueryIDOptional from './abigen/transforms/makeQueryIDOptional'
 import transformDictionaryMaps from './abigen/transforms/maps'
 import removeCodeCell from './abigen/transforms/removeCodeCell'
 import registerCustomSerializers from './abigen/transforms/customSerializers'
+import { checkGenerator, generatorEnv } from './abigen/generator'
 
 // ---------------------------------------------------------------------------
 //   manifest resolution + acton invocation
@@ -84,6 +85,7 @@ function generateWrapper(projectRoot: string, name: string, outputPath: string):
   fs.mkdirSync(path.dirname(outputPath), { recursive: true })
   execFileSync('acton', ['wrapper', '--ts', name, '-o', outputPath], {
     cwd: projectRoot,
+    env: generatorEnv(),
     stdio: 'inherit',
   })
 }
@@ -101,6 +103,7 @@ function main(): void {
   const manifestPath = findManifest(process.argv.slice(2))
   const { projectRoot, contracts } = readManifest(manifestPath)
 
+  checkGenerator(projectRoot)
   buildContracts(projectRoot)
 
   const project = new Project({ useInMemoryFileSystem: true })
