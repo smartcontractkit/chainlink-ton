@@ -1,20 +1,17 @@
 package sequences
 
 import (
-	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"math/big"
-	"time"
 
 	"github.com/Masterminds/semver/v3"
 
 	"github.com/xssnick/tonutils-go/address"
 	"github.com/xssnick/tonutils-go/tlb"
 	"github.com/xssnick/tonutils-go/ton"
-	"github.com/xssnick/tonutils-go/ton/wallet"
 	"github.com/xssnick/tonutils-go/tvm/cell"
 
 	cldf_chain "github.com/smartcontractkit/chainlink-deployments-framework/chain"
@@ -26,22 +23,21 @@ import (
 	"github.com/smartcontractkit/chainlink-ccip/deployment/utils/sequences"
 
 	"github.com/smartcontractkit/chainlink-ton/deployment/pkg/dep"
+	opsmcms "github.com/smartcontractkit/chainlink-ton/deployment/pkg/ops/mcms"
 	opston "github.com/smartcontractkit/chainlink-ton/deployment/pkg/ops/ton"
 	tonstate "github.com/smartcontractkit/chainlink-ton/deployment/state"
 	"github.com/smartcontractkit/chainlink-ton/deployment/utils"
 	"github.com/smartcontractkit/chainlink-ton/deployment/utils/operation"
 
 	"github.com/smartcontractkit/chainlink-ton/cciplib/ton/tlbe"
+	cciptvm "github.com/smartcontractkit/chainlink-ton/cciplib/ton/tvm"
 	"github.com/smartcontractkit/chainlink-ton/pkg/bindings"
 	jettoncommon "github.com/smartcontractkit/chainlink-ton/pkg/bindings/jetton"
 	"github.com/smartcontractkit/chainlink-ton/pkg/bindings/jetton/minter"
 	jettonwallet "github.com/smartcontractkit/chainlink-ton/pkg/bindings/jetton/wallet"
 	"github.com/smartcontractkit/chainlink-ton/pkg/bindings/lib/access/rbac"
-	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/common"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/ownable2step"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/rmnremote"
-	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/tokenadminregistry"
-	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/tokenadminregistryentry"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/tokenpool"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/tokenpool/lockbox"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/tokenpool/lockreleaselockbox"
@@ -52,10 +48,8 @@ import (
 )
 
 const (
-	// defaultJettonDeployCoin is the value (TON) sent with a jetton minter deployment.
 	defaultJettonDeployCoin = "1.0"
 
-	// defaultJettonContentURI mirrors the value used by the existing jetton integration helper.
 	defaultJettonContentURI = "smartcontract.com"
 
 	// jettonLockBoxID is the JettonLockBox storage id. It only feeds the lockbox's own
@@ -63,39 +57,44 @@ const (
 	// across reruns of the deployment pipeline.
 	jettonLockBoxID = 1
 
-	// typeJettonLockBox mirrors bindings.TypeJettonLockBox from the root module
-	// (pkg/bindings/index.go). The deployment module is still pinned to a published
-	// chainlink-ton commit predating that constant, and the pin cannot be bumped yet
-	// because cldf/mcms are still built against tonutils-go v1.14.1.
-	// TODO(tonutils-upgrade): use bindings.TypeJettonLockBox once this module is
-	// re-pinned and rebased onto tonutils-go v1.18.
-	typeJettonLockBox ton_tvm.FullyQualifiedName = "link.chain.ton.ccip.pool.JettonLockBox"
-
 	// defaultJettonMintCoin is the TON value attached to a MintNewJettons message; it must
 	// cover the forwarded amount plus gas for deploying the recipient's jetton wallet.
 	defaultJettonMintCoin = "0.1"
 
-	// defaultJettonMintForwardCoin is the TON forwarded to the recipient's jetton wallet on mint.
 	defaultJettonMintForwardCoin = "0.05"
 
-	// defaultJettonDecimals is returned by DeriveTokenDecimals until the on-chain getter is wired up.
-	// TON jettons commonly use 9 decimas.
+	// defaultJettonDecimals is used when the pool cannot be read. TON jettons commonly use 9 decimals.
 	defaultJettonDecimals uint8 = 9
 )
 
-// TonTokenAdapter implements tokensapi.TokenAdapter for TON at CCIP v1.6.0.
-// It currently supports deploying jetton minters and the test token pool used by
-// the minimal token-transfer smoke path.
+// TonTokenAdapter implements tokensapi.TokenAdapter for TON at CCIP v1.6.0. Writes that need the
+// timelock are returned as MCMS batch operations.
 type TonTokenAdapter struct {
-	Package string // Used to retrieve compiled contracts for deployment sequences. Defaults to utils.ContractsVersionLocal if empty.
+	// Package defaults to utils.ContractsVersionLocal.
+	Package string
 }
 
 var _ tokensapi.TokenAdapter = (*TonTokenAdapter)(nil)
 var _ tokensapi.RateLimitReaderAdapter = (*TonTokenAdapter)(nil)
 
-// NewTonTokenAdapter constructs the TON token adapter.
+var defaultTonTokenAdapter = NewTonTokenAdapter()
+
 func NewTonTokenAdapter() *TonTokenAdapter {
 	return &TonTokenAdapter{}
+}
+
+// SetTonTokenAdapterContractsPackage sets the contracts package the registered TON token adapter
+// deploys from, e.g. "github.com/smartcontractkit/chainlink-ton@contracts/1.6.3+aba6aab4e355".
+// CLD should call this during pipeline setup: the default is the local build used by devenv.
+func SetTonTokenAdapterContractsPackage(pkg string) {
+	defaultTonTokenAdapter.Package = pkg
+}
+
+func (a *TonTokenAdapter) contractsPackage() string {
+	if a.Package == "" {
+		return utils.ContractsVersionLocal
+	}
+	return a.Package
 }
 
 // ---------------------------------------------------------------------------
@@ -114,12 +113,11 @@ func (a *TonTokenAdapter) AddressRefToBytes(ref datastore.AddressRef) ([]byte, e
 	return raw, nil
 }
 
-// DeriveTokenAddress looks up the deployed jetton minter that shares the pool's qualifier.
-// Convention: the DeployTokenInput.Qualifier and DeployTokenPoolInput.TokenPoolQualifier
-// match (e.g. both "TEST_TOKEN_USDC"); this lets us resolve the token from the pool ref.
-// TODO[TOOLING-TT-DEPLOYMENT]: [NONEVM-6573] This should probably read the Token address from the pool on-chain: smartcontractkit/chainlink-ccip@a58c4ba/deployment/docs/implementing-adapters.md?plain=1#L157
-// For now we can keep it like this and modify it when the actual TokenPools are integrated
+// DeriveTokenAddress falls back to the jetton minter sharing the pool's qualifier when the pool cannot be read.
 func (a *TonTokenAdapter) DeriveTokenAddress(e cldf.Environment, chainSelector uint64, poolRef datastore.AddressRef) (string, error) {
+	if token, err := readPoolGetter(e, chainSelector, poolRef, tokenpool.GetToken); err == nil {
+		return token.String(), nil
+	}
 	candidates := e.DataStore.Addresses().Filter(
 		datastore.AddressRefByChainSelector(chainSelector),
 		datastore.AddressRefByType(datastore.ContractType(bindings.ShortJettonMinter)),
@@ -135,10 +133,24 @@ func (a *TonTokenAdapter) DeriveTokenAddress(e cldf.Environment, chainSelector u
 	}
 }
 
-// DeriveTokenDecimals returns the decimals for the jetton at `token`.
-// TODO[TOOLING-TT-DEPLOYMENT]: [NONEVM-6573] replace with an on-chain get_jetton_data call once a typed getter binding is available.
 func (a *TonTokenAdapter) DeriveTokenDecimals(e cldf.Environment, chainSelector uint64, poolRef datastore.AddressRef, token []byte) (uint8, error) {
+	if decimals, err := readPoolGetter(e, chainSelector, poolRef, tokenpool.GetTokenDecimals); err == nil {
+		return decimals, nil
+	}
 	return defaultJettonDecimals, nil
+}
+
+func readPoolGetter[T any](e cldf.Environment, chainSelector uint64, poolRef datastore.AddressRef, getter cciptvm.Getter[cciptvm.NoArgs, T]) (T, error) {
+	var zero T
+	chain, ok := e.BlockChains.TonChains()[chainSelector]
+	if !ok || poolRef.Address == "" {
+		return zero, errors.New("pool not readable")
+	}
+	poolAddr, err := address.ParseAddr(poolRef.Address)
+	if err != nil {
+		return zero, err
+	}
+	return ton_tvm.CallGetterLatest(e.GetContext(), chain.Client, poolAddr, getter)
 }
 
 // DeriveTokenPoolCounterpart is the identity for TON: the pool address IS the deployed
@@ -147,8 +159,15 @@ func (a *TonTokenAdapter) DeriveTokenPoolCounterpart(e cldf.Environment, chainSe
 	return tokenPool, nil
 }
 
-// DeployTokenVerify currently performs no validation.
 func (a *TonTokenAdapter) DeployTokenVerify(e cldf.Environment, in tokensapi.DeployTokenInput) error {
+	if in.Type != bindings.ShortJettonMinter {
+		return fmt.Errorf("unsupported token type %q for TON; only %q is supported", in.Type, bindings.ShortJettonMinter)
+	}
+	if in.ExternalAdmin != "" {
+		if _, err := address.ParseAddr(in.ExternalAdmin); err != nil {
+			return fmt.Errorf("invalid external admin %q: %w", in.ExternalAdmin, err)
+		}
+	}
 	return nil
 }
 
@@ -156,7 +175,9 @@ func (a *TonTokenAdapter) DeployTokenVerify(e cldf.Environment, in tokensapi.Dep
 // Write-side sequences
 // ---------------------------------------------------------------------------
 
-// DeployToken deploys a jetton (TEP-74 minter + wallet code) on TON.
+// DeployToken deploys a jetton (TEP-74 minter + wallet code) on TON. A jetton already recorded in
+// the datastore under the same symbol is reused. The deployer is the admin while pre-minting;
+// afterwards admin is handed to ExternalAdmin, which claims it (planned when it is the timelock).
 func (a *TonTokenAdapter) DeployToken() *cldf_ops.Sequence[tokensapi.DeployTokenInput, sequences.OnChainOutput, cldf_chain.BlockChains] {
 	return cldf_ops.NewSequence(
 		"ton/sequences/ccip/tooling-api/token-adapter/deploy-token",
@@ -167,153 +188,79 @@ func (a *TonTokenAdapter) DeployToken() *cldf_ops.Sequence[tokensapi.DeployToken
 			if !ok {
 				return sequences.OnChainOutput{}, fmt.Errorf("chain %d not found or not a TON chain", input.ChainSelector)
 			}
-
-			if a.Package == "" {
-				a.Package = utils.ContractsVersionLocal
-			}
 			// TODO[TOOLING-TT-DEPLOYMENT]: [NONEVM-6573] We should check the Type value in the DeployTokenInput to decide wether we deploy this standard token, wGram, or a cross-chain token implementation
 			if input.Type != bindings.ShortJettonMinter {
 				return sequences.OnChainOutput{}, fmt.Errorf("unsupported token type %q for TON; only %q is supported", input.Type, bindings.ShortJettonMinter)
 			}
-			compiledContracts, err := utils.RetrieveCompiledTONContracts(b.GetContext(), b.Logger, &utils.RetrieveCompiledContractsOpts{
-				Package: a.Package,
-				Contracts: []ton_tvm.FullyQualifiedName{
-					bindings.TypeJettonMinter,
-					bindings.TypeJettonWallet,
-				},
+			ctx := b.GetContext()
+
+			if existing, found := existingTokenRef(input); found {
+				b.Logger.Infow("Jetton already deployed, reusing it", "symbol", input.Symbol, "address", existing.Address)
+				return sequences.OnChainOutput{Addresses: []datastore.AddressRef{existing}}, nil
+			}
+
+			compiledContracts, err := utils.RetrieveCompiledTONContracts(ctx, b.Logger, &utils.RetrieveCompiledContractsOpts{
+				Package:   a.contractsPackage(),
+				Contracts: []ton_tvm.FullyQualifiedName{bindings.TypeJettonMinter, bindings.TypeJettonWallet},
 			})
 			if err != nil {
 				return sequences.OnChainOutput{}, fmt.Errorf("failed to retrieve contracts: %w", err)
 			}
-			compiledWallet, ok := compiledContracts[bindings.TypeJettonWallet]
-			if !ok {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to load jetton wallet code: %w", err)
-			}
-			compiledMinter, ok := compiledContracts[bindings.TypeJettonMinter]
-			if !ok {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to load jetton minter code: %w", err)
-			}
+			compiledWallet := compiledContracts[bindings.TypeJettonWallet]
+			compiledMinter := compiledContracts[bindings.TypeJettonMinter]
 
-			storage := minter.InitData{
+			deployer := chain.Wallet.WalletAddress()
+			initData, err := tlb.ToCell(minter.InitData{
 				TotalSupply:   tlb.ZeroCoins,
-				Admin:         chain.Wallet.WalletAddress(),
+				Admin:         deployer,
 				TransferAdmin: nil,
 				WalletCode:    compiledWallet.Code,
-				JettonContent: buildOffchainJettonContent(defaultJettonContentURI),
-			}
-
-			// The top-up message is best-effort; account activation is what matters here.
-			// The pinned jetton minter does not accept the 32-bit top-up form.
-			topUpMsg, err := tlb.ToCell(jettoncommon.TopUpTons{})
-			if err != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to build jetton deploy body: %w", err)
-			}
-
-			initData, err := tlb.ToCell(storage)
+				// The content is part of the minter address, so it includes the symbol to keep
+				// distinct tokens from the same deployer at distinct addresses.
+				JettonContent: buildOffchainJettonContent(defaultJettonContentURI + "/" + input.Symbol),
+			})
 			if err != nil {
 				return sequences.OnChainOutput{}, fmt.Errorf("failed to build jetton init data: %w", err)
 			}
+			minterAddr := tlb.StateInit{Code: compiledMinter.Code, Data: initData}.CalcAddress(0)
 
-			conn := tracetracking.NewSignedAPIClient(chain.Client, *chain.Wallet)
-			minterAddr, _, err := conn.DeployActivateOnlyAndWaitForTrace(
-				b.GetContext(),
-				compiledMinter.Code,
-				initData,
-				tlb.MustFromTON(defaultJettonDeployCoin),
-				topUpMsg,
-			)
+			active, err := isAccountActive(ctx, chain.Client, minterAddr)
 			if err != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to deploy jetton minter: %w", err)
+				return sequences.OnChainOutput{}, err
+			}
+			if active {
+				b.Logger.Infow("Jetton minter already deployed at its derived address, reusing it", "address", minterAddr.String())
+			} else {
+				// The pinned jetton minter does not accept the 32-bit top-up form.
+				topUpMsg, err := tlb.ToCell(jettoncommon.TopUpTons{})
+				if err != nil {
+					return sequences.OnChainOutput{}, fmt.Errorf("failed to build jetton deploy body: %w", err)
+				}
+				conn := tracetracking.NewSignedAPIClient(chain.Client, *chain.Wallet)
+				deployed, _, err := conn.DeployActivateOnlyAndWaitForTrace(ctx, compiledMinter.Code, initData, tlb.MustFromTON(defaultJettonDeployCoin), topUpMsg)
+				if err != nil {
+					return sequences.OnChainOutput{}, fmt.Errorf("failed to deploy jetton minter: %w", err)
+				}
+				minterAddr = deployed
 			}
 
-			// Pre-mint tokens to the deployer (or the first configured sender) so the
-			// account has a balance to transfer during token-transfer tests. The deployer
-			// wallet is the jetton admin (see InitData.Admin above) and is therefore
-			// authorized to mint.
-			if input.PreMint != nil && *input.PreMint > 0 {
-				recipient := chain.Wallet.WalletAddress()
-				if len(input.Senders) > 0 && input.Senders[0] != "" {
-					parsed, parseErr := address.ParseAddr(input.Senders[0])
-					if parseErr != nil {
-						return sequences.OnChainOutput{}, fmt.Errorf("failed to parse pre-mint recipient %q: %w", input.Senders[0], parseErr)
-					}
-					recipient = parsed
-				}
+			tx, err := newTokenTx(b, chain, input.ExistingDataStore)
+			if err != nil {
+				return sequences.OnChainOutput{}, err
+			}
+			admin, err := jettonAdmin(ctx, chain.Client, minterAddr)
+			if err != nil {
+				return sequences.OnChainOutput{}, err
+			}
 
-				// PreMint is expressed in whole tokens; scale to base units by the token decimals.
-				mintBaseUnits := new(big.Int).Mul(
-					new(big.Int).SetUint64(*input.PreMint),
-					new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(input.Decimals)), nil),
-				)
-				mintAmount, mintErr := tlb.FromNano(mintBaseUnits, int(input.Decimals))
-				if mintErr != nil {
-					return sequences.OnChainOutput{}, fmt.Errorf("failed to build pre-mint amount: %w", mintErr)
+			if input.PreMint != nil && *input.PreMint > 0 && tx.isDeployer(admin) {
+				if err = preMint(b, tx, minterAddr, input); err != nil {
+					return sequences.OnChainOutput{}, err
 				}
+			}
 
-				queryID, qErr := ton_tvm.RandomQueryID()
-				if qErr != nil {
-					return sequences.OnChainOutput{}, fmt.Errorf("failed to generate query id for pre-mint: %w", qErr)
-				}
-
-				mintBody, mintErr := tlb.ToCell(minter.MintNewJettons{
-					QueryID:       queryID,
-					MintRecipient: recipient,
-					TonAmount:     tlb.MustFromTON(defaultJettonMintForwardCoin),
-					InternalTransferMsg: jettonwallet.InternalTransferStep{
-						QueryID:           queryID,
-						JettonAmount:      mintAmount,
-						TransferInitiator: chain.Wallet.WalletAddress(),
-						SendExcessesTo:    chain.Wallet.WalletAddress(),
-						ForwardTonAmount:  tlb.ZeroCoins,
-						ForwardPayload:    nil,
-					},
-				})
-				if mintErr != nil {
-					return sequences.OnChainOutput{}, fmt.Errorf("failed to build pre-mint message: %w", mintErr)
-				}
-
-				mintMsg, mintErr := conn.SendAndWaitForTrace(b.GetContext(), *minterAddr, &wallet.Message{
-					Mode: wallet.PayGasSeparately | wallet.IgnoreErrors,
-					InternalMessage: &tlb.InternalMessage{
-						IHRDisabled: true,
-						Bounce:      true,
-						DstAddr:     minterAddr,
-						Amount:      tlb.MustFromTON(defaultJettonMintCoin),
-						Body:        mintBody,
-					},
-				})
-				if mintErr != nil {
-					return sequences.OnChainOutput{}, fmt.Errorf("failed to pre-mint %d tokens to %s: %w", *input.PreMint, recipient.String(), mintErr)
-				}
-
-				mintExitCode, ecErr := mintMsg.ExitCode()
-				if ecErr != nil {
-					return sequences.OnChainOutput{}, fmt.Errorf("failed to get pre-mint exit code: %w", ecErr)
-				}
-				if mintExitCode != ton_tvm.ExitCodeSuccess {
-					return sequences.OnChainOutput{}, fmt.Errorf("pre-mint message rejected: exit code %d: %s", mintExitCode, mintExitCode.Describe())
-				}
-
-				traceExitCode, teErr := mintMsg.TraceExitCode()
-				if teErr != nil {
-					return sequences.OnChainOutput{}, fmt.Errorf("failed to get pre-mint trace exit code: %w", teErr)
-				}
-				if traceExitCode != ton_tvm.ExitCodeSuccess {
-					return sequences.OnChainOutput{}, fmt.Errorf("pre-mint %d tokens to %s failed: trace exit code %d: %s", *input.PreMint, recipient.String(), traceExitCode, traceExitCode.Describe())
-				}
-
-				recipientWalletAddr, walletAddrErr := ton_tvm.CallGetterLatest(b.GetContext(), chain.Client, minterAddr, minter.GetWalletAddress, recipient)
-				if walletAddrErr != nil {
-					return sequences.OnChainOutput{}, fmt.Errorf("failed to derive jetton wallet address for pre-mint recipient %s: %w", recipient.String(), walletAddrErr)
-				}
-				recipientBalance, balanceErr := ton_tvm.CallGetterLatest(b.GetContext(), chain.Client, recipientWalletAddr, jettonwallet.GetWalletData)
-				if balanceErr != nil {
-					return sequences.OnChainOutput{}, fmt.Errorf("failed to read jetton balance for pre-mint recipient %s: %w", recipient.String(), balanceErr)
-				}
-
-				if recipientBalance.Cmp(mintBaseUnits) != 0 {
-					return sequences.OnChainOutput{}, fmt.Errorf("pre-mint balance mismatch for %s: expected %s base units, got %s", recipient.String(), mintBaseUnits.String(), recipientBalance.String())
-				}
+			if err = handOverJettonAdmin(tx, minterAddr, admin, input); err != nil {
+				return sequences.OnChainOutput{}, err
 			}
 
 			return sequences.OnChainOutput{
@@ -325,11 +272,148 @@ func (a *TonTokenAdapter) DeployToken() *cldf_ops.Sequence[tokensapi.DeployToken
 					Qualifier:     input.Symbol,
 					Labels:        datastore.NewLabelSet("package:github.com/smartcontractkit/chainlink-ton/jetton"),
 				}},
+				BatchOps: tx.batchOps,
 			}, nil
 		},
 	)
 }
 
+func existingTokenRef(input tokensapi.DeployTokenInput) (datastore.AddressRef, bool) {
+	if input.ExistingDataStore == nil {
+		return datastore.AddressRef{}, false
+	}
+	refs := input.ExistingDataStore.Addresses().Filter(
+		datastore.AddressRefByChainSelector(input.ChainSelector),
+		datastore.AddressRefByType(datastore.ContractType(bindings.ShortJettonMinter)),
+		datastore.AddressRefByQualifier(input.Symbol),
+	)
+	if len(refs) != 1 {
+		return datastore.AddressRef{}, false
+	}
+	return refs[0], true
+}
+
+// preMint mints PreMint whole tokens to the first sender (or the deployer), unless that account
+// already holds at least that much, which is the case when re-running.
+func preMint(b cldf_ops.Bundle, tx *tokenTx, minterAddr *address.Address, input tokensapi.DeployTokenInput) error {
+	ctx := b.GetContext()
+	client := tx.chain.Client
+	recipient := tx.deployer()
+	if len(input.Senders) > 0 && input.Senders[0] != "" {
+		parsed, err := address.ParseAddr(input.Senders[0])
+		if err != nil {
+			return fmt.Errorf("failed to parse pre-mint recipient %q: %w", input.Senders[0], err)
+		}
+		recipient = parsed
+	}
+
+	mintBaseUnits := new(big.Int).Mul(
+		new(big.Int).SetUint64(*input.PreMint),
+		new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(input.Decimals)), nil),
+	)
+	balanceBefore, err := jettonBalance(ctx, client, minterAddr, recipient)
+	if err != nil {
+		return err
+	}
+	if balanceBefore.Cmp(mintBaseUnits) >= 0 {
+		b.Logger.Infow("Pre-mint recipient already holds the pre-mint amount, skipping", "recipient", recipient.String())
+		return nil
+	}
+
+	mintAmount, err := tlb.FromNano(mintBaseUnits, int(input.Decimals))
+	if err != nil {
+		return fmt.Errorf("failed to build pre-mint amount: %w", err)
+	}
+	queryID, err := ton_tvm.RandomQueryID()
+	if err != nil {
+		return err
+	}
+	err = tx.send(fmt.Sprintf("pre-mint %d tokens to %s", *input.PreMint, recipient), []opston.InternalMessage[any]{{
+		Bounce:  true,
+		DstAddr: minterAddr,
+		Amount:  tlb.MustFromTON(defaultJettonMintCoin),
+		Body: codec.MustWrapMessage[any](bindings.TypeJettonMinter, minter.MintNewJettons{
+			QueryID:       queryID,
+			MintRecipient: recipient,
+			TonAmount:     tlb.MustFromTON(defaultJettonMintForwardCoin),
+			InternalTransferMsg: jettonwallet.InternalTransferStep{
+				QueryID:           queryID,
+				JettonAmount:      mintAmount,
+				TransferInitiator: tx.deployer(),
+				SendExcessesTo:    tx.deployer(),
+				ForwardTonAmount:  tlb.ZeroCoins,
+			},
+		}),
+	}})
+	if err != nil {
+		return err
+	}
+
+	balanceAfter, err := jettonBalance(ctx, client, minterAddr, recipient)
+	if err != nil {
+		return err
+	}
+	if minted := new(big.Int).Sub(balanceAfter, balanceBefore); minted.Cmp(mintBaseUnits) != 0 {
+		return fmt.Errorf("pre-mint balance mismatch for %s: expected +%s base units, got +%s", recipient, mintBaseUnits, minted)
+	}
+	return nil
+}
+
+// handOverJettonAdmin proposes ExternalAdmin as the jetton admin. The TEP-74 minter makes the new
+// admin claim the role, which we plan when it is the timelock.
+func handOverJettonAdmin(tx *tokenTx, minterAddr, currentAdmin *address.Address, input tokensapi.DeployTokenInput) error {
+	if input.ExternalAdmin == "" {
+		return nil
+	}
+	newAdmin, err := address.ParseAddr(input.ExternalAdmin)
+	if err != nil {
+		return fmt.Errorf("invalid external admin %q: %w", input.ExternalAdmin, err)
+	}
+	if sameAddress(currentAdmin, newAdmin) {
+		return nil
+	}
+	if !tx.isDeployer(currentAdmin) {
+		return fmt.Errorf("jetton %s is administered by %v, not the deployer, so its admin cannot be changed to %s", minterAddr, currentAdmin, newAdmin)
+	}
+	if input.TimelockAddress != "" && tx.timelock == nil {
+		if tx.timelock, err = address.ParseAddr(input.TimelockAddress); err != nil {
+			return fmt.Errorf("invalid timelock address %q: %w", input.TimelockAddress, err)
+		}
+	}
+
+	queryID, err := ton_tvm.RandomQueryID()
+	if err != nil {
+		return err
+	}
+	if err = tx.send(fmt.Sprintf("propose %s as admin of jetton %s", newAdmin, minterAddr), []opston.InternalMessage[any]{{
+		Bounce:  true,
+		DstAddr: minterAddr,
+		Amount:  tlb.MustFromTON("0.05"),
+		Body:    codec.MustWrapMessage[any](bindings.TypeJettonMinter, minter.ChangeMinterAdmin{QueryID: queryID, NewAdminAddress: newAdmin}),
+	}}); err != nil {
+		return err
+	}
+
+	if !tx.isTimelock(newAdmin) {
+		tx.b.Logger.Infow("Proposed an external jetton admin; it must claim the role itself", "jetton", minterAddr.String(), "admin", newAdmin.String())
+		return nil
+	}
+	_, err = tx.execute(newAdmin, fmt.Sprintf("claim admin of jetton %s", minterAddr), opsmcms.OperationMetadata{
+		ContractType:     bindings.ShortJettonMinter,
+		ContractTypeFull: bindings.TypeJettonMinter,
+		Tags:             []string{},
+	}, opston.InternalMessage[any]{
+		Bounce:  true,
+		DstAddr: minterAddr,
+		Amount:  tlb.MustFromTON("0.05"),
+		Body:    codec.MustWrapMessage[any](bindings.TypeJettonMinter, minter.ClaimMinterAdmin{QueryID: queryID}),
+	})
+	return err
+}
+
+// DeployTokenPoolForToken deploys a LockReleaseLockboxTokenPool and its JettonLockBox. Both
+// addresses are derived from their storage, so a re-run with the same inputs reuses what an
+// earlier run deployed.
 func (a *TonTokenAdapter) DeployTokenPoolForToken() *cldf_ops.Sequence[tokensapi.DeployTokenPoolInput, sequences.OnChainOutput, cldf_chain.BlockChains] {
 	return cldf_ops.NewSequence(
 		"ton/sequences/ccip/tooling-api/token-adapter/deploy-token-pool",
@@ -343,6 +427,7 @@ func (a *TonTokenAdapter) DeployTokenPoolForToken() *cldf_ops.Sequence[tokensapi
 			if input.TokenRef == nil {
 				return sequences.OnChainOutput{}, errors.New("token ref is required to deploy a TON token pool")
 			}
+			ctx := b.GetContext()
 			tokenAddr, err := address.ParseAddr(input.TokenRef.Address)
 			if err != nil {
 				return sequences.OnChainOutput{}, fmt.Errorf("failed to parse token ref address %q: %w", input.TokenRef.Address, err)
@@ -352,56 +437,29 @@ func (a *TonTokenAdapter) DeployTokenPoolForToken() *cldf_ops.Sequence[tokensapi
 			if err != nil {
 				return sequences.OnChainOutput{}, fmt.Errorf("failed to load TON CCIP state for chain %d: %w", input.ChainSelector, err)
 			}
-
-			dp, err := dep.NewDependencyProvider(
-				dep.Provide(chain),
-				dep.Provide(stateCCIP),
-			)
+			dp, err := dep.NewDependencyProvider(dep.Provide(chain), dep.Provide(stateCCIP))
 			if err != nil {
 				return sequences.OnChainOutput{}, fmt.Errorf("failed to create dependency provider: %w", err)
 			}
 
-			if a.Package == "" {
-				a.Package = utils.ContractsVersionLocal
-			}
-			compiledContracts, err := utils.RetrieveCompiledTONContracts(b.GetContext(), b.Logger, &utils.RetrieveCompiledContractsOpts{
-				Package: a.Package,
+			compiledContracts, err := utils.RetrieveCompiledTONContracts(ctx, b.Logger, &utils.RetrieveCompiledContractsOpts{
+				Package: a.contractsPackage(),
 				Contracts: []ton_tvm.FullyQualifiedName{
 					bindings.TypeLockReleaseLockboxTokenPool,
-					typeJettonLockBox,
+					bindings.TypeJettonLockBox,
 					bindings.TypeJettonWallet,
 				},
 			})
 			if err != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to retrieve lock-release token pool contract: %w", err)
+				return sequences.OnChainOutput{}, fmt.Errorf("failed to retrieve token pool contracts: %w", err)
 			}
-
-			compiled, ok := compiledContracts[bindings.TypeLockReleaseLockboxTokenPool]
-			if !ok {
-				return sequences.OnChainOutput{}, fmt.Errorf(
-					"lock-release token pool contract not found in compiled contracts package under %q",
-					bindings.TypeLockReleaseLockboxTokenPool,
-				)
-			}
+			compiled := compiledContracts[bindings.TypeLockReleaseLockboxTokenPool]
 			compiled.Metadata.ID = bindings.TypeLockReleaseLockboxTokenPool
+			compiledLockBox := compiledContracts[bindings.TypeJettonLockBox]
+			compiledWallet := compiledContracts[bindings.TypeJettonWallet]
 
-			compiledLockBox, ok := compiledContracts[typeJettonLockBox]
-			if !ok {
-				return sequences.OnChainOutput{}, fmt.Errorf(
-					"jetton lockbox contract not found in compiled contracts package under %q",
-					typeJettonLockBox,
-				)
-			}
-
-			compiledWallet, ok := compiledContracts[bindings.TypeJettonWallet]
-			if !ok {
-				return sequences.OnChainOutput{}, fmt.Errorf(
-					"jetton wallet contract not found in compiled contracts package under %q",
-					bindings.TypeJettonWallet,
-				)
-			}
-			// The owner and RMN proxy are both set to the deployer wallet; RMN is not yet
-			// wired up on TON, so this is a placeholder like the productive pool wrappers use.
+			// The deployer owns the pool and administers the lockbox until UpdateAuthorities hands
+			// them to the timelock, since configuring them needs those permissions.
 			owner := chain.Wallet.WalletAddress()
 
 			routerAddr := stateCCIP.Router
@@ -412,12 +470,10 @@ func (a *TonTokenAdapter) DeployTokenPoolForToken() *cldf_ops.Sequence[tokensapi
 				}
 				routerAddr = *parsedRouter
 			}
-
 			rateLimitAdmin, err := parseMaybeAddr(input.RateLimitAdmin)
 			if err != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to parse rate limit admin address %q: %w", input.RateLimitAdmin, err)
+				return sequences.OnChainOutput{}, fmt.Errorf("failed to parse rate limit admin address: %w", err)
 			}
-
 			feeAdmin, err := parseMaybeAddr(input.FeeAdmin)
 			if err != nil {
 				return sequences.OnChainOutput{}, fmt.Errorf("failed to parse fee admin address: %w", err)
@@ -425,19 +481,12 @@ func (a *TonTokenAdapter) DeployTokenPoolForToken() *cldf_ops.Sequence[tokensapi
 			rawFinality := input.AllowedFinalityConfig.Raw()
 			allowedFinality := binary.BigEndian.Uint32(rawFinality[:])
 
-			// Storage mirrors the productive TokenPool_Data layout (see
-			// contracts/contracts/ccip/pools/lib/token_pool/entrypoint.tolk and the e2e test
-			// setup in contracts/tests/ccip/e2e/CCIPSendWithTokenTransfer.spec.ts); remote
-			// chain configs are populated later via ApplyChainUpdates.
-			// Pools are deployed with an unseeded curse policy, matching
-			// `CursePolicy.empty()` in the pool's Storage.init: the pool owner is
-			// an implicit bearer of both curse roles.
+			// Mirrors the TokenPool_Data layout in contracts/contracts/ccip/pools/lib/token_pool.
+			// Remote chain configs are populated later via ApplyChainUpdates. An unseeded curse
+			// policy matches `CursePolicy.empty()`: the pool owner implicitly bears both curse roles.
 			poolData := tokenpool.Storage{
 				AdminConfig: tokenpool.AdminConfig{
-					Ownable: ownable2step.Storage{
-						Owner:        owner,
-						PendingOwner: nil,
-					},
+					Ownable: ownable2step.Storage{Owner: owner},
 					DynamicConfig: tokenpool.DynamicConfig{
 						Router:         &routerAddr,
 						RateLimitAdmin: rateLimitAdmin,
@@ -449,7 +498,6 @@ func (a *TonTokenAdapter) DeployTokenPoolForToken() *cldf_ops.Sequence[tokensapi
 						JettonWalletCode: compiledWallet.Code,
 					},
 					AllowedFinalityConfig: allowedFinality,
-					AdvancedPoolHooks:     nil,
 				},
 				LocalPolicy: tokenpool.LocalPolicy{
 					CursePolicy: tokenpool.CursePolicy{
@@ -463,176 +511,168 @@ func (a *TonTokenAdapter) DeployTokenPoolForToken() *cldf_ops.Sequence[tokensapi
 						},
 					},
 				},
-				TokenDecimals:           defaultJettonDecimals,
-				RemoteChainConfigs:      nil,
-				TokenTransferFeeConfigs: nil,
-				AccruedFees:             tlb.ZeroCoins,
+				TokenDecimals: defaultJettonDecimals,
+				AccruedFees:   tlb.ZeroCoins,
 			}
 
-			// The pool keeps the lockbox address in its own storage, so the lockbox has to be
-			// built (address-wise) first. Its address derives from the lockbox StateInit, which
-			// does not depend on the pool — there is no cycle.
-			//
-			// `walletAddress` stays null in the deployed storage: the lockbox's init handler
-			// writes it from the init message (`onInit` → `st.walletAddress = msg.walletAddress`),
-			// so the address we derive here is provisional until init lands. That is fine because
-			// the jetton wallet address is a pure function of (minter, lockbox address), both of
-			// which we already know.
+			// `walletAddress` stays null in the deployed lockbox storage: its init handler writes
+			// it from the init message, so the lockbox address does not depend on it.
 			lockBoxData := lockbox.Storage{
 				ID:            jettonLockBoxID,
 				Initializer:   owner,
 				MinterAddress: tokenAddr,
-				WalletAddress: nil,
-				RBAC:          emptyRBACData(),
+				RBAC:          rbac.Data{Roles: tlbe.NewEmptyDict[tlbe.Uint256, rbac.RoleRef]()},
 			}
 			lockBoxDataCell, err := tlb.ToCell(lockBoxData)
 			if err != nil {
 				return sequences.OnChainOutput{}, fmt.Errorf("failed to pack jetton lockbox data: %w", err)
 			}
-
-			stateInitCell, err := tlb.ToCell(&tlb.StateInit{Code: compiledLockBox.Code, Data: lockBoxDataCell})
-			if err != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to build jetton lockbox state init: %w", err)
-			}
-			lockBoxAddr := address.NewAddress(0, 0, stateInitCell.Hash())
-			lockBoxWalletAddr, err := ton_tvm.CallGetterLatest(b.GetContext(), chain.Client, tokenAddr, minter.GetWalletAddress, lockBoxAddr)
-			if err != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to derive jetton lockbox wallet address: %w", err)
-			}
+			lockBoxAddr := tlb.StateInit{Code: compiledLockBox.Code, Data: lockBoxDataCell}.CalcAddress(0)
 
 			// LockReleaseLockboxTokenPool's storage is `poolData: Cell<TokenPool_Data>`, so the
-			// pool data has to go behind a ref; passing it bare makes every storage read underflow.
-			// The lockbox storage must likewise be the FINAL version with the jetton wallet
-			// address filled in, since the deploy operation derives the address from the storage
-			// it is handed. The lockbox therefore must exist before the pool, which is why the
-			// pool address is precomputed from the exact same storage we deploy with.
-			storage := lockreleaselockbox.Storage{
-				PoolData: poolData,
-				Lockbox:  lockBoxAddr,
-			}
-
+			// pool data has to go behind a ref.
+			storage := lockreleaselockbox.Storage{PoolData: poolData, Lockbox: lockBoxAddr}
 			poolStorageCell, err := tlb.ToCell(storage)
 			if err != nil {
 				return sequences.OnChainOutput{}, fmt.Errorf("failed to pack token pool storage: %w", err)
 			}
-			poolStateInitCell, err := tlb.ToCell(&tlb.StateInit{Code: compiled.Code, Data: poolStorageCell})
-			if err != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to build token pool state init: %w", err)
-			}
-			poolAddr := address.NewAddress(0, 0, poolStateInitCell.Hash())
+			poolAddr := tlb.StateInit{Code: compiled.Code, Data: poolStorageCell}.CalcAddress(0)
 
-			lockBoxQueryID, err := ton_tvm.RandomQueryID()
-			if err != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to generate lockbox query id: %w", err)
+			poolRef := datastore.AddressRef{
+				Address:       poolAddr.String(),
+				ChainSelector: input.ChainSelector,
+				Type:          datastore.ContractType(bindings.ShortLockReleaseLockboxTokenPool),
+				Version:       compiled.Version,
+				Qualifier:     input.TokenPoolQualifier,
 			}
-			lockBoxInitBody, err := tlb.ToCell(lockbox.Init{
-				QueryID:       lockBoxQueryID,
-				MinterAddress: tokenAddr,
-				WalletAddress: lockBoxWalletAddr,
-				Admin:         owner,
-				// Keep the deploy/init value as the lockbox's initial funding.
-				ReturnExcess: false,
-			})
-			if err != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to pack lockbox init body: %w", err)
+			if input.PoolType != "" {
+				poolRef.Type = datastore.ContractType(input.PoolType)
 			}
-			lockBoxAddrRef, err := operation.InvokeDeployContractOperation(
-				b,
-				dp,
-				input.ChainSelector,
-				compiledLockBox,
-				lockBoxData,
-				lockBoxInitBody,
-				defaultJettonDeployCoin,
-			)
-			if err != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to deploy jetton lockbox: %w", err)
+			if input.TokenPoolVersion != nil {
+				poolRef.Version = input.TokenPoolVersion
 			}
+			lockBoxRef := datastore.AddressRef{
+				Address:       lockBoxAddr.String(),
+				ChainSelector: input.ChainSelector,
+				Type:          datastore.ContractType(bindings.ShortJettonLockBox),
+				Version:       compiledLockBox.Version,
+				Qualifier:     input.TokenPoolQualifier,
+			}
+			output := sequences.OnChainOutput{Addresses: []datastore.AddressRef{poolRef, lockBoxRef}}
 
-			// Authorize the pool on the lockbox. This must happen after init, which rebuilds
-			// the RBAC data. Granting to the precomputed pool address is safe: the address is
-			// fully determined by the StateInit we are about to deploy verbatim.
-			grantQueryID, err := ton_tvm.RandomQueryID()
+			poolActive, err := isAccountActive(ctx, chain.Client, poolAddr)
 			if err != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to generate lockbox grant query id: %w", err)
+				return sequences.OnChainOutput{}, err
+			}
+			if poolActive {
+				initialized, err := ton_tvm.CallGetterLatest(ctx, chain.Client, poolAddr, tokenpool.GetIsInitialized)
+				if err != nil {
+					return sequences.OnChainOutput{}, fmt.Errorf("failed to read initialization of existing pool %s: %w", poolAddr, err)
+				}
+				if !initialized {
+					return sequences.OnChainOutput{}, fmt.Errorf("pool %s exists but is not initialized; its lockbox %s handshake must be retried", poolAddr, lockBoxAddr)
+				}
+				b.Logger.Infow("Token pool already deployed, reusing it", "pool", poolAddr.String(), "lockbox", lockBoxAddr.String())
+				return output, nil
 			}
 
-			//nolint:govet // allow shadowing
-			if _, err := cldf_ops.ExecuteOperation(b, opston.SendMessages, dp, opston.SendMessagesInput{
-				Messages: []opston.InternalMessage[any]{
-					{
-						Bounce:  true,
-						DstAddr: lockBoxAddr,
-						Amount:  tlb.MustFromTON("0.1"),
-						Body: codec.MustWrapMessage[any](bindings.TypeRBAC, rbac.GrantRole{
-							QueryID: grantQueryID,
-							Role:    tlbe.NewUint256(big.NewInt(int64(lockbox.OperatorRole))),
-							Account: poolAddr,
-						}),
-					},
-				},
-				Plan: false,
-			}); err != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to grant lockbox OPERATOR_ROLE to pool: %w", err)
+			lockBoxActive, err := isAccountActive(ctx, chain.Client, lockBoxAddr)
+			if err != nil {
+				return sequences.OnChainOutput{}, err
+			}
+			if !lockBoxActive {
+				lockBoxWalletAddr, err := ton_tvm.CallGetterLatest(ctx, chain.Client, tokenAddr, minter.GetWalletAddress, lockBoxAddr)
+				if err != nil {
+					return sequences.OnChainOutput{}, fmt.Errorf("failed to derive jetton lockbox wallet address: %w", err)
+				}
+				queryID, err := ton_tvm.RandomQueryID()
+				if err != nil {
+					return sequences.OnChainOutput{}, err
+				}
+				lockBoxInitBody, err := tlb.ToCell(lockbox.Init{
+					QueryID:       queryID,
+					MinterAddress: tokenAddr,
+					WalletAddress: lockBoxWalletAddr,
+					Admin:         owner,
+					// Keep the deploy/init value as the lockbox's initial funding.
+					ReturnExcess: false,
+				})
+				if err != nil {
+					return sequences.OnChainOutput{}, fmt.Errorf("failed to pack lockbox init body: %w", err)
+				}
+				lockBoxResult, err := operation.InvokeDeployContractOperationWithTrace(b, dp, input.ChainSelector, compiledLockBox, lockBoxData, lockBoxInitBody, defaultJettonDeployCoin)
+				if err != nil {
+					return sequences.OnChainOutput{}, fmt.Errorf("failed to deploy jetton lockbox: %w", err)
+				}
+				if lockBoxResult.TraceExitCode != ton_tvm.ExitCodeSuccess {
+					return sequences.OnChainOutput{}, fmt.Errorf("jetton lockbox %s did not initialize: trace exit code %d (%s)",
+						lockBoxAddr, lockBoxResult.TraceExitCode, lockBoxResult.TraceExitCode.Describe())
+				}
+			}
+
+			tx, err := newTokenTx(b, chain, input.ExistingDataStore)
+			if err != nil {
+				return sequences.OnChainOutput{}, err
+			}
+			// Granting to the precomputed pool address is safe: it is fully determined by the
+			// StateInit deployed below.
+			if err = grantLockBoxRole(tx, lockBoxAddr, lockbox.OperatorRole, poolAddr); err != nil {
+				return sequences.OnChainOutput{}, fmt.Errorf("failed to authorize pool on lockbox: %w", err)
 			}
 
 			poolInitQueryID, err := ton_tvm.RandomQueryID()
 			if err != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to generate token pool init query id: %w", err)
+				return sequences.OnChainOutput{}, err
 			}
 			poolInitBody, err := tlb.ToCell(tokenpool.Init{QueryID: poolInitQueryID})
 			if err != nil {
 				return sequences.OnChainOutput{}, fmt.Errorf("failed to pack token pool init body: %w", err)
 			}
-			deployResult, err := operation.InvokeDeployContractOperationWithTrace(
-				b,
-				dp,
-				input.ChainSelector,
-				compiled,
-				storage,
-				poolInitBody,
-				defaultJettonDeployCoin,
-			)
+			deployResult, err := operation.InvokeDeployContractOperationWithTrace(b, dp, input.ChainSelector, compiled, storage, poolInitBody, defaultJettonDeployCoin)
 			if err != nil {
 				return sequences.OnChainOutput{}, fmt.Errorf("failed to deploy lock-release token pool: %w", err)
 			}
 			if deployResult.TraceExitCode != ton_tvm.ExitCodeSuccess {
 				return sequences.OnChainOutput{}, fmt.Errorf(
 					"token pool %s did not initialize: lockbox %s handshake failed (trace exit code %d: %s)",
-					poolAddr.String(), lockBoxAddr.String(), deployResult.TraceExitCode, deployResult.TraceExitCode.Describe(),
+					poolAddr, lockBoxAddr, deployResult.TraceExitCode, deployResult.TraceExitCode.Describe(),
 				)
 			}
-			addrRef := deployResult.AddressRef
-
-			// Surface the lockbox alongside the pool so callers can fund/upgrade it.
-			if lockBoxAddrRef != nil {
-				lockBoxAddrRef.Qualifier = input.TokenPoolQualifier
-			}
-
-			addrRef.Qualifier = input.TokenPoolQualifier
-			if input.PoolType != "" {
-				addrRef.Type = datastore.ContractType(input.PoolType)
-			}
-			if input.TokenPoolVersion != nil {
-				addrRef.Version = input.TokenPoolVersion
-			}
-
-			return sequences.OnChainOutput{
-				Addresses: []datastore.AddressRef{*addrRef},
-			}, nil
+			return output, nil
 		},
 	)
 }
 
-// ConfigureTokenForTransfersSequence registers a jetton and its pool with the
-// standalone TokenAdminRegistry. The chain deployer is proposed as administrator
-// and accepts through the registry, which forwards the authenticated caller to its
-// deterministic entry.
+func grantLockBoxRole(tx *tokenTx, lockBoxAddr *address.Address, role uint64, account *address.Address) error {
+	roleInt := new(big.Int).SetUint64(role)
+	has, err := ton_tvm.CallGetterLatest(tx.b.GetContext(), tx.chain.Client, lockBoxAddr, lockbox.GetHasRole, lockbox.HasRoleArgs{Role: roleInt, Account: account})
+	if err != nil {
+		return fmt.Errorf("failed to read lockbox role: %w", err)
+	}
+	if has {
+		return nil
+	}
+	queryID, err := ton_tvm.RandomQueryID()
+	if err != nil {
+		return err
+	}
+	return tx.send(fmt.Sprintf("grant lockbox %s role %d to %s", lockBoxAddr, role, account), []opston.InternalMessage[any]{{
+		Bounce:  true,
+		DstAddr: lockBoxAddr,
+		Amount:  tlb.MustFromTON("0.1"),
+		Body: codec.MustWrapMessage[any](bindings.TypeRBAC, rbac.GrantRole{
+			QueryID: queryID,
+			Role:    tlbe.NewUint256(roleInt),
+			Account: account,
+		}),
+	}})
+}
+
 func (a *TonTokenAdapter) ConfigureTokenForTransfersSequence() *cldf_ops.Sequence[tokensapi.ConfigureTokenForTransfersInput, sequences.OnChainOutput, cldf_chain.BlockChains] {
 	return cldf_ops.NewSequence(
 		"ton/sequences/ccip/tooling-api/token-adapter/configure-token-for-transfers",
 		semver.MustParse("1.6.0"),
-		"Registers a jetton with the TON TokenAdminRegistry",
+		"Registers a jetton with the TON TokenAdminRegistry and configures its pool",
 		func(b cldf_ops.Bundle, chains cldf_chain.BlockChains, input tokensapi.ConfigureTokenForTransfersInput) (sequences.OnChainOutput, error) {
 			chain, ok := chains.TonChains()[input.ChainSelector]
 			if !ok {
@@ -641,247 +681,69 @@ func (a *TonTokenAdapter) ConfigureTokenForTransfersSequence() *cldf_ops.Sequenc
 
 			tokenAddrStr := input.TokenRef.Address
 			if tokenAddrStr == "" {
-				return sequences.OnChainOutput{}, errors.New("token ref address is empty")
+				tokenAddrStr = input.TokenAddress
 			}
 			tokenAddr, err := address.ParseAddr(tokenAddrStr)
 			if err != nil {
 				return sequences.OnChainOutput{}, fmt.Errorf("failed to parse token address %q: %w", tokenAddrStr, err)
 			}
-
-			poolAddrStr := input.TokenPoolAddress
+			poolAddr, err := address.ParseAddr(input.TokenPoolAddress)
+			if err != nil {
+				return sequences.OnChainOutput{}, fmt.Errorf("failed to parse token pool address %q: %w", input.TokenPoolAddress, err)
+			}
+			registryPoolAddr := poolAddr
 			if input.RegistryTokenPoolAddress != "" {
-				poolAddrStr = input.RegistryTokenPoolAddress
-			}
-			if poolAddrStr == "" {
-				return sequences.OnChainOutput{}, errors.New("token pool address is empty")
-			}
-			poolAddr, err := address.ParseAddr(poolAddrStr)
-			if err != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to parse token pool address %q: %w", poolAddrStr, err)
-			}
-			contractsPackage := a.Package
-			if contractsPackage == "" {
-				contractsPackage = utils.ContractsVersionLocal
-			}
-			compiledContracts, err := utils.RetrieveCompiledTONContracts(b.GetContext(), b.Logger, &utils.RetrieveCompiledContractsOpts{
-				Package: contractsPackage,
-				Contracts: []ton_tvm.FullyQualifiedName{
-					bindings.TypeDeployable,
-					bindings.TypeTokenAdminRegistryEntry,
-				},
-			})
-			if err != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("retrieve Deployable code for TokenAdminRegistry entry: %w", err)
+				if registryPoolAddr, err = address.ParseAddr(input.RegistryTokenPoolAddress); err != nil {
+					return sequences.OnChainOutput{}, fmt.Errorf("failed to parse registry token pool address %q: %w", input.RegistryTokenPoolAddress, err)
+				}
 			}
 
-			// The OffRamp is registered in the Router's offRamps map by the lane's
-			// ApplyRampUpdates sequence; the Router forwards ReleaseOrMint to the pool,
-			// so the pool itself no longer tracks per-lane ramps.
-			stateCCIP, loadErr := tonstate.LoadCCIPOnChainStateUsingDataStore(input.ExistingDataStore, input.ChainSelector)
-			if loadErr != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to load TON CCIP state for chain %d: %w", input.ChainSelector, loadErr)
+			tx, err := newTokenTx(b, chain, input.ExistingDataStore)
+			if err != nil {
+				return sequences.OnChainOutput{}, err
 			}
 
-			var registryAddr *address.Address
+			// The pool must know its remote chains before the registry probes it.
+			if err = configureRemoteChains(tx, poolAddr, input.RemoteChains); err != nil {
+				return sequences.OnChainOutput{}, fmt.Errorf("failed to configure remote chains on token pool %s: %w", poolAddr, err)
+			}
+
+			if input.SkipTokenAdminRegistrySetup {
+				b.Logger.Infow("Skipping TokenAdminRegistry setup", "token", tokenAddr.String())
+				return sequences.OnChainOutput{BatchOps: tx.batchOps}, nil
+			}
+
+			reg := tokenRegistration{token: tokenAddr, pool: registryPoolAddr}
 			if input.RegistryAddress != "" {
-				registryAddr, err = address.ParseAddr(input.RegistryAddress)
-				if err != nil {
+				if reg.registry, err = address.ParseAddr(input.RegistryAddress); err != nil {
 					return sequences.OnChainOutput{}, fmt.Errorf("failed to parse TokenAdminRegistry address %q: %w", input.RegistryAddress, err)
 				}
 			} else {
+				stateCCIP, err := tonstate.LoadCCIPOnChainStateUsingDataStore(input.ExistingDataStore, input.ChainSelector)
+				if err != nil {
+					return sequences.OnChainOutput{}, fmt.Errorf("failed to load TON CCIP state for chain %d: %w", input.ChainSelector, err)
+				}
 				r := stateCCIP.TokenAdminRegistry
-				registryAddr = &r
+				reg.registry = &r
 			}
-
-			body := codec.MustWrapMessage[any](bindings.TypeTokenAdminRegistry, tokenadminregistry.RegisterToken{
-				TokenAddress: tokenAddr,
-				TokenInfo: tokenadminregistryentry.TokenInfo{
-					// The entry probes the pool for its transfer initiator before setting it.
-					TokenPool: poolAddr,
-					Version:   1,
-				},
-				Administrator: chain.Wallet.Address(),
+			if reg.externalAdmin, err = parseMaybeAddr(input.ExternalAdmin); err != nil {
+				return sequences.OnChainOutput{}, fmt.Errorf("failed to parse external admin: %w", err)
+			}
+			compiledContracts, err := utils.RetrieveCompiledTONContracts(b.GetContext(), b.Logger, &utils.RetrieveCompiledContractsOpts{
+				Package:   a.contractsPackage(),
+				Contracts: []ton_tvm.FullyQualifiedName{bindings.TypeDeployable},
 			})
-
-			dp, err := dep.NewDependencyProvider(dep.Provide(chain))
 			if err != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to create dependency provider: %w", err)
+				return sequences.OnChainOutput{}, fmt.Errorf("failed to retrieve Deployable code: %w", err)
 			}
+			reg.deployableCode = compiledContracts[bindings.TypeDeployable].Code
 
-			if _, execErr := cldf_ops.ExecuteOperation(b, opston.SendMessages, dp, opston.SendMessagesInput{
-				Messages: []opston.InternalMessage[any]{
-					{
-						Bounce:  true,
-						DstAddr: registryAddr,
-						Amount:  tlb.MustFromTON("0.2"),
-						Body:    body,
-					},
-				},
-			}); execErr != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to register token at TokenAdminRegistry %s: %w", registryAddr.String(), execErr)
+			if err = registerToken(tx, reg); err != nil {
+				return sequences.OnChainOutput{}, err
 			}
-
-			entryAddr, err := deriveTokenAdminRegistryEntryAddress(registryAddr, tokenAddr, compiledContracts[bindings.TypeDeployable].Code)
-			if err != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("derive TokenAdminRegistry entry address: %w", err)
-			}
-			if err := waitForTokenAdminRegistryEntryDeployment(chain.Client, entryAddr, compiledContracts[bindings.TypeTokenAdminRegistryEntry].Code); err != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("wait for TokenAdminRegistry entry deployment at %s: %w", entryAddr.String(), err)
-			}
-			acceptBody := codec.MustWrapMessage[any](bindings.TypeTokenAdminRegistry, tokenadminregistry.AcceptAdminRole{
-				TokenAddress: tokenAddr,
-			})
-			if _, err := cldf_ops.ExecuteOperation(b, opston.SendMessages, dp, opston.SendMessagesInput{
-				Messages: []opston.InternalMessage[any]{
-					{
-						Bounce:  true,
-						DstAddr: registryAddr,
-						Amount:  tlb.MustFromTON("0.05"),
-						Body:    acceptBody,
-					},
-				},
-			}); err != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to accept TokenAdminRegistry administrator role for token %s: %w", tokenAddr.String(), err)
-			}
-
-			// Configure the pool's remote-chain token addresses.
-			if err := applyRemoteChainUpdates(b, dp, poolAddr, input.RemoteChains); err != nil {
-				return sequences.OnChainOutput{}, fmt.Errorf("failed to configure remote chains on token pool at %s: %w", poolAddr.String(), err)
-			}
-
-			return sequences.OnChainOutput{}, nil
+			return sequences.OnChainOutput{BatchOps: tx.batchOps}, nil
 		},
 	)
-}
-
-// deriveTokenAdminRegistryEntryAddress mirrors TokenAdminRegistryEntry.deriveAddress
-// in contracts/contracts/ccip/token_admin_registry_entry/types.tolk. The entry is a
-// Deployable whose data is (root, TokenRegistry namespace, token address).
-func deriveTokenAdminRegistryEntryAddress(registryAddr, tokenAddr *address.Address, deployableCode *cell.Cell) (*address.Address, error) {
-	if registryAddr == nil || tokenAddr == nil || deployableCode == nil {
-		return nil, errors.New("registry address, token address, and deployable code are required")
-	}
-	data := cell.BeginCell().MustStoreAddr(registryAddr).MustStoreUInt(3, 32).MustStoreAddr(tokenAddr).EndCell()
-	return tlb.StateInit{Code: deployableCode, Data: data}.CalcAddress(0), nil
-}
-
-// waitForTokenAdminRegistryEntryDeployment waits until the entry runs its own
-// code and is enabled. RegisterToken deploys the entry asynchronously through
-// the registry root, so accepting administration before this transition would
-// be rejected with Deployable_Error.NotOwner (9200). The entry is enabled once
-// the token answers its TEP-89 wallet query with a wallet and the pool answers
-// its transfer initiator probe.
-func waitForTokenAdminRegistryEntryDeployment(client ton.APIClientWrapped, entryAddr *address.Address, entryCode *cell.Cell) error {
-	if client == nil || entryAddr == nil || entryCode == nil {
-		return errors.New("client, entry address, and entry code are required")
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	ticker := time.NewTicker(time.Second)
-	defer ticker.Stop()
-
-	deployed := false
-	for {
-		block, err := client.CurrentMasterchainInfo(ctx)
-		if err == nil {
-			waitClient := client.WaitForBlock(block.SeqNo)
-			account, accountErr := waitClient.GetAccount(ctx, block, entryAddr)
-			if accountErr == nil && account.IsActive && account.Code != nil && bytes.Equal(account.Code.Hash(), entryCode.Hash()) {
-				deployed = true
-				result, getErr := waitClient.RunGetMethod(ctx, block, entryAddr, "enabled")
-				if getErr == nil {
-					enabled, intErr := result.Int(0)
-					if intErr == nil && enabled.Sign() != 0 {
-						return nil
-					}
-				}
-			}
-		}
-
-		select {
-		case <-ctx.Done():
-			if deployed {
-				return fmt.Errorf("entry is disabled: the token did not answer its TEP-89 wallet query with a wallet, or the pool did not answer its transfer initiator probe, within 30s (retry with TokenAdminRegistry_VerifyToken / TokenAdminRegistry_RefreshPoolConfig): %w", ctx.Err())
-			}
-			return fmt.Errorf("entry did not become active with its expected code within 30s: %w", ctx.Err())
-		case <-ticker.C:
-		}
-	}
-}
-
-// applyRemoteChainUpdates builds a TokenPool_ApplyChainUpdates message from the
-// resolved remote-chain configs and sends it to the token pool. It is a no-op when
-// no remote chains are provided. The remote token/pool addresses are resolved by the
-// changeset (see convertRemoteChainConfig in chainlink-ccip/deployment/tokens),
-// left-padded to 32 bytes for EVM remotes, before reaching here.
-func applyRemoteChainUpdates(
-	b cldf_ops.Bundle,
-	dp *dep.DependencyProvider,
-	poolAddr *address.Address,
-	remoteChains map[uint64]tokensapi.RemoteChainConfig[[]byte, string],
-) error {
-	if len(remoteChains) == 0 {
-		return nil
-	}
-
-	chainsToAdd := make(common.SnakedCell[tokenpool.ChainUpdate], 0, len(remoteChains))
-	for remoteSelector, rc := range remoteChains {
-		if len(rc.RemoteToken) == 0 {
-			return fmt.Errorf("remote token address is empty for remote chain %d", remoteSelector)
-		}
-		remoteTokenCell, err := tlbe.NewCellFrom(common.CrossChainAddress(rc.RemoteToken))
-		if err != nil {
-			return fmt.Errorf("failed to build remote token address cell for chain %d: %w", remoteSelector, err)
-		}
-
-		remotePools := common.SnakedCell[common.CrossChainAddress]{}
-		if len(rc.RemotePool) > 0 {
-			remotePools = append(remotePools, common.CrossChainAddress(rc.RemotePool))
-		}
-
-		chainsToAdd = append(chainsToAdd, tokenpool.ChainUpdate{
-			RemoteChainSelector: remoteSelector,
-			RemotePoolAddresses: remotePools,
-			RemoteTokenAddress:  remoteTokenCell,
-			// The pool ignores rate limiters; a disabled pair keeps the message
-			// compatible with the productive TokenPool.
-			RateLimitConfigs: disabledRateLimitConfigPair(),
-		})
-	}
-
-	body := codec.MustWrapMessage[any](bindings.TypeLockReleaseLockboxTokenPool, tokenpool.ApplyChainUpdates{
-		RemoteChainSelectorsToRemove: common.SnakedCell[tokenpool.ChainSelector]{},
-		ChainsToAdd:                  chainsToAdd,
-	})
-
-	_, err := cldf_ops.ExecuteOperation(b, opston.SendMessages, dp, opston.SendMessagesInput{
-		Messages: []opston.InternalMessage[any]{
-			{
-				Bounce:  true,
-				DstAddr: poolAddr,
-				Amount:  tlb.MustFromTON("0.1"),
-				Body:    body,
-			},
-		},
-	})
-	return err
-}
-
-// disabledRateLimitConfigPair returns a fully-disabled rate limiter pair.
-func disabledRateLimitConfigPair() tokenpool.RateLimitConfigPair {
-	disabled := tokenpool.RateLimitConfig{
-		IsEnabled: false,
-		Capacity:  tlbe.BigUint128{Int: big.NewInt(0)},
-		Rate:      tlbe.BigUint128{Int: big.NewInt(0)},
-	}
-	return tokenpool.RateLimitConfigPair{Outbound: disabled, Inbound: disabled}
-}
-
-// emptyRBACData returns RBAC data with no roles set, matching the lockbox's
-// pre-init state. Init fills the roles in.
-func emptyRBACData() rbac.Data {
-	return rbac.Data{Roles: tlbe.NewEmptyDict[tlbe.Uint256, rbac.RoleRef]()}
 }
 
 // TODO[TOOLING-TT-DEPLOYMENT]: [NONEVM-6573] ManualRegistration is a no-op for the minimal skeleton.
@@ -896,30 +758,146 @@ func (a *TonTokenAdapter) ManualRegistration() *cldf_ops.Sequence[tokensapi.Manu
 	)
 }
 
-// TODO[TOOLING-TT-DEPLOYMENT]: [NONEVM-6573] SetTokenPoolRateLimits is a no-op for the minimal skeleton.
 func (a *TonTokenAdapter) SetTokenPoolRateLimits() *cldf_ops.Sequence[tokensapi.TPRLRemotes, sequences.OnChainOutput, cldf_chain.BlockChains] {
 	return cldf_ops.NewSequence(
 		"ton/sequences/ccip/tooling-api/token-adapter/set-token-pool-rate-limits",
 		semver.MustParse("1.6.0"),
-		"TODO: No-op token pool rate limit setter on TON",
+		"Sets default and fast-finality rate limits on a TON token pool",
 		func(b cldf_ops.Bundle, chains cldf_chain.BlockChains, input tokensapi.TPRLRemotes) (sequences.OnChainOutput, error) {
-			return sequences.OnChainOutput{}, nil
+			chain, ok := chains.TonChains()[input.ChainSelector]
+			if !ok {
+				return sequences.OnChainOutput{}, fmt.Errorf("chain %d not found or not a TON chain", input.ChainSelector)
+			}
+			poolAddr, err := address.ParseAddr(input.TokenPoolRef.Address)
+			if err != nil {
+				return sequences.OnChainOutput{}, fmt.Errorf("failed to parse token pool address %q: %w", input.TokenPoolRef.Address, err)
+			}
+
+			var buckets []tokenpool.RateLimitConfigArgs
+			for _, bucket := range input.RateLimitBuckets {
+				buckets = append(buckets, rateLimitConfigArgs(input.RemoteChainSelector, bucket.FastFinality, bucket.OutboundRateLimiterConfig, bucket.InboundRateLimiterConfig))
+			}
+			if len(input.RateLimitBuckets) == 0 {
+				buckets = append(buckets, rateLimitConfigArgs(input.RemoteChainSelector, false, input.OutboundRateLimiterConfig, input.InboundRateLimiterConfig))
+			}
+
+			tx, err := newTokenTx(b, chain, input.ExistingDataStore)
+			if err != nil {
+				return sequences.OnChainOutput{}, err
+			}
+			if err = setRateLimits(tx, poolAddr, buckets, input.SkipIfMissingPermissions); err != nil {
+				return sequences.OnChainOutput{}, err
+			}
+			return sequences.OnChainOutput{BatchOps: tx.batchOps}, nil
 		},
 	)
 }
 
-// TODO[TOOLING-TT-DEPLOYMENT]: [NONEVM-6573] UpdateAuthorities is a no-op for the minimal skeleton. TestAdapter callers
-// set SkipOwnershipTransfer=true so this is never executed at runtime, but the
-// interface signature must still be satisfied.
+// UpdateAuthorities hands the pool and its lockbox to the timelock: pool ownership is transferred
+// and the timelock's acceptance is planned, and the timelock is granted lockbox admin before the
+// deployer renounces it.
 func (a *TonTokenAdapter) UpdateAuthorities() *cldf_ops.Sequence[tokensapi.UpdateAuthoritiesInput, sequences.OnChainOutput, *cldf.Environment] {
 	return cldf_ops.NewSequence(
 		"ton/sequences/ccip/tooling-api/token-adapter/update-authorities",
 		semver.MustParse("1.6.0"),
-		"No-op token authority update on TON",
+		"Transfers a TON token pool and its lockbox to the timelock",
 		func(b cldf_ops.Bundle, env *cldf.Environment, input tokensapi.UpdateAuthoritiesInput) (sequences.OnChainOutput, error) {
-			return sequences.OnChainOutput{}, nil
+			chain, ok := env.BlockChains.TonChains()[input.ChainSelector]
+			if !ok {
+				return sequences.OnChainOutput{}, fmt.Errorf("chain %d not found or not a TON chain", input.ChainSelector)
+			}
+			tx, err := newTokenTx(b, chain, env.DataStore)
+			if err != nil {
+				return sequences.OnChainOutput{}, err
+			}
+			if tx.timelock == nil {
+				return sequences.OnChainOutput{}, fmt.Errorf("no timelock found in the datastore for chain %d", input.ChainSelector)
+			}
+			poolAddr, err := address.ParseAddr(input.TokenPoolRef.Address)
+			if err != nil {
+				return sequences.OnChainOutput{}, fmt.Errorf("failed to parse token pool address %q: %w", input.TokenPoolRef.Address, err)
+			}
+			if err = transferPoolOwnership(tx, poolAddr); err != nil {
+				return sequences.OnChainOutput{}, err
+			}
+			lockBoxAddr, err := ton_tvm.CallGetterLatest(b.GetContext(), chain.Client, poolAddr, lockreleaselockbox.GetLockbox)
+			if err != nil {
+				return sequences.OnChainOutput{}, fmt.Errorf("failed to read lockbox of pool %s: %w", poolAddr, err)
+			}
+			if err = transferLockBoxAdmin(tx, lockBoxAddr); err != nil {
+				return sequences.OnChainOutput{}, err
+			}
+			return sequences.OnChainOutput{BatchOps: tx.batchOps}, nil
 		},
 	)
+}
+
+func transferPoolOwnership(tx *tokenTx, poolAddr *address.Address) error {
+	ctx := tx.b.GetContext()
+	owner, err := ton_tvm.CallGetterLatest(ctx, tx.chain.Client, poolAddr, tokenpool.GetOwner)
+	if err != nil {
+		return fmt.Errorf("failed to read pool owner: %w", err)
+	}
+	if tx.isTimelock(owner) {
+		return nil
+	}
+	pending, err := ton_tvm.CallGetterLatest(ctx, tx.chain.Client, poolAddr, tokenpool.GetPendingOwner)
+	if err != nil {
+		return fmt.Errorf("failed to read pool pending owner: %w", err)
+	}
+	if !tx.isTimelock(pending) {
+		queryID, err := ton_tvm.RandomQueryID()
+		if err != nil {
+			return err
+		}
+		if _, err = tx.execute(owner, fmt.Sprintf("transfer ownership of pool %s to the timelock", poolAddr), poolMetadata, opston.InternalMessage[any]{
+			Bounce:  true,
+			DstAddr: poolAddr,
+			Amount:  tlb.MustFromTON("0.1"),
+			Body:    codec.MustWrapMessage[any](bindings.TypeOwnable, ownable2step.TransferOwnership{QueryID: queryID, NewOwner: tx.timelock}),
+		}); err != nil {
+			return err
+		}
+	}
+	queryID, err := ton_tvm.RandomQueryID()
+	if err != nil {
+		return err
+	}
+	_, err = tx.execute(tx.timelock, fmt.Sprintf("accept ownership of pool %s", poolAddr), poolMetadata, opston.InternalMessage[any]{
+		Bounce:  true,
+		DstAddr: poolAddr,
+		Amount:  tlb.MustFromTON("0.1"),
+		Body:    codec.MustWrapMessage[any](bindings.TypeOwnable, ownable2step.AcceptOwnership{QueryID: queryID}),
+	})
+	return err
+}
+
+func transferLockBoxAdmin(tx *tokenTx, lockBoxAddr *address.Address) error {
+	if err := grantLockBoxRole(tx, lockBoxAddr, rbac.DefaultAdminRole, tx.timelock); err != nil {
+		return err
+	}
+	adminRole := new(big.Int).SetUint64(rbac.DefaultAdminRole)
+	has, err := ton_tvm.CallGetterLatest(tx.b.GetContext(), tx.chain.Client, lockBoxAddr, lockbox.GetHasRole, lockbox.HasRoleArgs{Role: adminRole, Account: tx.deployer()})
+	if err != nil {
+		return fmt.Errorf("failed to read lockbox role: %w", err)
+	}
+	if !has {
+		return nil
+	}
+	queryID, err := ton_tvm.RandomQueryID()
+	if err != nil {
+		return err
+	}
+	return tx.send(fmt.Sprintf("renounce lockbox %s admin role", lockBoxAddr), []opston.InternalMessage[any]{{
+		Bounce:  true,
+		DstAddr: lockBoxAddr,
+		Amount:  tlb.MustFromTON("0.1"),
+		Body: codec.MustWrapMessage[any](bindings.TypeRBAC, rbac.RenounceRole{
+			QueryID:            queryID,
+			Role:               tlbe.NewUint256(adminRole),
+			CallerConfirmation: tx.deployer(),
+		}),
+	}})
 }
 
 // TODO[TOOLING-TT-DEPLOYMENT]: [NONEVM-6573] MigrateLockReleasePoolLiquiditySequence is not supported on TON. The interface
@@ -928,10 +906,8 @@ func (a *TonTokenAdapter) MigrateLockReleasePoolLiquiditySequence() *cldf_ops.Se
 	return nil
 }
 
-// GetOnchainRateLimits reports the on-chain outbound and inbound rate limits for a lane.
-// TON's LockReleaseLockboxTokenPool does not enforce rate limits yet, so there is never a
-// configured bucket: return disabled zero-value configs. FastFinality is not a
-// concept on TON, so reject that bucket per the interface contract.
+// GetOnchainRateLimits reads the lane's default or fast-finality bucket from the pool. A lane the
+// pool does not support reads as disabled.
 func (a *TonTokenAdapter) GetOnchainRateLimits(
 	b cldf_ops.Bundle,
 	chains cldf_chain.BlockChains,
@@ -942,45 +918,130 @@ func (a *TonTokenAdapter) GetOnchainRateLimits(
 	remoteSelector uint64,
 	fastFinality bool,
 ) (tokensapi.OnchainRateLimits, error) {
-	if fastFinality {
-		return tokensapi.OnchainRateLimits{}, fmt.Errorf("fast finality rate limits are not supported on TON (chain selector %d)", chainSelector)
+	chain, ok := chains.TonChains()[chainSelector]
+	if !ok {
+		return tokensapi.OnchainRateLimits{}, fmt.Errorf("chain %d not found or not a TON chain", chainSelector)
 	}
-	disabled := tokensapi.RateLimiterConfig{
-		IsEnabled: false,
-		Capacity:  big.NewInt(0),
-		Rate:      big.NewInt(0),
+	poolAddr, err := resolvePoolAddress(ds, chainSelector, poolRef)
+	if err != nil {
+		return tokensapi.OnchainRateLimits{}, err
+	}
+	cfg, err := ton_tvm.CallGetterLatest(b.GetContext(), chain.Client, poolAddr, tokenpool.GetRemoteChainConfig, remoteSelector)
+	if err != nil {
+		return tokensapi.OnchainRateLimits{}, fmt.Errorf("failed to read remote chain config %d from pool %s: %w", remoteSelector, poolAddr, err)
+	}
+	if !cfg.IsFound {
+		disabled := tokensapi.RateLimiterConfig{Capacity: big.NewInt(0), Rate: big.NewInt(0)}
+		return tokensapi.OnchainRateLimits{Outbound: disabled, Inbound: disabled}, nil
+	}
+	limiters := cfg.Config.RateLimiters
+	if fastFinality {
+		limiters = cfg.Config.FastFinalityRateLimiters
 	}
 	return tokensapi.OnchainRateLimits{
-		Outbound: disabled,
-		Inbound:  disabled,
+		Outbound: fromPoolTokenBucket(limiters.Outbound),
+		Inbound:  fromPoolTokenBucket(limiters.Inbound),
 	}, nil
+}
+
+func resolvePoolAddress(ds datastore.DataStore, chainSelector uint64, poolRef datastore.AddressRef) (*address.Address, error) {
+	if poolRef.Address != "" {
+		return address.ParseAddr(poolRef.Address)
+	}
+	if ds == nil {
+		return nil, errors.New("pool ref has no address and no datastore was given")
+	}
+	poolRef.ChainSelector = chainSelector
+	refs := ds.Addresses().Filter(addressRefFilters(poolRef)...)
+	if len(refs) != 1 {
+		return nil, fmt.Errorf("expected one pool for ref %+v on chain %d, found %d", poolRef, chainSelector, len(refs))
+	}
+	return address.ParseAddr(refs[0].Address)
+}
+
+func addressRefFilters(ref datastore.AddressRef) []datastore.FilterFunc[datastore.AddressRefKey, datastore.AddressRef] {
+	filters := []datastore.FilterFunc[datastore.AddressRefKey, datastore.AddressRef]{datastore.AddressRefByChainSelector(ref.ChainSelector)}
+	if ref.Type != "" {
+		filters = append(filters, datastore.AddressRefByType(ref.Type))
+	}
+	if ref.Qualifier != "" {
+		filters = append(filters, datastore.AddressRefByQualifier(ref.Qualifier))
+	}
+	if ref.Version != nil {
+		filters = append(filters, datastore.AddressRefByVersion(ref.Version))
+	}
+	return filters
 }
 
 // ---------------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------------
 
-// buildOffchainJettonContent mirrors the existing jetton integration helper and stores
-// the content as a simple snake string cell.
-func buildOffchainJettonContent(symbol string) *cell.Cell {
+func buildOffchainJettonContent(uri string) *cell.Cell {
 	b := cell.BeginCell()
-	if symbol != "" {
-		if err := b.StoreStringSnake(symbol); err != nil {
+	if uri != "" {
+		if err := b.StoreStringSnake(uri); err != nil {
 			return cell.BeginCell().EndCell()
 		}
 	}
 	return b.EndCell()
 }
 
-// Parses the address, if the string is empty returns a non initialized address
 func parseMaybeAddr(addr string) (*address.Address, error) {
-	var out *address.Address
-	if addr != "" {
-		var err error
-		out, err = address.ParseAddr(addr)
-		if err != nil {
-			return out, fmt.Errorf("failed to parse address %q: %w", addr, err)
-		}
+	if addr == "" {
+		return nil, nil
+	}
+	out, err := address.ParseAddr(addr)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse address %q: %w", addr, err)
 	}
 	return out, nil
+}
+
+func isAccountActive(ctx context.Context, client ton.APIClientWrapped, addr *address.Address) (bool, error) {
+	block, err := client.CurrentMasterchainInfo(ctx)
+	if err != nil {
+		return false, fmt.Errorf("failed to get masterchain info: %w", err)
+	}
+	account, err := client.WaitForBlock(block.SeqNo).GetAccount(ctx, block, addr)
+	if err != nil {
+		return false, fmt.Errorf("failed to get account %s: %w", addr, err)
+	}
+	return account.IsActive, nil
+}
+
+func jettonAdmin(ctx context.Context, client ton.APIClientWrapped, minterAddr *address.Address) (*address.Address, error) {
+	block, err := client.CurrentMasterchainInfo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result, err := client.WaitForBlock(block.SeqNo).RunGetMethod(ctx, block, minterAddr, "get_jetton_data")
+	if err != nil {
+		return nil, fmt.Errorf("failed to read jetton data of %s: %w", minterAddr, err)
+	}
+	adminSlice, err := result.Slice(2)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read jetton admin of %s: %w", minterAddr, err)
+	}
+	admin, err := adminSlice.LoadAddr()
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode jetton admin of %s: %w", minterAddr, err)
+	}
+	return admin, nil
+}
+
+func jettonBalance(ctx context.Context, client ton.APIClientWrapped, minterAddr, owner *address.Address) (*big.Int, error) {
+	walletAddr, err := ton_tvm.CallGetterLatest(ctx, client, minterAddr, minter.GetWalletAddress, owner)
+	if err != nil {
+		return nil, fmt.Errorf("failed to derive jetton wallet of %s: %w", owner, err)
+	}
+	active, err := isAccountActive(ctx, client, walletAddr)
+	if err != nil || !active {
+		return big.NewInt(0), err
+	}
+	balance, err := ton_tvm.CallGetterLatest(ctx, client, walletAddr, jettonwallet.GetWalletData)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read jetton balance of %s: %w", owner, err)
+	}
+	return balance, nil
 }
