@@ -198,7 +198,10 @@ func (a *TonTokenAdapter) DeployToken() *cldf_ops.Sequence[tokensapi.DeployToken
 			}
 			ctx := b.GetContext()
 
-			existing, found := existingTokenRef(input)
+			existing, found, err := existingTokenRef(input)
+			if err != nil {
+				return sequences.OnChainOutput{}, err
+			}
 			if found {
 				b.Logger.Infow("Jetton already deployed, reusing it", "symbol", input.Symbol, "address", existing.Address)
 				minterAddr, err := address.ParseAddr(existing.Address)
@@ -287,10 +290,11 @@ func settleJetton(b cldf_ops.Bundle, chain cldf_ton.Chain, minterAddr *address.A
 	if err != nil {
 		return nil, err
 	}
-	admin, err := jettonAdmin(b.GetContext(), chain.Client, minterAddr)
+	data, err := ton_tvm.CallGetterLatest(b.GetContext(), chain.Client, minterAddr, minter.GetJettonData)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to read jetton data of %s: %w", minterAddr, err)
 	}
+	admin := data.Admin
 	if input.PreMint != nil && *input.PreMint > 0 {
 		if tx.isDeployer(admin) {
 			if err = preMint(b, tx, minterAddr, input); err != nil {
@@ -329,19 +333,23 @@ func tokenDecimalsFromRef(b cldf_ops.Bundle, ds datastore.DataStore, ref datasto
 	return defaultJettonDecimals
 }
 
-func existingTokenRef(input tokensapi.DeployTokenInput) (datastore.AddressRef, bool) {
+func existingTokenRef(input tokensapi.DeployTokenInput) (datastore.AddressRef, bool, error) {
 	if input.ExistingDataStore == nil {
-		return datastore.AddressRef{}, false
+		return datastore.AddressRef{}, false, nil
 	}
 	refs := input.ExistingDataStore.Addresses().Filter(
 		datastore.AddressRefByChainSelector(input.ChainSelector),
 		datastore.AddressRefByType(datastore.ContractType(bindings.ShortJettonMinter)),
 		datastore.AddressRefByQualifier(input.Symbol),
 	)
-	if len(refs) != 1 {
-		return datastore.AddressRef{}, false
+	switch len(refs) {
+	case 0:
+		return datastore.AddressRef{}, false, nil
+	case 1:
+		return refs[0], true, nil
+	default:
+		return datastore.AddressRef{}, false, fmt.Errorf("found %d jettons with symbol %q on chain %d in the datastore, expected at most one", len(refs), input.Symbol, input.ChainSelector)
 	}
-	return refs[0], true
 }
 
 // preMint mints PreMint whole tokens to the first sender (or the deployer), unless that account
@@ -1065,26 +1073,6 @@ func isAccountActive(ctx context.Context, client ton.APIClientWrapped, addr *add
 		return false, fmt.Errorf("failed to get account %s: %w", addr, err)
 	}
 	return account.IsActive && account.State != nil && account.State.Status == tlb.AccountStatusActive, nil
-}
-
-func jettonAdmin(ctx context.Context, client ton.APIClientWrapped, minterAddr *address.Address) (*address.Address, error) {
-	block, err := client.CurrentMasterchainInfo(ctx)
-	if err != nil {
-		return nil, err
-	}
-	result, err := client.WaitForBlock(block.SeqNo).RunGetMethod(ctx, block, minterAddr, "get_jetton_data")
-	if err != nil {
-		return nil, fmt.Errorf("failed to read jetton data of %s: %w", minterAddr, err)
-	}
-	adminSlice, err := result.Slice(2)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read jetton admin of %s: %w", minterAddr, err)
-	}
-	admin, err := adminSlice.LoadAddr()
-	if err != nil {
-		return nil, fmt.Errorf("failed to decode jetton admin of %s: %w", minterAddr, err)
-	}
-	return admin, nil
 }
 
 func jettonBalance(ctx context.Context, client ton.APIClientWrapped, minterAddr, owner *address.Address) (*big.Int, error) {
