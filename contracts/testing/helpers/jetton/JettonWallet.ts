@@ -11,8 +11,7 @@ import {
   Slice,
 } from '@ton/core'
 import { JettonOpcodes } from './constants'
-import { CellCodec } from '../common/wrapperUtils'
-import { CellCodec as GenCellCodec } from '../common/setupGenBindings'
+import { CellCodec, GenCellCodec } from '../common/wrapperUtils'
 import * as jetton from '@chainlink/ton-ccip-contracts/bindings/cct/JettonWallet'
 
 export type JettonWalletConfig = {

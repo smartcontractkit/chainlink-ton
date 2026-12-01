@@ -1,7 +1,6 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { Slice } from '@ton/core'
-import { setupGenBindings } from '../../testing/helpers/common/setupGenBindings'
 
 // Generated bindings: the published packages plus the test-only ones.
 const GEN_DIRS = [
@@ -57,21 +56,11 @@ let names: Map<number, Set<string>> | undefined
  * contracts or regenerated bindings are picked up automatically without touching this file.
  *
  * The same struct is often redeclared per-contract-file (e.g. `OnRamp_Send` appears in both
- * `OnRamp.ts` and `Router.ts`), and only the copy living in its "owning" contract has any
- * custom pack/unpack callbacks (e.g. for `CrossChainAddress`) registered against it. So every
- * candidate for a given prefix is kept, and the caller tries each until one decodes cleanly.
+ * `OnRamp.ts` and `Router.ts`). So every candidate for a given prefix is kept, and the caller
+ * tries each until one decodes cleanly.
  */
 export function getOpcodeRegistry(): Map<number, OpcodeEntry[]> {
   if (registry) return registry
-  try {
-    // Individual spec files call this themselves when they need it directly; here we call it
-    // defensively so decoding still works even for specs (like debugging via `dump()`) that
-    // never call it. Swallow "already registered" errors since a spec file may have called it
-    // first.
-    setupGenBindings()
-  } catch {
-    // already registered by the spec under test
-  }
 
   let localRegistry = new Map<number, OpcodeEntry[]>()
   let localNames = new Map<number, Set<string>>()

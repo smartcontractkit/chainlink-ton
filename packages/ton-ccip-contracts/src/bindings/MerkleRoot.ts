@@ -115,6 +115,27 @@ type CustomUnpackFromSliceFn<T> = (s: c.Slice) => T
 
 let customSerializersRegistry: Map<string, [CustomPackToBuilderFn<any> | null, CustomUnpackFromSliceFn<any> | null]> = new Map;
 
+const CROSS_CHAIN_ADDRESS_MAX_BYTES = 64
+
+function packCrossChainAddress(self: c.Slice, b: c.Builder): void {
+  const src = self.clone()
+  const bytes = src.loadBuffer(src.remainingBits / 8)
+  if (bytes.length > CROSS_CHAIN_ADDRESS_MAX_BYTES) {
+    throw new Error('CrossChainAddress too long')
+  }
+  b.storeUint(bytes.length, 8).storeBuffer(bytes)
+}
+
+function unpackCrossChainAddress(s: c.Slice): c.Slice {
+  const length = s.loadUint(8)
+  if (length > CROSS_CHAIN_ADDRESS_MAX_BYTES) {
+    throw new Error('CrossChainAddress too long')
+  }
+  return c.beginCell().storeBuffer(s.loadBuffer(length)).asSlice()
+}
+
+customSerializersRegistry.set('CrossChainAddress', [packCrossChainAddress, unpackCrossChainAddress]);
+
 function ensureCustomSerializerRegistered(typeName: string) {
     if (!customSerializersRegistry.has(typeName)) {
         throw new Error(`Custom packToBuilder/unpackFromSlice was not registered for type 'MerkleRoot.${typeName}'.\n(in Tolk code, they have custom logic \`fun ${typeName}__packToBuilder\`)\nSteps to fix:\n1) in your code, create and implement\n > function ${typeName}__packToBuilder(self: ${typeName}, b: Builder): void { ... }\n > function ${typeName}__unpackFromSlice(s: Slice): ${typeName} { ... }\n2) register them in advance by calling\n > MerkleRoot.registerCustomPackUnpack('${typeName}', ${typeName}__packToBuilder, ${typeName}__unpackFromSlice);`);

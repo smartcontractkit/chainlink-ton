@@ -31,6 +31,12 @@ export interface CellCodec<T> {
   load: (src: Slice) => T
 }
 
+// The shape of a generated struct: its `fromSlice` and `store`.
+export interface GenCellCodec<T> {
+  fromSlice(s: Slice): T
+  store(self: T, b: Builder): void
+}
+
 export interface StackCodec<T> {
   encode: (data: T) => TupleItem[]
   load: (src: TupleItem[]) => T

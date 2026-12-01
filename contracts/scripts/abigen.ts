@@ -13,6 +13,7 @@ import transformLispListStore from './abigen/transforms/lispLists'
 import makeQueryIDOptional from './abigen/transforms/makeQueryIDOptional'
 import transformDictionaryMaps from './abigen/transforms/maps'
 import removeCodeCell from './abigen/transforms/removeCodeCell'
+import registerCustomSerializers from './abigen/transforms/customSerializers'
 
 // ---------------------------------------------------------------------------
 //   manifest resolution + acton invocation
@@ -119,6 +120,7 @@ function main(): void {
     makeQueryIDOptional(sourceFile)
     transformDictionaryMaps(sourceFile)
     removeCodeCell(sourceFile)
+    registerCustomSerializers(sourceFile)
 
     const transformed = sourceFile.getFullText()
     project.removeSourceFile(sourceFile)

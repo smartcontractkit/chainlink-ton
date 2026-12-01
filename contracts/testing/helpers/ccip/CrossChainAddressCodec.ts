@@ -12,12 +12,6 @@ export function FromBuffer(buffer: Buffer): rt.CrossChainAddress {
   return addrSlice as rt.CrossChainAddress
 }
 
-export function packToBuilder(self: c.Slice, b: c.Builder): void {
-  const src = self.clone()
-  const buffer = src.loadBuffer(src.remainingBits / 8)
-  b.storeBuilder(codec.encode(buffer))
-}
-
 export function unpackFromSlice(s: c.Slice): c.Slice {
   const buff = codec.load(s)
   return c.beginCell().storeBuffer(buff).asSlice()
