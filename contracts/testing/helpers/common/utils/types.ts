@@ -1,4 +1,5 @@
 import { beginCell, Builder, Cell, Slice, Address, Dictionary } from '@ton/core'
+import { snakedCell } from '@chainlink/ton-contracts'
 import { mnemonicNew, mnemonicToPrivateKey, sha256_sync } from '@ton/crypto'
 import type { Tester } from '@jest/expect-utils'
 import crypto from 'crypto'
@@ -37,45 +38,14 @@ export function asSnakedCellEmpty<T>(): Cell {
   return asSnakedCell([], (item: T) => new Builder())
 }
 
+// Snaked cells for the test helpers, over the codec in `@chainlink/ton-contracts`: the generated bindings use
+// the same implementation. These take each item as a `Builder` and read from the cell itself.
 export function asSnakedCell<T>(array: T[], builderFn: (item: T) => Builder): Cell {
-  const cells: Builder[] = []
-  let builder = beginCell()
-
-  for (const value of array) {
-    let itemBuilder = builderFn(value)
-    if (itemBuilder.refs > 3) {
-      throw 'Cannot pack more than 3 refs per item, use storeRef to a cell containing the item'
-    }
-    if (builder.availableBits < itemBuilder.bits || builder.availableRefs <= 1) {
-      cells.push(builder)
-      builder = beginCell()
-    }
-    builder.storeBuilder(itemBuilder)
-  }
-  cells.push(builder)
-
-  // Build the linked structure from the end
-  let current = cells[cells.length - 1].endCell()
-  for (let i = cells.length - 2; i >= 0; i--) {
-    const b = cells[i]
-    b.storeRef(current)
-    current = b.endCell()
-  }
-  return current
+  return snakedCell.toCell(array, (item, b) => void b.storeBuilder(builderFn(item)))
 }
 
 export function fromSnakeData<T>(data: Cell, readerFn: (cs: Slice) => T): T[] {
-  const array: T[] = []
-  let cs = data.beginParse()
-  while (!isEmpty(cs)) {
-    if (cs.remainingBits > 0) {
-      const item = readerFn(cs)
-      array.push(item)
-    } else {
-      cs = cs.loadRef().beginParse()
-    }
-  }
-  return array
+  return snakedCell.fromSlice(beginCell().storeRef(data).endCell().beginParse(), readerFn)
 }
 
 export function asSnakeDataUint(data: bigint[] | number[], bits: number): Cell {

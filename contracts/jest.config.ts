@@ -5,6 +5,7 @@ const config: Config = {
   testEnvironment: '@ton/sandbox/jest-environment',
   // Published packages are consumed from source inside this workspace (see tsconfig `paths`).
   moduleNameMapper: {
+    '^@chainlink/(ton(?:-[a-z]+)*-contracts)$': '<rootDir>/../packages/$1/src/index',
     '^@chainlink/(ton(?:-[a-z]+)*-contracts)/(.*)$': '<rootDir>/../packages/$1/src/$2',
   },
   modulePathIgnorePatterns: ['/node_modules/', '/dist/', '/vendor/'],

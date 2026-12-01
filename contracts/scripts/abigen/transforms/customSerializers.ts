@@ -1,6 +1,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import * as morph from 'ts-morph'
+import { declarationsToInline } from '../inlineSource'
 
 // ---------------------------------------------------------------------------
 //   custom serializers
@@ -28,8 +29,6 @@ interface SerializerSpec {
 
 const MAPPING_PATH = path.join(__dirname, '..', 'customSerializers.json')
 const INVOKERS = new Set(['invokeCustomPackToBuilder', 'invokeCustomUnpackFromSlice'])
-// The namespace import generated files already use for `@ton/core`.
-const TON_CORE_IMPORT = "import * as c from '@ton/core'"
 
 function readMapping(): Record<string, SerializerSpec> {
   return JSON.parse(fs.readFileSync(MAPPING_PATH, 'utf-8'))
@@ -44,75 +43,6 @@ function usedCustomTypes(sourceFile: morph.SourceFile): string[] {
     if (typeName && morph.Node.isStringLiteral(typeName)) names.add(typeName.getLiteralValue())
   }
   return [...names].sort()
-}
-
-interface TopLevelDeclaration {
-  names: string[]
-  node: morph.Statement
-}
-
-function topLevelDeclarations(codec: morph.SourceFile): TopLevelDeclaration[] {
-  const declarations: TopLevelDeclaration[] = []
-  for (const statement of codec.getStatements()) {
-    if (morph.Node.isFunctionDeclaration(statement)) {
-      const name = statement.getName()
-      if (name) declarations.push({ names: [name], node: statement })
-    } else if (morph.Node.isVariableStatement(statement)) {
-      declarations.push({
-        names: statement.getDeclarations().map((d) => d.getName()),
-        node: statement,
-      })
-    } else if (
-      morph.Node.isInterfaceDeclaration(statement) ||
-      morph.Node.isTypeAliasDeclaration(statement)
-    ) {
-      declarations.push({ names: [statement.getName()], node: statement })
-    }
-  }
-  return declarations
-}
-
-/**
- * The declarations of `codec` that `roots` need, in source order: the roots and, transitively,
- * every top-level declaration whose name they mention.
- */
-function reachableDeclarations(codec: morph.SourceFile, roots: string[]): morph.Statement[] {
-  const declarations = topLevelDeclarations(codec)
-  const byName = new Map(declarations.flatMap((d) => d.names.map((name) => [name, d] as const)))
-
-  const needed = new Set<TopLevelDeclaration>()
-  const pending = [...roots]
-  while (pending.length > 0) {
-    const name = pending.pop()!
-    const declaration = byName.get(name)
-    if (!declaration) {
-      throw new Error(`${codec.getBaseName()}: no top-level declaration named ${name}`)
-    }
-    if (needed.has(declaration)) continue
-    needed.add(declaration)
-    for (const identifier of declaration.node.getDescendantsOfKind(morph.SyntaxKind.Identifier)) {
-      if (byName.has(identifier.getText())) pending.push(identifier.getText())
-    }
-  }
-  return declarations.filter((d) => needed.has(d)).map((d) => d.node)
-}
-
-function loadCodec(project: morph.Project, sourcePath: string): morph.SourceFile {
-  const codec = project.createSourceFile(sourcePath, fs.readFileSync(sourcePath, 'utf-8'), {
-    overwrite: true,
-  })
-  const imports = codec.getImportDeclarations().map((i) => i.getText())
-  if (imports.length !== 1 || imports[0] !== TON_CORE_IMPORT) {
-    throw new Error(
-      `${sourcePath} is copied into generated bindings, so its only import must be \`${TON_CORE_IMPORT}\``,
-    )
-  }
-  return codec
-}
-
-/** The declaration as it is written in the codec file, minus the `export` keyword. */
-function declarationText(node: morph.Statement): string {
-  return node.getText(true).replace(/^export\s+/, '')
 }
 
 export default function registerCustomSerializers(sourceFile: morph.SourceFile): void {
@@ -140,12 +70,10 @@ export default function registerCustomSerializers(sourceFile: morph.SourceFile):
   for (const typeName of used) {
     const { source, pack, unpack } = mapping[typeName]
     const sourcePath = path.resolve(path.dirname(MAPPING_PATH), source)
-    const codec = loadCodec(project, sourcePath)
-    for (const declaration of reachableDeclarations(codec, [pack, unpack])) {
-      statements.push('', declarationText(declaration))
+    for (const text of declarationsToInline(project, sourcePath, [pack, unpack])) {
+      statements.push('', text)
     }
     statements.push('', `customSerializersRegistry.set('${typeName}', [${pack}, ${unpack}]);`)
-    project.removeSourceFile(codec)
   }
   sourceFile.insertStatements(registry.getChildIndex() + 1, statements.join('\n'))
 }

@@ -170,49 +170,74 @@ type uint256 = bigint
  */
 export type SnakedCell<T> = T[]
 
-function buildSnakedCellOf<T>(v: SnakedCell<T>, storeFn_T: StoreCallback<T>): c.Cell {
-    if (v.length === 0) {
-        return c.Cell.EMPTY;
+/**
+ * Packs `items` into a chain of cells. An empty list is the empty cell. An item is stored inline,
+ * so its refs share the cell with the link to the next one: it may use at most 3.
+ */
+function buildSnakedCellOf<T>(items: T[], storeItem: (item: T, b: c.Builder) => void): c.Cell {
+  if (items.length === 0) {
+    return c.Cell.EMPTY
+  }
+  const cells: c.Builder[] = []
+  let builder = c.beginCell()
+  for (const item of items) {
+    const itemBuilder = c.beginCell()
+    storeItem(item, itemBuilder)
+    if (itemBuilder.refs > 3) {
+      throw new Error(
+        `Snaked cell item has ${itemBuilder.refs} refs, at most 3 fit next to the link to the next cell. ` +
+          'Store it behind a ref instead.',
+      )
     }
-    const cells: c.Builder[] = [];
-    let builder = c.beginCell();
-    for (const value of v) {
-        let itemB = c.beginCell();
-        storeFn_T(value, itemB);
-        if (builder.availableBits < itemB.bits || builder.availableRefs <= 1) {
-            cells.push(builder);
-            builder = c.beginCell();
-        }
-        builder.storeBuilder(itemB);
+    // One ref of every cell is kept free for the link to the next one.
+    if (builder.availableBits < itemBuilder.bits || builder.availableRefs - 1 < itemBuilder.refs) {
+      cells.push(builder)
+      builder = c.beginCell()
     }
-    cells.push(builder);
-    let current = cells[cells.length - 1].endCell();
-    for (let i = cells.length - 2; i >= 0; i--) {
-        cells[i].storeRef(current);
-        current = cells[i].endCell();
-    }
-    return current;
+    builder.storeBuilder(itemBuilder)
+  }
+  cells.push(builder)
+  let current = cells[cells.length - 1].endCell()
+  for (let i = cells.length - 2; i >= 0; i--) {
+    cells[i].storeRef(current)
+    current = cells[i].endCell()
+  }
+  return current
 }
 
-function storeSnakedCellOf<T>(v: SnakedCell<T>, b: c.Builder, storeFn_T: StoreCallback<T>): void {
-    b.storeRef(buildSnakedCellOf(v, storeFn_T));
+/** Stores `items` as a snaked cell, in a ref of `b`. */
+function storeSnakedCellOf<T>(
+  items: T[],
+  b: c.Builder,
+  storeItem: (item: T, b: c.Builder) => void,
+): void {
+  b.storeRef(buildSnakedCellOf(items, storeItem))
 }
 
-function loadSnakedCellOf<T>(s: c.Slice, loadFn_T: LoadCallback<T>): SnakedCell<T> {
-    let outArr = [] as T[];
-    let head = s.loadRef().beginParse();
-    while (true) {
-        // Drain every item packed into the current cell before following the chain ref.
-        while (head.remainingBits > 0) {
-            outArr.push(loadFn_T(head));
-        }
-        if (head.remainingRefs > 0) {
-            head = head.loadRef().beginParse();
-        } else {
-            break;
-        }
+/**
+ * Loads the snaked cell in the next ref of `s`. Fails on a cell that is not a well-formed snake:
+ * once its items are read, a cell has no ref left, or one that links to the next cell.
+ */
+function loadSnakedCellOf<T>(s: c.Slice, loadItem: (s: c.Slice) => T): T[] {
+  const items: T[] = []
+  let head = s.loadRef().beginParse()
+  while (true) {
+    // Drain every item packed into the current cell before following the chain ref.
+    while (head.remainingBits > 0) {
+      items.push(loadItem(head))
     }
-    return outArr;
+    if (head.remainingRefs > 1) {
+      throw new Error(
+        `Malformed snaked cell: ${head.remainingRefs} refs left after the items, expected at most 1`,
+      )
+    }
+    if (head.remainingRefs > 0) {
+      head = head.loadRef().beginParse()
+    } else {
+      break
+    }
+  }
+  return items
 }
 
 

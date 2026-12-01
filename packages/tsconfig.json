@@ -19,6 +19,8 @@
     "rootDir": ".",
     "baseUrl": ".",
     "paths": {
+      "@chainlink/ton-contracts": ["ton-contracts/src/index.ts"],
+      "@chainlink/ton-ccip-contracts": ["ton-ccip-contracts/src/index.ts"],
       "@chainlink/ton-contracts/*": ["ton-contracts/src/*"],
       "@chainlink/ton-ccip-contracts/*": ["ton-ccip-contracts/src/*"],
       "@chainlink/ton-mcms-contracts/*": ["ton-mcms-contracts/src/*"]

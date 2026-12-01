@@ -1,9 +1,10 @@
-// Primitive Tolk integer types that appear as SnakedCell<T> type parameters.
-// These don't have generated `.store` / `.fromSlice` methods, so we inline
-
+import * as path from 'path'
 import * as morph from 'ts-morph'
 import * as common from '../common'
+import { declarationsToInline } from '../inlineSource'
 
+// Primitive Tolk integer types that appear as SnakedCell<T> type parameters.
+// These don't have generated `.store` / `.fromSlice` methods, so we inline
 // the store/load expressions.
 const PRIMITIVE_SNAKE_ITEMS: Record<string, [store: string, load: string]> = {
   uint8: ['(v, b) => b.storeUint(v, 8)', '(s) => s.loadUintBig(8)'],
@@ -25,53 +26,26 @@ function snakeLoadExpr(itemType: string): string {
   return PRIMITIVE_SNAKE_ITEMS[itemType]?.[1] ?? `${itemType}.fromSlice`
 }
 
-const SNAKED_HELPERS = `
+// The reference implementation of the helpers every binding with a snaked-cell field needs.
+const SNAKED_CELL_SOURCE = path.join(
+  __dirname,
+  '..',
+  '..',
+  '..',
+  '..',
+  'packages',
+  'ton-contracts',
+  'src',
+  'snakedCell.ts',
+)
+const SNAKED_HELPERS = ['buildSnakedCellOf', 'storeSnakedCellOf', 'loadSnakedCellOf']
 
-function buildSnakedCellOf<T>(v: SnakedCell<T>, storeFn_T: StoreCallback<T>): c.Cell {
-    if (v.length === 0) {
-        return c.Cell.EMPTY;
-    }
-    const cells: c.Builder[] = [];
-    let builder = c.beginCell();
-    for (const value of v) {
-        let itemB = c.beginCell();
-        storeFn_T(value, itemB);
-        if (builder.availableBits < itemB.bits || builder.availableRefs <= 1) {
-            cells.push(builder);
-            builder = c.beginCell();
-        }
-        builder.storeBuilder(itemB);
-    }
-    cells.push(builder);
-    let current = cells[cells.length - 1].endCell();
-    for (let i = cells.length - 2; i >= 0; i--) {
-        cells[i].storeRef(current);
-        current = cells[i].endCell();
-    }
-    return current;
+/** The text inserted after the `SnakedCell` type: the helpers, copied from the reference file. */
+export function snakedHelpers(project: morph.Project): string {
+  const declarations = declarationsToInline(project, SNAKED_CELL_SOURCE, SNAKED_HELPERS)
+  return `\n\n${declarations.join('\n\n')}\n`
 }
 
-function storeSnakedCellOf<T>(v: SnakedCell<T>, b: c.Builder, storeFn_T: StoreCallback<T>): void {
-    b.storeRef(buildSnakedCellOf(v, storeFn_T));
-}
-
-function loadSnakedCellOf<T>(s: c.Slice, loadFn_T: LoadCallback<T>): SnakedCell<T> {
-    let outArr = [] as T[];
-    let head = s.loadRef().beginParse();
-    while (true) {
-        // Drain every item packed into the current cell before following the chain ref.
-        while (head.remainingBits > 0) {
-            outArr.push(loadFn_T(head));
-        }
-        if (head.remainingRefs > 0) {
-            head = head.loadRef().beginParse();
-        } else {
-            break;
-        }
-    }
-    return outArr;
-}
-`
 interface SnakedFieldInfo {
   itemType: string
   nullable: boolean
@@ -207,7 +181,7 @@ export default function unwrapSnakedCell(sourceFile: morph.SourceFile): void {
   if (!typeAlias) return
 
   typeAlias.getTypeNode()?.replaceWithText('T[]')
-  sourceFile.insertText(typeAlias.getEnd(), SNAKED_HELPERS)
+  sourceFile.insertText(typeAlias.getEnd(), snakedHelpers(sourceFile.getProject()))
 
   const blocks = common.getStructBlocks(sourceFile)
   const allSnakedFields = new Map<string, SnakedFieldInfo>()
