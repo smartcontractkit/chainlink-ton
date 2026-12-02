@@ -9,6 +9,8 @@ import { beginCell, ContractProvider, Sender, SendMode } from '@ton/core';
 //   predefined types and functions
 //
 
+type RemainingBitsAndRefs = c.Slice
+
 type StoreCallback<T> = (obj: T, b: c.Builder) => void
 type LoadCallback<T> = (s: c.Slice) => T
 
@@ -43,6 +45,19 @@ function storeCellRef<T>(value: T, b: c.Builder, storeFn_T: StoreCallback<T>): v
 function loadCellRef<T>(s: c.Slice, loadFn_T: LoadCallback<T>): T {
     let s_ref = s.loadRef().beginParse();
     return loadFn_T(s_ref);
+}
+
+function storeTolkRemaining(v: RemainingBitsAndRefs, b: c.Builder): void {
+    b.storeSlice(v);
+}
+
+function loadTolkRemaining(s: c.Slice): RemainingBitsAndRefs {
+    let rest = s.clone();
+    s.loadBits(s.remainingBits);
+    while (s.remainingRefs) {
+        s.loadRef();
+    }
+    return rest;
 }
 
 function storeTolkNullable<T>(v: T | null, b: c.Builder, storeFn_T: StoreCallback<T>): void {
@@ -112,6 +127,8 @@ class StackReader {
 
 type coins = bigint
 
+type uint32 = bigint
+
 /**
  > struct ContractState {
  >     code: cell
@@ -148,6 +165,109 @@ export const ContractState = {
     toCell(self: ContractState): c.Cell {
         return makeCellFrom<ContractState>(self, ContractState.store);
     }
+}
+
+/**
+ > type Deployable_Storage = DeployableInit<RemainingBitsAndRefs>
+ */
+export type Deployable_Storage = DeployableInit<RemainingBitsAndRefs>
+
+export const Deployable_Storage = {
+    fromSlice(s: c.Slice): Deployable_Storage {
+        return (() => {
+            return {
+                $: 'DeployableInit',
+                owner: s.loadAddress(),
+                id: loadTolkRemaining(s),
+            }
+        })();
+    },
+    store(self: Deployable_Storage, b: c.Builder): void {
+        b.storeAddress(self.owner);
+        storeTolkRemaining(self.id, b);
+    },
+    toCell(self: Deployable_Storage): c.Cell {
+        return makeCellFrom<Deployable_Storage>(self, Deployable_Storage.store);
+    }
+}
+
+/**
+ > type Deployable_NamespacedStorage = DeployableInit<Namespaced<RemainingBitsAndRefs>>
+ */
+export type Deployable_NamespacedStorage = DeployableInit<Namespaced<RemainingBitsAndRefs>>
+
+export const Deployable_NamespacedStorage = {
+    fromSlice(s: c.Slice): Deployable_NamespacedStorage {
+        return (() => {
+            return {
+                $: 'DeployableInit',
+                owner: s.loadAddress(),
+                id: (() => {
+                    return {
+                        $: 'Namespaced',
+                        namespace: Namespace.fromSlice(s),
+                        id: loadTolkRemaining(s),
+                    }
+                })(),
+            }
+        })();
+    },
+    store(self: Deployable_NamespacedStorage, b: c.Builder): void {
+        b.storeAddress(self.owner);
+        Namespace.store(self.id.namespace, b);
+        storeTolkRemaining(self.id.id, b);
+    },
+    toCell(self: Deployable_NamespacedStorage): c.Cell {
+        return makeCellFrom<Deployable_NamespacedStorage>(self, Deployable_NamespacedStorage.store);
+    }
+}
+
+/**
+ > enum Namespaces { 6 variants }
+ */
+export type Namespaces = bigint
+
+export const Namespaces = {
+    CCIPSendExecutor: 0n,
+    ReceiveExecutor: 1n,
+    MerkleRoot: 2n,
+    TokenRegistry: 3n,
+    ReceiverAccount: 4n,
+    SenderAccount: 5n,
+
+    fromSlice(s: c.Slice): Namespaces {
+        return s.loadUintBig(32);
+    },
+    store(self: Namespaces, b: c.Builder): void {
+        b.storeUint(self, 32);
+    },
+    toCell(self: Namespaces): c.Cell {
+        return makeCellFrom<Namespaces>(self, Namespaces.store);
+    }
+}
+
+/**
+ > struct DeployableInit<T> {
+ >     owner: address
+ >     id: T
+ > }
+ */
+export interface DeployableInit<T> {
+    readonly $: 'DeployableInit'
+    owner: c.Address
+    id: T
+}
+
+export const DeployableInit = {
+    create<T>(args: {
+        owner: c.Address
+        id: T
+    }): DeployableInit<T> {
+        return {
+            $: 'DeployableInit',
+            ...args
+        }
+    },
 }
 
 /**
@@ -286,6 +406,47 @@ export const Deployable_Error = {
     }
 }
 
+/**
+ > struct Namespaced<T> {
+ >     namespace: Namespace
+ >     id: T
+ > }
+ */
+export interface Namespaced<T> {
+    readonly $: 'Namespaced'
+    namespace: Namespace
+    id: T
+}
+
+export const Namespaced = {
+    create<T>(args: {
+        namespace: Namespace
+        id: T
+    }): Namespaced<T> {
+        return {
+            $: 'Namespaced',
+            ...args
+        }
+    },
+}
+
+/**
+ > type Namespace = uint32
+ */
+export type Namespace = uint32
+
+export const Namespace = {
+    fromSlice(s: c.Slice): Namespace {
+        return s.loadUintBig(32);
+    },
+    store(self: Namespace, b: c.Builder): void {
+        b.storeUint(self, 32);
+    },
+    toCell(self: Namespace): c.Cell {
+        return makeCellFrom<Namespace>(self, Namespace.store);
+    }
+}
+
 // ————————————————————————————————————————————
 //    class Deployable
 //
@@ -339,6 +500,18 @@ export class Deployable implements c.Contract {
 
     static fromAddress(address: c.Address) {
         return new Deployable(address);
+    }
+
+    static fromStorage(emptyStorage: Deployable_Storage, deployedOptions?: DeployedAddrOptions) {
+        if (!deployedOptions?.overrideContractCode) {
+            throw new Error('Deployable.fromStorage requires deployedOptions.overrideContractCode');
+        }
+        const initialState = {
+            code: deployedOptions.overrideContractCode,
+            data: Deployable_Storage.toCell(emptyStorage),
+        };
+        const address = calculateDeployedAddress(initialState.code, initialState.data, deployedOptions ?? {});
+        return new Deployable(address, initialState);
     }
 
     static createCellOfDeployableInitialize(body: {
