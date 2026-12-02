@@ -45,7 +45,7 @@ func init() {
 		},
 	)
 	changesets.GetRegistry().RegisterMCMSReader(chainsel.FamilyTon, &MCMSReaderAdapter{})
-	tokensapi.GetTokenAdapterRegistry().RegisterTokenAdapter(chainsel.FamilyTon, v, NewTonTokenAdapter())
+	tokensapi.GetTokenAdapterRegistry().RegisterTokenAdapter(chainsel.FamilyTon, v, defaultTonTokenAdapter)
 }
 
 // Standalone functions - can be used by any adapter without coupling

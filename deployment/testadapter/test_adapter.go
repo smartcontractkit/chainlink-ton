@@ -895,8 +895,8 @@ func (a *TONAdapter) GetTokenExpansionConfig() (*tokensapi.TokenExpansionInputPe
 			},
 			RemoteChains: map[uint64]tokensapi.RemoteChainConfig[*datastore.AddressRef, datastore.AddressRef]{},
 		},
-		// UpdateAuthorities is a no-op for the TON token adapter today, so skip it
-		// rather than sending a transaction that isn't backed by real behavior.
+		// The test adapter mints liquidity and configures the pool from the deployer, so the pool
+		// stays with it instead of being handed to the timelock.
 		SkipOwnershipTransfer: true,
 	}, nil
 }

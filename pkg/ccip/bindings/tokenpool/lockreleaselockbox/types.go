@@ -1,6 +1,8 @@
 package lockreleaselockbox
 
 import (
+	"maps"
+
 	"github.com/xssnick/tonutils-go/address"
 	"github.com/xssnick/tonutils-go/tlb"
 
@@ -69,13 +71,19 @@ func (e ExitCode) New() tvm.ExitCode {
 
 // --- TLB Registry ---
 
-var TLBs = tvm.MustNewTLBMap([]any{
-	// Incoming
-	jetton.ReturnExcessesBack{},
-	// Context types
-	LockContext{},
-	ReleaseContext{},
-}).MustWithStorageType(Storage{})
+// TLBs extends the base TokenPool messages, which this pool handles too.
+var TLBs = func() tvm.TLBMap {
+	m := maps.Clone(tokenpool.TLBs)
+	delete(m, tvm.TLBMapKeyStorage)
+	maps.Copy(m, tvm.MustNewTLBMap([]any{
+		// Incoming
+		jetton.ReturnExcessesBack{},
+		// Context types
+		LockContext{},
+		ReleaseContext{},
+	}))
+	return m.MustWithStorageType(Storage{})
+}()
 
 // --- Standard interface ---
 
