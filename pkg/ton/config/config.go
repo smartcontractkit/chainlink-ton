@@ -11,10 +11,12 @@ import (
 	"github.com/xssnick/tonutils-go/tlb"
 	"github.com/xssnick/tonutils-go/ton/wallet"
 	"github.com/xssnick/tonutils-go/tvm/cell"
+
+	"github.com/smartcontractkit/chainlink-ton/cciplib/ton/tvm"
 )
 
 // maxQueryID is the exclusive upper bound tonutils enforces on HighloadV3
-// query ids: SpecHighloadV3.BuildMessage rejects queryID >= 1<<23.
+// queryIds: SpecHighloadV3.BuildMessage rejects queryID >= 1<<23.
 const maxQueryID = 1 << 23
 
 const (
@@ -27,20 +29,22 @@ const (
 )
 
 // WalletVersion is the HighloadV3 wallet config used by the relayer.
-// It has a query-id source that is safe for concurrent senders: an atomic counter captured
-// by the MessageBuilder closure, so ids never repeat until the 23-bit space wraps.
-// The counter is seeded randomly so a restarted process does not replay ids
+// It has a queryId source that is safe for concurrent senders: an atomic counter captured
+// by the MessageBuilder closure and mapped through tvm.HighloadV3QueryID, so queryIds are
+// always valid for the wallet contract and never repeat until the counter wraps around
+// the tvm.HighloadV3QueryIDCount valid queryIds.
+// The counter is seeded randomly so a restarted process does not replay queryIds
 // its previous incarnation used, which the wallet would reject as
 // already-executed while still within the dedup window.
 var WalletVersion = func() wallet.ConfigHighloadV3 {
 	var queryID atomic.Uint32
-	//nolint:gosec // the seed is not security-sensitive; it only needs to avoid replaying the previous process's counter position, and query ids are public on-chain anyway
-	queryID.Store(rand.Uint32N(maxQueryID))
+	//nolint:gosec // the seed is not security-sensitive; it only needs to avoid replaying the previous process's counter position, and queryIds are public on-chain anyway
+	queryID.Store(rand.Uint32N(tvm.HighloadV3QueryIDCount))
 	return wallet.ConfigHighloadV3{
 		MessageTTL: uint32(messageTTL / time.Second),
 		MessageBuilder: func(ctx context.Context, subWalletId uint32) (id uint32, createdAt int64, err error) {
 			tm := time.Now().Add(-createdAtBackdate).Unix()
-			return queryID.Add(1) & (maxQueryID - 1), tm, nil
+			return tvm.HighloadV3QueryID(queryID.Add(1)), tm, nil
 		}}
 }()
 

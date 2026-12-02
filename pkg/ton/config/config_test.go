@@ -11,27 +11,33 @@ import (
 	"github.com/xssnick/tonutils-go/tlb"
 	"github.com/xssnick/tonutils-go/ton/wallet"
 	"github.com/xssnick/tonutils-go/tvm/cell"
+
+	"github.com/smartcontractkit/chainlink-ton/cciplib/ton/tvm"
 )
 
-func TestMessageBuilderQueryIDStaysBelowMax(t *testing.T) {
-	// Exhaust the full 23-bit space: every id the builder can ever emit must
-	// be accepted by tonutils' SpecHighloadV3.BuildMessage (queryID < 1<<23).
-	seen := make(map[uint32]struct{}, maxQueryID)
-	for i := range uint64(maxQueryID) {
+func TestMessageBuilderQueryIDsAreValid(t *testing.T) {
+	// Exhaust a full cycle: every queryId the builder can ever emit must fit in 23 bits, as
+	// tonutils' SpecHighloadV3.BuildMessage requires, and must not use bit number 1023, which
+	// the wallet contract rejects with exit code 8 or 9.
+	seen := make(map[uint32]struct{}, tvm.HighloadV3QueryIDCount)
+	for i := range uint64(tvm.HighloadV3QueryIDCount) {
 		id, createdAt, err := WalletVersion.MessageBuilder(context.Background(), 0)
 		if err != nil {
 			t.Fatalf("iteration %d: unexpected error: %v", i, err)
 		}
 		if id >= maxQueryID {
-			t.Fatalf("iteration %d: query id %d exceeds bound %d", i, id, maxQueryID)
+			t.Fatalf("iteration %d: queryId %d exceeds bound %d", i, id, maxQueryID)
+		}
+		if id&1023 == 1023 {
+			t.Fatalf("iteration %d: queryId %d has out-of-range bit number 1023", i, id)
 		}
 		if createdAt <= 0 {
 			t.Fatalf("iteration %d: createdAt %d must be positive", i, createdAt)
 		}
 		seen[id] = struct{}{}
 	}
-	if len(seen) != maxQueryID {
-		t.Fatalf("expected %d distinct ids over a full cycle, got %d", maxQueryID, len(seen))
+	if len(seen) != tvm.HighloadV3QueryIDCount {
+		t.Fatalf("expected %d distinct queryIds over a full cycle, got %d", tvm.HighloadV3QueryIDCount, len(seen))
 	}
 }
 
@@ -60,10 +66,10 @@ func TestMessageBuilderConcurrentIDsAreDistinct(t *testing.T) {
 	seen := make(map[uint32]struct{}, n)
 	for id := range ids {
 		if id >= maxQueryID {
-			t.Fatalf("query id %d exceeds bound %d", id, maxQueryID)
+			t.Fatalf("queryId %d exceeds bound %d", id, maxQueryID)
 		}
 		if _, dup := seen[id]; dup {
-			t.Fatalf("duplicate query id %d under concurrency", id)
+			t.Fatalf("duplicate queryId %d under concurrency", id)
 		}
 		seen[id] = struct{}{}
 	}
