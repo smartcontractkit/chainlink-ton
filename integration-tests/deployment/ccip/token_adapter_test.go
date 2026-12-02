@@ -2,6 +2,7 @@ package ccip
 
 import (
 	"bytes"
+	"math/big"
 	"testing"
 
 	"github.com/Masterminds/semver/v3"
@@ -18,10 +19,14 @@ import (
 	commonchangeset "github.com/smartcontractkit/chainlink/deployment/common/changeset"
 
 	tonops "github.com/smartcontractkit/chainlink-ton/deployment/ccip"
-	_ "github.com/smartcontractkit/chainlink-ton/deployment/ccip/1_6_0/sequences"
+	tonsequences "github.com/smartcontractkit/chainlink-ton/deployment/ccip/1_6_0/sequences"
 	deployutils "github.com/smartcontractkit/chainlink-ton/deployment/utils"
 	devenv "github.com/smartcontractkit/chainlink-ton/integration-tests/env"
 	"github.com/smartcontractkit/chainlink-ton/pkg/bindings"
+	"github.com/smartcontractkit/chainlink-ton/pkg/bindings/jetton/minter"
+	jettonwallet "github.com/smartcontractkit/chainlink-ton/pkg/bindings/jetton/wallet"
+	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/tokenpool/lockbox"
+	tontvm "github.com/smartcontractkit/chainlink-ton/pkg/ton/tvm"
 )
 
 func TestTonTokenAdapterRegistered(t *testing.T) {
@@ -34,6 +39,8 @@ func TestTonTokenAdapterRegistered(t *testing.T) {
 	require.NotNil(t, adapter.ConfigureTokenForTransfersSequence())
 }
 
+// TestTonTokenAdapterDeployTokenAndPool deploys a jetton and its pool, then configures a remote
+// chain with rate limits and funds the lockbox, without the TokenAdminRegistry.
 func TestTonTokenAdapterDeployTokenAndPool(t *testing.T) {
 	t.Parallel()
 
@@ -48,11 +55,13 @@ func TestTonTokenAdapterDeployTokenAndPool(t *testing.T) {
 
 	tokenStore := datastore.NewMemoryDataStore()
 	b := env.OperationsBundle
+	preMint := uint64(1000)
 
 	tokenOut, err := operations.ExecuteSequence(b, adapter.DeployToken(), env.BlockChains, tokensapi.DeployTokenInput{
 		Name:              "Test Token",
 		Symbol:            "TST",
 		Decimals:          9,
+		PreMint:           &preMint,
 		ExternalAdmin:     tonChain.WalletAddress.String(),
 		CCIPAdmin:         tonChain.WalletAddress.String(),
 		Type:              bindings.ShortJettonMinter,
@@ -87,7 +96,7 @@ func TestTonTokenAdapterDeployTokenAndPool(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, uint8(9), decimals)
 
-	poolOut, err := operations.ExecuteSequence(b, adapter.DeployTokenPoolForToken(), env.BlockChains, tokensapi.DeployTokenPoolInput{
+	poolInput := tokensapi.DeployTokenPoolInput{
 		TokenRef: &datastore.AddressRef{
 			Address:       tokenRef.Address,
 			ChainSelector: tokenRef.ChainSelector,
@@ -104,7 +113,8 @@ func TestTonTokenAdapterDeployTokenAndPool(t *testing.T) {
 			ChainSelector: tonSelector,
 		},
 		ExistingDataStore: env.DataStore,
-	})
+	}
+	poolOut, err := operations.ExecuteSequence(b, adapter.DeployTokenPoolForToken(), env.BlockChains, poolInput)
 	require.NoError(t, err)
 	require.Len(t, poolOut.Output.Addresses, 2)
 
@@ -124,6 +134,72 @@ func TestTonTokenAdapterDeployTokenAndPool(t *testing.T) {
 	counterpart, err := adapter.DeriveTokenPoolCounterpart(env, tonSelector, tokenBytes, tokenBytes)
 	require.NoError(t, err)
 	require.True(t, bytes.Equal(tokenBytes, counterpart))
+
+	rerunOut, err := operations.ExecuteSequence(b, adapter.DeployTokenPoolForToken(), env.BlockChains, poolInput)
+	require.NoError(t, err, "re-running the pool deployment should reuse the deployed pool")
+	require.Equal(t, poolOut.Output.Addresses, rerunOut.Output.Addresses)
+
+	// MyLocalTon fees are too high for the TokenAdminRegistry, so only the pool is configured.
+	remoteSelector := chainselectors.ETHEREUM_TESTNET_SEPOLIA.Selector
+	_, err = operations.ExecuteSequence(b, adapter.ConfigureTokenForTransfersSequence(), env.BlockChains, tokensapi.ConfigureTokenForTransfersInput{
+		ChainSelector:    tonSelector,
+		TokenPoolAddress: poolRef.Address,
+		TokenRef:         tokenRef,
+		RemoteChains: map[uint64]tokensapi.RemoteChainConfig[[]byte, string]{
+			remoteSelector: {
+				RemoteToken:    bytes.Repeat([]byte{0x11}, 20),
+				RemotePool:     bytes.Repeat([]byte{0x22}, 20),
+				RemoteDecimals: 18,
+				OutboundRateLimits: []tokensapi.RateLimitConfig{
+					{RateLimit: tokensapi.RateLimiterConfigFloatInput{IsEnabled: true, Capacity: 100, Rate: 10}},
+					{FastFinality: true, RateLimit: tokensapi.RateLimiterConfigFloatInput{IsEnabled: true, Capacity: 5, Rate: 1}},
+				},
+				InboundRateLimits: []tokensapi.RateLimitConfig{
+					{RateLimit: tokensapi.RateLimiterConfigFloatInput{IsEnabled: true, Capacity: 100, Rate: 10}},
+				},
+			},
+		},
+		SkipTokenAdminRegistrySetup: true,
+		ExistingDataStore:           env.DataStore,
+	})
+	require.NoError(t, err)
+
+	reader, ok := adapter.(tokensapi.RateLimitReaderAdapter)
+	require.True(t, ok, "expected the TON token adapter to read on-chain rate limits")
+	limits, err := reader.GetOnchainRateLimits(b, env.BlockChains, env.DataStore, tonSelector, poolRef, tokenRef, remoteSelector, false)
+	require.NoError(t, err)
+	require.True(t, limits.Outbound.IsEnabled)
+	require.Equal(t, "100000000000", limits.Outbound.Capacity.String())
+	require.Equal(t, "10000000000", limits.Outbound.Rate.String())
+	require.True(t, limits.Inbound.IsEnabled)
+	require.Equal(t, "110000000000", limits.Inbound.Capacity.String(), "inbound gets 10% headroom")
+	fastLimits, err := reader.GetOnchainRateLimits(b, env.BlockChains, env.DataStore, tonSelector, poolRef, tokenRef, remoteSelector, true)
+	require.NoError(t, err)
+	require.True(t, fastLimits.Outbound.IsEnabled)
+	require.Equal(t, "5000000000", fastLimits.Outbound.Capacity.String())
+	require.False(t, fastLimits.Inbound.IsEnabled)
+
+	// The deployer administers the lockbox, so the deposit grants it OPERATOR_ROLE temporarily.
+	deposit := big.NewInt(100_000_000_000)
+	_, err = operations.ExecuteSequence(b, tonsequences.AddLockBoxLiquidity, env.BlockChains, tonsequences.AddLockBoxLiquidityInput{
+		ChainSelector:     tonSelector,
+		TokenPoolAddress:  poolRef.Address,
+		Amount:            deposit,
+		ExistingDataStore: env.DataStore,
+	})
+	require.NoError(t, err)
+
+	ctx := t.Context()
+	lockBoxAddr := mustParseTONAddr(t, lockBoxRef.Address)
+	lockBoxWallet, err := tontvm.CallGetterLatest(ctx, tonChain.Client, mustParseTONAddr(t, tokenRef.Address), minter.GetWalletAddress, lockBoxAddr)
+	require.NoError(t, err)
+	lockBoxBalance, err := tontvm.CallGetterLatest(ctx, tonChain.Client, lockBoxWallet, jettonwallet.GetWalletData)
+	require.NoError(t, err)
+	require.Equal(t, deposit.String(), lockBoxBalance.String())
+	isOperator, err := tontvm.CallGetterLatest(ctx, tonChain.Client, lockBoxAddr, lockbox.GetHasRole,
+		lockbox.HasRoleArgs{Role: new(big.Int).SetUint64(lockbox.OperatorRole), Account: tonChain.WalletAddress})
+	require.NoError(t, err)
+	require.False(t, isOperator, "the temporary OPERATOR_ROLE should be revoked after the deposit")
 }
 
 // TestTonTokenAdapterConfigureTokenForTransfers exercises the full

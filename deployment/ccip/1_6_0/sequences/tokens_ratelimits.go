@@ -66,8 +66,8 @@ func configureRemoteChains(
 		if len(rc.RemoteToken) == 0 {
 			return fmt.Errorf("remote token address is empty for remote chain %d", remoteSelector)
 		}
-		existing, err := ton_tvm.CallGetterLatest(ctx, client, poolAddr, tokenpool.GetRemoteChainConfig, remoteSelector)
-		if err != nil {
+		var existing tokenpool.GetRemoteChainConfigResult
+		if existing, err = ton_tvm.CallGetterLatest(ctx, client, poolAddr, tokenpool.GetRemoteChainConfig, remoteSelector); err != nil {
 			return fmt.Errorf("failed to read remote chain config for %d: %w", remoteSelector, err)
 		}
 		var current *tokenpool.RemoteChainConfig
@@ -77,8 +77,8 @@ func configureRemoteChains(
 		buckets := remoteChainRateLimits(remoteSelector, rc, localDecimals, current)
 
 		if !existing.IsFound {
-			remoteTokenCell, err := tlbe.NewCellFrom(common.CrossChainAddress(rc.RemoteToken))
-			if err != nil {
+			var remoteTokenCell *tlbe.Cell[common.CrossChainAddress]
+			if remoteTokenCell, err = tlbe.NewCellFrom(common.CrossChainAddress(rc.RemoteToken)); err != nil {
 				return fmt.Errorf("failed to build remote token address cell for chain %d: %w", remoteSelector, err)
 			}
 			remotePools := common.SnakedCell[common.CrossChainAddress]{}
@@ -105,8 +105,8 @@ func configureRemoteChains(
 			continue
 		}
 
-		onchainToken, err := existing.Config.RemoteTokenAddress.ToValue()
-		if err != nil {
+		var onchainToken common.CrossChainAddress
+		if onchainToken, err = existing.Config.RemoteTokenAddress.ToValue(); err != nil {
 			return fmt.Errorf("failed to decode remote token for chain %d: %w", remoteSelector, err)
 		}
 		if !bytes.Equal(onchainToken, rc.RemoteToken) {
@@ -114,13 +114,13 @@ func configureRemoteChains(
 				remoteSelector, []byte(onchainToken), rc.RemoteToken)
 		}
 		if len(rc.RemotePool) > 0 {
-			pools, err := ton_tvm.CallGetterLatest(ctx, client, poolAddr, tokenpool.GetRemotePools, remoteSelector)
-			if err != nil {
+			var pools []common.CrossChainAddress
+			if pools, err = ton_tvm.CallGetterLatest(ctx, client, poolAddr, tokenpool.GetRemotePools, remoteSelector); err != nil {
 				return fmt.Errorf("failed to read remote pools for chain %d: %w", remoteSelector, err)
 			}
 			if !slices.ContainsFunc(pools, func(p common.CrossChainAddress) bool { return bytes.Equal(p, rc.RemotePool) }) {
-				queryID, err := ton_tvm.RandomQueryID()
-				if err != nil {
+				var queryID uint64
+				if queryID, err = ton_tvm.RandomQueryID(); err != nil {
 					return err
 				}
 				addPools = append(addPools, poolMessage(poolAddr, tokenpool.AddRemotePool{
@@ -143,8 +143,8 @@ func configureRemoteChains(
 
 	var msgs []opston.InternalMessage[any]
 	if len(chainsToAdd) > 0 {
-		queryID, err := ton_tvm.RandomQueryID()
-		if err != nil {
+		var queryID uint64
+		if queryID, err = ton_tvm.RandomQueryID(); err != nil {
 			return err
 		}
 		msgs = append(msgs, poolMessage(poolAddr, tokenpool.ApplyChainUpdates{
@@ -155,8 +155,8 @@ func configureRemoteChains(
 	}
 	msgs = append(msgs, addPools...)
 	if len(rateLimitUpdates) > 0 {
-		queryID, err := ton_tvm.RandomQueryID()
-		if err != nil {
+		var queryID uint64
+		if queryID, err = ton_tvm.RandomQueryID(); err != nil {
 			return err
 		}
 		msgs = append(msgs, poolMessage(poolAddr, tokenpool.SetRateLimitConfig{QueryID: queryID, Updates: rateLimitUpdates}))

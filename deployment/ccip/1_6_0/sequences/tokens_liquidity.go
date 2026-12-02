@@ -89,8 +89,8 @@ var AddLockBoxLiquidity = cldf_ops.NewSequence(
 			return sequences.OnChainOutput{}, fmt.Errorf("failed to read lockbox role: %w", err)
 		}
 		if !isOperator {
-			isAdmin, err := ton_tvm.CallGetterLatest(ctx, client, lockBoxAddr, lockbox.GetHasRole, lockbox.HasRoleArgs{Role: big.NewInt(rbac.DefaultAdminRole), Account: deployer})
-			if err != nil {
+			var isAdmin bool
+			if isAdmin, err = ton_tvm.CallGetterLatest(ctx, client, lockBoxAddr, lockbox.GetHasRole, lockbox.HasRoleArgs{Role: big.NewInt(rbac.DefaultAdminRole), Account: deployer}); err != nil {
 				return sequences.OnChainOutput{}, fmt.Errorf("failed to read lockbox role: %w", err)
 			}
 			if !isAdmin {
