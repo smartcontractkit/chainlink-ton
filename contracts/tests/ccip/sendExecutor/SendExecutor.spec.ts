@@ -13,7 +13,7 @@ import * as coverage from '../../coverage/coverage'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { errorCode, facilityId } from '../../../testing/helpers/common/wrapperUtils'
 import EVM_ADDRESS from '../../utils/evmAddress'
-import { NATIVE_GRAM } from '../../../testing/helpers/common/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 
 import { setup as ccipSendExecutor, sendDeployOnBlockchain, setup } from './SendExecutor.Setup'
 import * as TypeAndVersionSpec from '../../lib/versioning/TypeAndVersionSpec'
@@ -112,7 +112,7 @@ describe('SendExecutor - Unit tests', () => {
         receiver: EVM_ADDRESS,
         data: [],
         tokenAmounts: [],
-        feeToken: NATIVE_GRAM,
+        feeToken: FeeTokens.native,
         extraArgs: or.GenericExtraArgsV2.create({
           gasLimit: null,
           allowOutOfOrderExecution: true,
@@ -127,7 +127,7 @@ describe('SendExecutor - Unit tests', () => {
     tokenOnrampSend = or.OnRamp_Send.create({
       msg: {
         ...onrampSend.msg,
-        tokenAmounts: [or.TokenAmount.create({ amount: AmountOfTokens, token: NATIVE_GRAM })],
+        tokenAmounts: [or.TokenAmount.create({ amount: AmountOfTokens, token: FeeTokens.native })],
       },
       metadata: or.Metadata.create({
         sender: sender.address,
@@ -1117,7 +1117,7 @@ describe('SendExecutor - Unit tests', () => {
       toNano('0.3'),
       {
         queryId: 0n,
-        token: NATIVE_GRAM,
+        token: FeeTokens.native,
         version: 0n,
         poolInfo: null, // token not enabled
       },
@@ -1161,7 +1161,7 @@ describe('SendExecutor - Unit tests', () => {
       toNano('0.3'),
       {
         queryId: 0n,
-        token: NATIVE_GRAM,
+        token: FeeTokens.native,
         version: 0n,
         poolInfo: sx.TokenAdminRegistry_PoolInfo.create({
           tokenPool,
@@ -1204,7 +1204,7 @@ describe('SendExecutor - Unit tests', () => {
             remoteChainSelector: ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
             originalSender: deployer.address,
             amount: AmountOfTokens,
-            localToken: NATIVE_GRAM,
+            localToken: FeeTokens.native,
           }),
         }),
       }),
@@ -1375,7 +1375,7 @@ describe('SendExecutor - Unit tests', () => {
         toNano('0.3'),
         {
           queryId: 0n,
-          token: NATIVE_GRAM,
+          token: FeeTokens.native,
           version: 0n,
           poolInfo: sx.TokenAdminRegistry_PoolInfo.create({
             tokenPool,

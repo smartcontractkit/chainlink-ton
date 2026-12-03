@@ -2,7 +2,7 @@ import { Blockchain, SandboxContract, SendMessageResult, TreasuryContract } from
 import { Address, beginCell, Cell, toNano } from '@ton/core'
 import '@ton/test-utils'
 
-import { NATIVE_GRAM } from '../../../../testing/helpers/common/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 import { getValidatedFee } from '../../../../testing/helpers/ccip/ccipSend/fee'
 import { contractCode } from '../../../../testing/helpers/common/codeLoader'
 import { FromBuffer } from '../../../../testing/helpers/ccip/CrossChainAddressCodec'
@@ -231,7 +231,7 @@ describe('CCIP OnRamp Token Transfer Gas Estimation', () => {
       receiver: EVM_ADDRESS,
       data,
       tokenAmounts: [rt.TokenAmount.create({ amount, token: token.minter.address })],
-      feeToken: NATIVE_GRAM,
+      feeToken: FeeTokens.native,
       extraArgs: rt.GenericExtraArgsV2.fromSlice(createExtraArgs().beginParse()),
     })
     const fee = await getValidatedFee(blockchain, router.address, msg)

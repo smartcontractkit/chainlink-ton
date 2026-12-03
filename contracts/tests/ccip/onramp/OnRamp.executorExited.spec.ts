@@ -1,7 +1,8 @@
 import { Address, beginCell, Cell, Sender, toNano } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import { generateRandomContractId, NATIVE_GRAM } from '../../../testing/helpers/common/utils'
+import { generateRandomContractId } from '../../../testing/helpers/common/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 import * as coverage from '../../coverage/coverage'
 
 import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
@@ -33,8 +34,8 @@ describe('OnRamp - executor exit', () => {
     destChainSelector: ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
     receiver: EVM_ADDRESS,
     data: [],
-    tokenAmounts: [or.TokenAmount.create({ amount: 1n, token: NATIVE_GRAM })],
-    feeToken: NATIVE_GRAM,
+    tokenAmounts: [or.TokenAmount.create({ amount: 1n, token: FeeTokens.native })],
+    feeToken: FeeTokens.native,
     extraArgs: or.GenericExtraArgsV2.create({
       gasLimit: 100n,
       allowOutOfOrderExecution: true,

@@ -11,7 +11,7 @@ import * as deployable from '../../../testing/helpers/lib/Deployable'
 import { deployable as deployableLib } from '@chainlink/ton-contracts'
 import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
 import { setup } from './OnRamp.Setup'
-import { NATIVE_GRAM } from '../../../testing/helpers/common/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 import { FeeQuoterSetup } from '../feequoter/FeeQuoterSetup'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { ChainSelectors } from '../../utils/Selectors'
@@ -33,7 +33,7 @@ describe('OnRamp - Send', () => {
     receiver: EVM_ADDRESS,
     data: [],
     tokenAmounts: [],
-    feeToken: NATIVE_GRAM,
+    feeToken: FeeTokens.native,
     extraArgs: or.GenericExtraArgsV2.create({
       gasLimit: 100n,
       allowOutOfOrderExecution: true,

@@ -9,7 +9,7 @@ import {
   verifyBodyIsRouterMessageSent,
   verifyBodyIsRouterCCIPSendACK,
 } from '../../utils/verifyMessageBody'
-import { NATIVE_GRAM } from '../../../testing/helpers/common/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 
 import { getValidatedFee } from '../../../testing/helpers/ccip/ccipSend/fee'
 import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
@@ -57,7 +57,7 @@ describe('Router', () => {
       receiver: EVM_ADDRESS,
       data: [],
       tokenAmounts: [],
-      feeToken: NATIVE_GRAM,
+      feeToken: FeeTokens.native,
       extraArgs: rt.GenericExtraArgsV2.create({ gasLimit: 100n, allowOutOfOrderExecution: true }),
     })
 
@@ -204,7 +204,7 @@ describe('Router', () => {
       receiver: EVM_ADDRESS,
       data: [],
       tokenAmounts: [],
-      feeToken: NATIVE_GRAM,
+      feeToken: FeeTokens.native,
       extraArgs: rt.GenericExtraArgsV2.create({
         gasLimit: null,
         allowOutOfOrderExecution: true,

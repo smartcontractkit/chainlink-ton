@@ -4,7 +4,7 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
 import { LogTypes } from '../../../testing/helpers/ccip/Logs'
 import { assertLog } from '../../Logs'
-import { NATIVE_GRAM } from '../../../testing/helpers/common/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 import { Costs, createEmptyCursePolicy } from '../../../testing/helpers/ccip/Router'
 
 import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
@@ -459,7 +459,7 @@ describe('CCIPSend with token transfer (e2e)', () => {
       receiver: EVM_ADDRESS,
       data: [],
       tokenAmounts: [rt.TokenAmount.create({ amount: TOKEN_AMOUNT, token: minter.address })],
-      feeToken: NATIVE_GRAM,
+      feeToken: FeeTokens.native,
       extraArgs: rt.GenericExtraArgsV2.create({
         gasLimit: 100n,
         allowOutOfOrderExecution: true,

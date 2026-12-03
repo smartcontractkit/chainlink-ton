@@ -3399,6 +3399,40 @@ export const Router_DepositAccountID = {
 }
 
 /**
+ > struct Router_FeeTokens {
+ >     native: address
+ > }
+ */
+export interface Router_FeeTokens {
+    readonly $: 'Router_FeeTokens'
+    native: c.Address /* = address('0:0000000000000000000000000000000000000000000000000000000000000001') */
+}
+
+export const Router_FeeTokens = {
+    create(args: {
+        native?: c.Address /* = address('0:0000000000000000000000000000000000000000000000000000000000000001') */
+    }): Router_FeeTokens {
+        return {
+            $: 'Router_FeeTokens',
+            native: c.Address.parse('0:0000000000000000000000000000000000000000000000000000000000000001'),
+            ...args
+        }
+    },
+    fromSlice(s: c.Slice): Router_FeeTokens {
+        return {
+            $: 'Router_FeeTokens',
+            native: s.loadAddress(),
+        }
+    },
+    store(self: Router_FeeTokens, b: c.Builder): void {
+        b.storeAddress(self.native);
+    },
+    toCell(self: Router_FeeTokens): c.Cell {
+        return makeCellFrom<Router_FeeTokens>(self, Router_FeeTokens.store);
+    }
+}
+
+/**
  > struct (0x7db6745d) Router_ApplyRampUpdates {
  >     queryId: uint64
  >     onRampUpdates: OnRamps?

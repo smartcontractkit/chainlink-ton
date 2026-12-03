@@ -96,12 +96,12 @@ describe('Router.cursing - migration from 1.6.x', () => {
     })
   }
 
-  it('rejects the upgrade when the legacy wrappedNative is not NATIVE_GRAM', async () => {
+  it('rejects the upgrade when the legacy wrappedNative is not FeeTokens.native', async () => {
     const [version, getPrevCode] = Object.entries(SUPPORTED_PREV_VERSIONS)[0]
     const prevCode = await getPrevCode()
 
     // Build the legacy storage manually with a mismatched wrappedNative:
-    // deployRouterContract always seeds NATIVE_GRAM, which migrate() accepts.
+    // deployRouterContract always seeds FeeTokens.native, which migrate() accepts.
     const owner = await blockchain.treasury('mismatchOwner')
     const legacyRMN = beginCell()
     rt.Ownable2Step.store(
@@ -117,7 +117,7 @@ describe('Router.cursing - migration from 1.6.x', () => {
       rt.Ownable2Step.create({ owner: owner.address, pendingOwner: null }),
       storageCell,
     )
-    storageCell.storeAddress(LINK_TOKEN) // wrappedNative: not the expected NATIVE_GRAM
+    storageCell.storeAddress(LINK_TOKEN) // wrappedNative: not the expected FeeTokens.native
     storageCell.storeDict(null) // onRamps
     storageCell.storeDict(null) // offRamps
     storageCell.storeRef(legacyRMN.endCell())

@@ -2,7 +2,7 @@ import { Address, beginCell, Cell, Sender, toNano } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
 import { ChainSelectors } from '../../utils/Selectors'
-import { NATIVE_GRAM } from '../../../testing/helpers/common/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 import { testSnakeData } from '../../utils/snakeData'
 import * as coverage from '../../coverage/coverage'
 import EVM_ADDRESS from '../../utils/evmAddress'
@@ -36,7 +36,7 @@ describe('OnRamp - generate message id', () => {
     receiver: EVM_ADDRESS,
     data: [],
     tokenAmounts: [],
-    feeToken: NATIVE_GRAM,
+    feeToken: FeeTokens.native,
     extraArgs: or.GenericExtraArgsV2.create({
       gasLimit: 100n,
       allowOutOfOrderExecution: true,

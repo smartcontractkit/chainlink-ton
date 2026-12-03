@@ -1,7 +1,7 @@
 import { toNano, Cell, beginCell, Builder, Slice } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import { NATIVE_GRAM } from '../../../testing/helpers/common/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 import * as coverage from '../../coverage/coverage'
 
 import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
@@ -92,7 +92,7 @@ describe.each(cases)(
       receiver: EVM_CC_ADDRESS,
       data: [],
       tokenAmounts: [],
-      feeToken: NATIVE_GRAM,
+      feeToken: FeeTokens.native,
       extraArgs: rt.GenericExtraArgsV2.create({
         gasLimit: 100n,
         allowOutOfOrderExecution: true,
@@ -159,7 +159,7 @@ describe.each(cases)(
                   ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001 &&
                 decoded.ccipSend.receiver.asCell().equals(EVM_ADDRESS.asCell()) &&
                 decoded.ccipSend.tokenAmounts.length === 0 &&
-                decoded.ccipSend.feeToken!.equals(NATIVE_GRAM)
+                decoded.ccipSend.feeToken!.equals(FeeTokens.native)
               )
             },
           })
@@ -226,7 +226,7 @@ describe.each(cases)(
             receiver: EVM_ADDRESS,
             data: [],
             tokenAmounts: [],
-            feeToken: NATIVE_GRAM,
+            feeToken: FeeTokens.native,
             extraArgs: rt.GenericExtraArgsV2.create({
               gasLimit: 100n,
               allowOutOfOrderExecution: true,
@@ -295,7 +295,7 @@ describe.each(cases)(
             receiver: EVM_CC_ADDRESS,
             data: [],
             tokenAmounts: [],
-            feeToken: NATIVE_GRAM,
+            feeToken: FeeTokens.native,
             extraArgs: rt.GenericExtraArgsV2.create({
               gasLimit: 100n,
               allowOutOfOrderExecution: true,
@@ -430,7 +430,7 @@ describe.each(cases)(
                   ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001 &&
                 decoded.msg.receiver.asCell().equals(EVM_CC_ADDRESS.asCell()) &&
                 decoded.msg.tokenAmounts.length === 0 &&
-                decoded.msg.feeToken!.equals(NATIVE_GRAM)
+                decoded.msg.feeToken!.equals(FeeTokens.native)
               )
             },
           })
@@ -498,7 +498,7 @@ describe.each(cases)(
                   ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001 &&
                 decoded.msg.receiver.asCell().equals(EVM_CC_ADDRESS.asCell()) &&
                 decoded.msg.tokenAmounts.length === 0 &&
-                decoded.msg.feeToken!.equals(NATIVE_GRAM)
+                decoded.msg.feeToken!.equals(FeeTokens.native)
               )
             },
           })
@@ -568,7 +568,7 @@ describe.each(cases)(
                   ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001 &&
                 decoded.ccipSend.receiver.asCell().equals(EVM_ADDRESS.asCell()) &&
                 decoded.ccipSend.tokenAmounts.length === 0 &&
-                decoded.ccipSend.feeToken!.equals(NATIVE_GRAM)
+                decoded.ccipSend.feeToken!.equals(FeeTokens.native)
               )
             },
           })
@@ -619,7 +619,7 @@ describe.each(cases)(
                   ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001 &&
                 decoded.msg.receiver.asCell().equals(EVM_CC_ADDRESS.asCell()) &&
                 decoded.msg.tokenAmounts.length === 0 &&
-                decoded.msg.feeToken!.equals(NATIVE_GRAM)
+                decoded.msg.feeToken!.equals(FeeTokens.native)
               )
             },
           })
@@ -674,7 +674,7 @@ describe.each(cases)(
                   ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001 &&
                 decoded.msg.receiver.asCell().equals(EVM_CC_ADDRESS.asCell()) &&
                 decoded.msg.tokenAmounts.length === 0 &&
-                decoded.msg.feeToken!.equals(NATIVE_GRAM)
+                decoded.msg.feeToken!.equals(FeeTokens.native)
               )
             },
           })

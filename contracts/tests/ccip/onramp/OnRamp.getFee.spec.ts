@@ -8,7 +8,7 @@ import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
 import { setup } from './OnRamp.Setup'
 import * as bouncer from '../../../testing/helpers/mock/Bouncer'
-import { NATIVE_GRAM } from '../../../testing/helpers/common/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 import { ChainFamilySelectors, ChainSelectors } from '../../utils/Selectors'
 import EVM_ADDRESS from '../../utils/evmAddress'
 
@@ -25,7 +25,7 @@ describe('OnRamp - Get Fee', () => {
     receiver: EVM_ADDRESS,
     data: [],
     tokenAmounts: [],
-    feeToken: NATIVE_GRAM,
+    feeToken: FeeTokens.native,
     extraArgs: or.GenericExtraArgsV2.create({
       gasLimit: 100n,
       allowOutOfOrderExecution: true,

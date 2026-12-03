@@ -9,7 +9,7 @@ import { setup, contractsCoverageConfig } from './Router.Setup'
 import EVM_ADDRESS from '../../utils/evmAddress'
 import { ChainSelectors } from '../../utils/Selectors'
 import { ccipSendCost, Costs } from '../../../testing/helpers/ccip/Router'
-import { NATIVE_GRAM } from '../../../testing/helpers/common/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 import { FeeQuoterSetup } from '../feequoter/FeeQuoterSetup'
 import * as bouncer from '../../../testing/helpers/mock/Bouncer'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
@@ -49,7 +49,7 @@ describe('Router.ccipSend', () => {
     receiver: EVM_ADDRESS,
     data: [],
     tokenAmounts: [],
-    feeToken: null, // defaults to NATIVE_GRAM
+    feeToken: null, // defaults to FeeTokens.native
     extraArgs: rt.GenericExtraArgsV2.create({ gasLimit: 100n, allowOutOfOrderExecution: true }),
   })
 
@@ -157,7 +157,7 @@ describe('Router.ccipSend', () => {
     })
   })
 
-  it('should default a null feeToken to NATIVE_GRAM when forwarding to the OnRamp', async () => {
+  it('should default a null feeToken to FeeTokens.native when forwarding to the OnRamp', async () => {
     const result = await router.sendRouterCCIPSend(sender.getSender(), ccipSendCost, msg)
 
     expect(result.transactions).toHaveTransaction({
@@ -168,7 +168,7 @@ describe('Router.ccipSend', () => {
       body(x) {
         if (!x) return false
         const decoded = or.OnRamp_Send.fromSlice(x.beginParse())
-        return decoded.msg.feeToken != null && decoded.msg.feeToken.equals(NATIVE_GRAM)
+        return decoded.msg.feeToken != null && decoded.msg.feeToken.equals(FeeTokens.native)
       },
     })
   })

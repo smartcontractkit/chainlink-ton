@@ -3,11 +3,8 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
 import { assertLog } from '../../Logs'
 import { LogTypes } from '../../../testing/helpers/ccip/Logs'
-import {
-  generateRandomContractId,
-  LINK_TOKEN,
-  NATIVE_GRAM,
-} from '../../../testing/helpers/common/utils'
+import { generateRandomContractId, LINK_TOKEN } from '../../../testing/helpers/common/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 import * as Decimals from '../../lib/pricing/Decimals'
 import { ContractCoverageConfig } from '../../coverage/coverage'
 
@@ -228,7 +225,7 @@ async function deployFeeQuoterInstance(
         gasPriceUpdates: [],
         tokenPriceUpdates: [
           fq.TokenPriceUpdate.create({
-            sourceToken: NATIVE_GRAM,
+            sourceToken: FeeTokens.native,
             usdPerToken: Decimals.TESTING_VALUES.tokenPrice.eth,
           }),
           fq.TokenPriceUpdate.create({
@@ -308,7 +305,7 @@ async function deployFeeQuoterInstance(
 
   {
     const result = await feeQuoter.sendFeeQuoterUpdateFeeTokens(deployer.getSender(), toNano('1'), {
-      add: new Map([[NATIVE_GRAM, fq.FeeToken.create({ premiumMultiplierWeiPerEth: 1n })]]),
+      add: new Map([[FeeTokens.native, fq.FeeToken.create({ premiumMultiplierWeiPerEth: 1n })]]),
       remove: [],
     })
     expect(result.transactions).toHaveTransaction({
@@ -544,7 +541,7 @@ export async function deployRouterContract(
       rt.Ownable2Step.create({ owner: owner.address, pendingOwner: null }),
       data,
     )
-    data.storeAddress(NATIVE_GRAM)
+    data.storeAddress(FeeTokens.native)
     data.storeDict(null)
     data.storeDict(null)
     data.storeRef(legacyRMN.endCell())

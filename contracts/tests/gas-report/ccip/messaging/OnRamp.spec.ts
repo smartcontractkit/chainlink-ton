@@ -6,7 +6,7 @@ import { Costs, createCursePolicy } from '../../../../testing/helpers/ccip/Route
 import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
 import * as deployable from '../../../../testing/helpers/lib/Deployable'
 import '@ton/test-utils'
-import { NATIVE_GRAM } from '../../../../testing/helpers/common/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 import { setupTestFeeQuoter } from '../../../ccip/helpers/SetUp'
 import {
   createExtraArgs,
@@ -172,7 +172,7 @@ describe('CCIP OnRamp Gas Estimation', () => {
       receiver: EVM_ADDRESS,
       data,
       tokenAmounts: [],
-      feeToken: NATIVE_GRAM,
+      feeToken: FeeTokens.native,
       extraArgs,
     })
   }

@@ -4,7 +4,8 @@ import { flattenTransaction } from '@ton/test-utils'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Cell, toNano, beginCell, Address } from '@ton/core'
 
-import { generateRandomContractId, NATIVE_GRAM } from '../../../testing/helpers/common/utils'
+import { generateRandomContractId } from '../../../testing/helpers/common/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import * as feeQuoter from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
@@ -83,7 +84,7 @@ export class FeeQuoterSetup {
 
   // Native TON
   static readonly NATIVE_TON: Token = {
-    token: NATIVE_GRAM,
+    token: FeeTokens.native,
     price: decimals.TESTING_VALUES.tokenPrice.ton,
   }
   // Generate random address from "sLINK"
@@ -102,7 +103,7 @@ export class FeeQuoterSetup {
   static readonly DEST_TOKENS: Token[] = [FeeQuoterSetup.DEST_LINK, FeeQuoterSetup.NATIVE_TON]
 
   //
-  // Note: the FeeQuoter only accepts NATIVE_GRAM (already in SOURCE_TOKENS) as a
+  // Note: the FeeQuoter only accepts FeeTokens.native (already in SOURCE_TOKENS) as a
   // fee token; LINK is priced for the USD→juels conversion but cannot pay fees.
   static readonly SOURCE_FEE_TOKENS: Token[] = [...FeeQuoterSetup.SOURCE_TOKENS]
 

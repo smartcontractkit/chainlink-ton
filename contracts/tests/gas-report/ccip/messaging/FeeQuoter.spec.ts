@@ -5,7 +5,7 @@ import { Costs, createCursePolicy } from '../../../../testing/helpers/ccip/Route
 import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
 import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
 import '@ton/test-utils'
-import { NATIVE_GRAM } from '../../../../testing/helpers/common/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 import { setupTestFeeQuoter } from '../../../ccip/helpers/SetUp'
 import { createExtraArgs, createPayloadBytes, HARD_MAX_DATA_BYTES } from './config'
 import { AddressBook, formatRow, GasReport, gasReportConfig } from '../../utils'
@@ -225,7 +225,7 @@ async function measureGetValidatedFee(
         receiver: EVM_ADDRESS,
         data: payload,
         tokenAmounts: [],
-        feeToken: NATIVE_GRAM,
+        feeToken: FeeTokens.native,
         extraArgs: rt.GenericExtraArgsV2.fromSlice(createExtraArgs().beginParse()),
       }),
     }),
