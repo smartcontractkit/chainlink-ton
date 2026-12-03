@@ -480,6 +480,7 @@ type OpPendingInfo struct {
 	OpPendingReceiver *address.Address `tlb:"addr"`
 	// The transaction logical time at which the pending op was executed.
 	// Used to reject late bounces from previous ops even when their bodies match.
+	// Zero when read from a contract that still returns opPendingBodyTruncated here.
 	OpPendingExecutionLt uint64 `tlb:"## 64"`
 }
 

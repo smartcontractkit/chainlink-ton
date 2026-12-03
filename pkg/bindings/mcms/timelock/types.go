@@ -400,6 +400,7 @@ type OpPendingInfo struct {
 	// The id of the currently pending operation (OperationBatch hash)
 	OpPendingID *tlbe.Uint256 `tlb:"."`
 	// The logical time of the transaction that executed the pending operation.
+	// Zero when read from a contract deployed before this field was introduced.
 	OpPendingExecutionLt uint64 `tlb:"## 64"`
 }
 

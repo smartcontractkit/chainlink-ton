@@ -1,6 +1,7 @@
 package timelock
 
 import (
+	"errors"
 	"fmt"
 	"math/big"
 
@@ -122,16 +123,26 @@ var GetOpPendingInfo = tvm.NewNoArgsGetter(tvm.NoArgsOpts[OpPendingInfo]{
 			return OpPendingInfo{}, fmt.Errorf("error getting Int(2) - opPendingID: %w", err)
 		}
 
-		opPendingExecutionLt, err := r.Int(3)
-		if err != nil {
-			return OpPendingInfo{}, fmt.Errorf("error getting Int(3) - opPendingExecutionLt: %w", err)
-		}
-
-		return OpPendingInfo{
+		info := OpPendingInfo{
 			ValidAfter:            validAfter.Uint64(),
 			OpFinalizationTimeout: uint32(opFinalizationTimeout.Uint64()),
 			OpPendingID:           tlbe.NewUint256(opPendingID),
-			OpPendingExecutionLt:  opPendingExecutionLt.Uint64(),
-		}, nil
+		}
+
+		// opPendingExecutionLt was appended after the original getter layout. Older
+		// contracts return the finalization dict in this slot (or omit it entirely),
+		// so only populate the timestamp when the fourth value is actually an integer.
+		// This keeps the latest type usable against both contract generations.
+		opPendingExecutionLt, err := r.Int(3)
+		switch {
+		case err == nil:
+			info.OpPendingExecutionLt = opPendingExecutionLt.Uint64()
+		case errors.Is(err, ton.ErrIncorrectResultType), errors.Is(err, ton.ErrResultIndexOutOfRange):
+			// Legacy layout: fourth value is opPendingCalls (dict) or absent.
+		default:
+			return OpPendingInfo{}, fmt.Errorf("error getting Int(3) - opPendingExecutionLt: %w", err)
+		}
+
+		return info, nil
 	}),
 })
