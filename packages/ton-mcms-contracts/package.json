@@ -4,6 +4,22 @@
   "private": true,
   "description": "TypeScript bindings for the Chainlink MCMS contracts on TON",
   "license": "MIT",
+  "sideEffects": false,
+  "exports": {
+    "./bindings/*": {
+      "import": {
+        "types": "./dist/esm/bindings/*.d.ts",
+        "default": "./dist/esm/bindings/*.js"
+      },
+      "require": {
+        "types": "./dist/cjs/bindings/*.d.ts",
+        "default": "./dist/cjs/bindings/*.js"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
   "peerDependencies": {
     "@ton/core": "^0.63.1"
   }

@@ -1,5 +1,5 @@
 import * as c from '@ton/core'
-import * as of from './bindings/OffRamp'
+import * as of from './bindings/OffRamp.js'
 
 /** The hash of a cell, as the big-endian integer the OffRamp compares it as. */
 function hashOf(cell: c.Cell): bigint {

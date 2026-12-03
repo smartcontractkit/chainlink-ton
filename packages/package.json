@@ -1,0 +1,15 @@
+{
+  "name": "ton-packages-tooling",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Lints the TypeScript packages in this directory. It is not part of the root yarn workspace, so the root resolutions (ajv, minimatch) do not apply to ESLint",
+  "scripts": {
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@typescript-eslint/parser": "^8.74.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-import": "^2.32.0",
+    "typescript": "^5.9.2"
+  }
+}

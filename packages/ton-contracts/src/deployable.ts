@@ -2,7 +2,7 @@ import * as c from "@ton/core";
 import {
   Deployable_NamespacedStorage,
   Namespace,
-} from "./bindings/lib/Deployable";
+} from "./bindings/lib/Deployable.js";
 
 /**
  * The code of Deployable, the contract that every contract at a derived address (a sender account,

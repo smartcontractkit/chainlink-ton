@@ -29,6 +29,10 @@ jobs:
         run: |
           pushd contracts
           nix develop .#contracts -c yarn typecheck:packages
+      - name: Lint the published packages' imports
+        run: |
+          pushd contracts
+          nix develop .#contracts -c yarn lint:packages
       - name: Run tests
         run: |
           pushd contracts

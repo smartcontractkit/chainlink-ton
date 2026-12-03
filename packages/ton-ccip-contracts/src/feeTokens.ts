@@ -1,4 +1,4 @@
-import { Router_FeeTokens as Generated } from './bindings/Router'
+import { Router_FeeTokens as Generated } from './bindings/Router.js'
 
 // The struct's tag (`$`) is not a fee token.
 const { $: _tag, ...defaults } = Generated.create({})

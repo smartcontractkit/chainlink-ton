@@ -5,6 +5,9 @@ const config: Config = {
   testEnvironment: '@ton/sandbox/jest-environment',
   // Published packages are consumed from source inside this workspace (see tsconfig `paths`).
   moduleNameMapper: {
+    // The packages write the extension Node ESM needs on their relative imports (`./x.js`), and the
+    // file is `x.ts`.
+    '^(\\.{1,2}/.*)\\.js$': '$1',
     '^@chainlink/(ton(?:-[a-z]+)*-contracts)$': '<rootDir>/../packages/$1/src/index',
     '^@chainlink/(ton(?:-[a-z]+)*-contracts)/(.*)$': '<rootDir>/../packages/$1/src/$2',
   },
