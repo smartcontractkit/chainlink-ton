@@ -1,7 +1,6 @@
 {
   "name": "@chainlink/ton-ccip-contracts",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-rc.1",
   "description": "TypeScript bindings and helpers for the Chainlink CCIP contracts on TON",
   "license": "BUSL-1.1",
   "sideEffects": false,
