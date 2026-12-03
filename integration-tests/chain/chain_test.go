@@ -262,6 +262,9 @@ func TestChain(t *testing.T) {
 		// The proof that the poller recovered is behavioral: it ingests every event
 		// emitted after the RPC became healthy. Had it permanently stalled on the
 		// first connection (the bug), it would never ingest anything.
+		// The emitter stops on the first send error, so poll it alongside ingestion:
+		// a failed emit fails the test with the emitter's error.
+		var emitterErr error
 		require.Eventually(t, func() bool {
 			logs, _, _, qerr := lp.NewQuery().
 				WithSource(emitter.ContractAddress()).
@@ -272,9 +275,14 @@ func TestChain(t *testing.T) {
 				return false
 			}
 			t.Logf("poller ingested %d/%d events", len(logs), targetCounter)
-			return len(logs) >= targetCounter
+			if len(logs) >= targetCounter {
+				return true
+			}
+			emitterErr = emitter.Err()
+			return emitterErr != nil
 		}, 120*time.Second, 2*time.Second,
 			"log poller never ingested the emitted events after the RPC recovered")
+		require.NoError(t, emitterErr, "event emitter failed")
 	})
 }
 
