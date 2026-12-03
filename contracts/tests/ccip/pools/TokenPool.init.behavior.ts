@@ -11,8 +11,8 @@ import {
   TokenPool_TransferDetails,
 } from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
 import { BurnMintTokenPool } from '@chainlink/ton-ccip-contracts/bindings/pool/BurnMintTokenPool'
-import { CCIPNamespace } from '../../../testing/helpers/ccip/NameSpace'
 import { TokenPoolBehaviorContext, releaseRequest } from './TokenPool.behavior'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
 
 type JettonWalletClient = {
   sendTransfer: (via: any, body: any) => Promise<{ transactions: any[] }>
@@ -68,7 +68,7 @@ export function runTokenPoolPreInitBehaviorTests(
           tokenArgs: null,
           replyTo: ctx.deployer.address,
           finalizationValue: toNano('0.01'),
-          onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+          onRampNamespaces: new Set([Namespaces.SenderAccount]),
           extra: null,
         },
       )

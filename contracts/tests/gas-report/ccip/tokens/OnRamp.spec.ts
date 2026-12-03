@@ -5,7 +5,6 @@ import '@ton/test-utils'
 import { NATIVE_GRAM } from '../../../../testing/helpers/common/utils'
 import { getValidatedFee } from '../../../../testing/helpers/ccip/ccipSend/fee'
 import { contractCode } from '../../../../testing/helpers/common/codeLoader'
-import { CCIPNamespace, deriveAddress } from '../../../../testing/helpers/ccip/NameSpace'
 import { FromBuffer } from '../../../../testing/helpers/ccip/CrossChainAddressCodec'
 import * as deployable from '../../../../testing/helpers/lib/Deployable'
 import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
@@ -28,6 +27,8 @@ import {
 } from '../messaging/config'
 import { deployTokenWithPool, POOL_KINDS, TokenWithPool } from './pools'
 import { onRampRetains } from '../onRampRetains'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
+import { deployable as deployableLib } from '@chainlink/ton-contracts'
 
 const DEST_CHAIN_SELECTOR = ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001
 const TOKEN_AMOUNT = toNano('5')
@@ -123,7 +124,7 @@ describe('CCIP OnRamp Token Transfer Gas Estimation', () => {
       remoteChainSelector: DEST_CHAIN_SELECTOR,
       remotePoolAddress: EVM_ADDRESS,
       remoteTokenAddress,
-      allowedDepositNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+      allowedDepositNamespaces: new Set([Namespaces.SenderAccount]),
       mints: [{ to: sender.address, amount: TOKEN_AMOUNT * 20n }],
     })
 
@@ -185,9 +186,9 @@ describe('CCIP OnRamp Token Transfer Gas Estimation', () => {
       SenderAccount: [senderAccount, 'ccip'],
       TokenAdminRegistry: [tokenAdminRegistry, 'registry'],
       TokenAdminRegistryEntry: [
-        deriveAddress(
+        deployableLib.deriveAddress(
           tokenAdminRegistry.address,
-          CCIPNamespace.TokenRegistry,
+          Namespaces.TokenRegistry,
           beginCell().storeAddress(token.minter.address),
           deployableCode,
         ),

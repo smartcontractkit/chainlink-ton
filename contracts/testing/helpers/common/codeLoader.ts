@@ -7,7 +7,7 @@ const BUILD_ROOT = process.env.CONTRACTS_BUILD_PATH
   : resolve(__dirname, '..', '..', '..', 'build')
 
 const codeCache = new Map<string, Cell>()
-const DEPLOYABLE_HASH = Buffer.from(
+export const DEPLOYABLE_HASH = Buffer.from(
   '61ef207c8cb9d963f1cca85894f3c279edcba27490c192f0be6c3be3f6a520fc',
   'hex',
 )

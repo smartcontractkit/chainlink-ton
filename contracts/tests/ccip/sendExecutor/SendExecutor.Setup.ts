@@ -2,12 +2,12 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Address, beginCell, toNano } from '@ton/core'
 
 import { generateRandomContractId } from '../../../testing/helpers/common/utils'
-import * as NameSpace from '../../../testing/helpers/ccip/NameSpace'
 
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import * as sx from '@chainlink/ton-ccip-contracts/bindings/CCIPSendExecutor'
 import * as dep from '../../../testing/helpers/lib/Deployable'
 import { deploySendExecutorCost } from '../../../testing/helpers/ccip/CCIPSendExecutor'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
 
 export async function setup(
   blockchain: Blockchain,
@@ -18,7 +18,7 @@ export async function setup(
   let data: dep.DeployableStorage = {
     owner: deployer.address,
     id: dep.builder.data.namespaced.encode({
-      namespace: NameSpace.CCIPNamespace.CCIPSendExecutor,
+      namespace: Namespaces.CCIPSendExecutor,
       id: beginCell().storeUint(generateRandomContractId(), 224),
     }),
   }

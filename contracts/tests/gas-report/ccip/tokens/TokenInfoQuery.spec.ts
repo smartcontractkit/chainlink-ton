@@ -5,10 +5,11 @@ import * as fs from 'fs'
 import * as path from 'path'
 
 import { contractCode } from '../../../../testing/helpers/common/codeLoader'
-import * as namespace from '../../../../testing/helpers/ccip/NameSpace'
 import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
 import { Costs } from '../../../../testing/helpers/ccip/TokenAdminRegistry'
 import * as tare from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistryEntry'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
+import { deployable } from '@chainlink/ton-contracts'
 
 // Token-info query cost for the CCIP read path, counting every transaction
 // triggered by the query (the requester's own wallet send is excluded). Writes
@@ -77,9 +78,9 @@ describe('TokenAdminRegistry token info query gas', () => {
     })
     entry = blockchain.openContract(
       tare.TokenAdminRegistryEntry.fromAddress(
-        namespace.deriveAddress(
+        deployable.deriveAddress(
           registry.address,
-          namespace.CCIPNamespace.TokenRegistry,
+          Namespaces.TokenRegistry,
           beginCell().storeAddress(token),
           deployableCode,
         ),

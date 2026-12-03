@@ -8,9 +8,9 @@ import { CellCodec } from '../common/wrapperUtils'
 
 import * as typeAndVersion from './versioning/TypeAndVersion'
 import * as deployable from './Deployable'
-import { CCIPNamespace } from '../ccip/NameSpace'
 import { Blockchain, SandboxContract } from '@ton/sandbox'
 import { Encoder, Builder } from '../common/utils/codec'
+import { Namespace } from '@chainlink/ton-contracts/bindings/lib/Deployable'
 
 export const FACILITY_NAME = 'link.chain.ton.lib.Deployable'
 export const FACILITY_ID = facilityId(crc32(FACILITY_NAME))
@@ -26,7 +26,7 @@ export type DeployableStorage = {
 }
 
 export type Namespaced = {
-  namespace: number
+  namespace: Namespace | number
   id: c.Builder
 }
 
@@ -222,7 +222,7 @@ export async function Deploy<T extends c.Contract, S, D>(
   blockchain: Blockchain,
   deployer: c.Sender,
   value: bigint,
-  namespace: CCIPNamespace,
+  namespace: Namespace,
   config: DeployableStorage,
   wrapper: Wrapper<T>,
   storage: S,

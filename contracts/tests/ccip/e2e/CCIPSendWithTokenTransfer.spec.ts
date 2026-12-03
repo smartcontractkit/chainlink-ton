@@ -35,7 +35,6 @@ import EVM_ADDRESS from '../../utils/evmAddress'
 import { ChainSelectors } from '../../utils/Selectors'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { FromBuffer } from '../../../testing/helpers/ccip/CrossChainAddressCodec'
-import { CCIPNamespace } from '../../../testing/helpers/ccip/NameSpace'
 
 // Destination-chain token address the pool returns from lockOrBurn. In production this
 // is configured on the pool via TokenPool_ApplyChainUpdates.

@@ -15,12 +15,12 @@ import { findTransactionRequired } from '@ton/test-utils'
 import * as da from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
 import { TransferNotificationForRecipient } from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
-import * as NameSpace from '../../../testing/helpers/ccip/NameSpace'
 import * as Deployable from '../../../testing/helpers/lib/Deployable'
 import {
   generateRandomContractId,
   generateRandomTonAddress,
 } from '../../../testing/helpers/common/utils'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
 
 describe('DepositAccount', () => {
   let blockchain: Blockchain
@@ -64,7 +64,7 @@ describe('DepositAccount', () => {
         {
           owner: owner(),
           id: Deployable.builder.data.namespaced.encode({
-            namespace: NameSpace.CCIPNamespace.DepositAccount,
+            namespace: Namespaces.ReceiverAccount,
             id: beginCell().storeAddress(recipient.address).storeAddress(token),
           }),
         },

@@ -7,9 +7,10 @@ import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import * as deposit from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
 import * as dep from '../../../testing/helpers/lib/Deployable'
-import * as NameSpace from '../../../testing/helpers/ccip/NameSpace'
 import { Costs } from '../../../testing/helpers/ccip/Router'
 import { setup, contractsCoverageConfig } from './Router.Setup'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
+import { deployable } from '@chainlink/ton-contracts'
 
 const getSenderAccountValue = Costs.getSenderAccount
 
@@ -55,9 +56,9 @@ describe('Router.getSenderAccount', () => {
     user: Address = sender.address,
     jetton: Address = token,
   ): Address =>
-    NameSpace.deriveAddress(
+    deployable.deriveAddress(
       router.address,
-      NameSpace.CCIPNamespace.SenderAccount,
+      Namespaces.SenderAccount,
       beginCell().storeAddress(user).storeAddress(jetton),
       deployableCode,
     )

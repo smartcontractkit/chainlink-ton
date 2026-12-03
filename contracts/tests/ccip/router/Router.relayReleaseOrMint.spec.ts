@@ -7,10 +7,11 @@ import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import * as deposit from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
 import * as dep from '../../../testing/helpers/lib/Deployable'
-import * as NameSpace from '../../../testing/helpers/ccip/NameSpace'
 import EVM_ADDRESS from '../../utils/evmAddress'
 import { ChainSelectors } from '../../utils/Selectors'
 import { setup, contractsCoverageConfig } from './Router.Setup'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
+import { deployable } from '@chainlink/ton-contracts'
 
 const relayValue = toNano('1')
 
@@ -59,9 +60,9 @@ describe('Router.relayReleaseOrMint', () => {
   // Router.receiverAccount: Deployable namespace DepositAccount, owner = Router,
   // id = (receiver, token).
   const receiverAccountFor = (user: Address = receiver.address, jetton: Address = token) =>
-    NameSpace.deriveAddress(
+    deployable.deriveAddress(
       router.address,
-      NameSpace.CCIPNamespace.DepositAccount,
+      Namespaces.ReceiverAccount,
       beginCell().storeAddress(user).storeAddress(jetton),
       deployableCode,
     )

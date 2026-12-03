@@ -45,7 +45,6 @@ export const PERMISSIONLESS_EXECUTION_THRESHOLD_SECONDS = BigInt(60)
 import * as CrossChainAddressCodec from '../../../testing/helpers/ccip/CrossChainAddressCodec'
 
 import * as CCIPLogs from '../../../testing/helpers/ccip/Logs'
-import * as NameSpace from '../../../testing/helpers/ccip/NameSpace'
 import generateMessageID, {
   getMetadataHash,
 } from '../../../testing/helpers/ccip/offramp/generateMessageID'
@@ -58,6 +57,8 @@ import {
   DEFAULT_MIN_TT_GASLIMIT,
   DEFAULT_TOKEN_DEST_GAS_AMOUNT,
 } from '../../../testing/helpers/ccip/OffRamp'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
+import { deployable as deployableLib } from '@chainlink/ton-contracts'
 
 export async function deployOffRampContract(
   blockchain: Blockchain,
@@ -717,7 +718,7 @@ export class OffRampTestSetup {
       .encode({
         owner: this.offRamp.address,
         id: deployable.builder.data.namespaced.encode({
-          namespace: NameSpace.CCIPNamespace.MerkleRoot,
+          namespace: Namespaces.MerkleRoot,
           id: getMerkleRootID(root.merkleRoot),
         }),
       })
@@ -848,7 +849,7 @@ export class OffRampWithTokenPoolTestSetup extends OffRampTestSetup {
       .encode({
         owner: this.offRamp.address,
         id: deployable.builder.data.namespaced.encode({
-          namespace: NameSpace.CCIPNamespace.ReceiveExecutor,
+          namespace: Namespaces.ReceiveExecutor,
           id: beginCell().storeUint(execId, 192),
         }),
       })
@@ -933,9 +934,9 @@ export class OffRampWithTokenPoolTestSetup extends OffRampTestSetup {
     if (!token) {
       return this.tokenRegistry.address
     }
-    return NameSpace.deriveAddress(
+    return deployableLib.deriveAddress(
       this.tokenAdminRegistry,
-      NameSpace.CCIPNamespace.TokenRegistry,
+      Namespaces.TokenRegistry,
       beginCell().storeAddress(token),
       this.code.deployable,
     )
@@ -1138,9 +1139,9 @@ export class OffRampWithTokenPoolTestSetup extends OffRampTestSetup {
    * The Router-owned deposit account where `token` released/minted for `receiver` is delivered.
    */
   receiverDepositAccount(receiver: Address = this.receiver.address, token: Address = this.token) {
-    return NameSpace.deriveAddress(
+    return deployableLib.deriveAddress(
       this.router.address,
-      NameSpace.CCIPNamespace.DepositAccount,
+      Namespaces.ReceiverAccount,
       beginCell().storeAddress(receiver).storeAddress(token),
       this.code.deployable,
     )

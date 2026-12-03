@@ -33,7 +33,6 @@ import {
   TokenPool_TokenTransferFeeConfig,
   TokenPool_TokenTransferFeeConfigArgs,
 } from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
-import { CCIPNamespace } from '../../../testing/helpers/ccip/NameSpace'
 import { CURSE_ROLE } from '../../../testing/helpers/ccip/Router'
 import { BurnMintTokenPool } from '@chainlink/ton-ccip-contracts/bindings/pool/BurnMintTokenPool'
 import { MockAdvancedPoolHooks } from '../../../testing/wrappers/ccip/MockAdvancedPoolHooks'
@@ -45,6 +44,7 @@ import {
 } from '@chainlink/ton-ccip-contracts/bindings/Router'
 import * as ownable2step from '../../../testing/helpers/lib/access/Ownable2Step'
 import { setTokenPoolBudget } from '../../utils/minValue'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
 
 export type TokenPoolBehaviorContext = {
   pool: SandboxContract<TokenPool>
@@ -214,7 +214,7 @@ export function runTokenPoolBehaviorTests(
               tokenArgs: null,
               replyTo: ctx.deployer.address,
               finalizationValue: lockOrBurnFinalization,
-              onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+              onRampNamespaces: new Set([Namespaces.SenderAccount]),
             })
           }
 
@@ -559,7 +559,7 @@ export function runTokenPoolBehaviorTests(
               tokenArgs: null,
               replyTo: ctx.deployer.address,
               finalizationValue: toNano('0.01'),
-              onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+              onRampNamespaces: new Set([Namespaces.SenderAccount]),
             },
           )
 
@@ -690,7 +690,7 @@ export function runTokenPoolBehaviorTests(
             tokenArgs: null,
             replyTo: ctx.deployer.address,
             finalizationValue: toNano('0.01'),
-            onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+            onRampNamespaces: new Set([Namespaces.SenderAccount]),
           },
         )
 

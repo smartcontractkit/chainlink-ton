@@ -1,12 +1,12 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import * as c from '@ton/core'
+import { deployable } from '@chainlink/ton-contracts'
 import {
   Deployable,
   Deployable_NamespacedStorage,
   Namespaces,
 } from '@chainlink/ton-contracts/bindings/lib/Deployable'
-import { CCIPNamespace, deriveAddress } from '../../../testing/helpers/ccip/NameSpace'
 
 const NAMESPACE_TOLK = path.resolve(__dirname, '../../../contracts/lib/deployable/namespace.tolk')
 
@@ -32,14 +32,6 @@ describe('Namespaces', () => {
       expect(generatedNamespaces[name]).toBe(BigInt(value))
     }
   })
-
-  it('has the values of the namespaces the test helpers derive addresses with', () => {
-    const helperValues = Object.values(CCIPNamespace)
-      .filter((value): value is number => typeof value === 'number')
-      .map(BigInt)
-
-    expect(helperValues.sort()).toEqual(Object.values(generatedNamespaces).sort())
-  })
 })
 
 describe('Deployable_NamespacedStorage', () => {
@@ -49,34 +41,34 @@ describe('Deployable_NamespacedStorage', () => {
     ['a ref', c.beginCell().storeUint(5, 16).storeRef(leaf)],
     ['two refs', c.beginCell().storeUint(5, 16).storeRef(leaf).storeRef(c.Cell.EMPTY)],
   ]
-  const namespaces = Object.entries(generatedNamespaces)
 
-  describe.each(namespaces)('namespace %s', (_name, namespace) => {
-    it.each(ids)('derives the address deriveAddress gives, for an id of %s', (_label, id) => {
+  // The layout of the data, written out: the owner, the 32-bit namespace and the id.
+  const dataOf = (namespace: bigint, id: c.Builder): c.Cell =>
+    c.beginCell().storeAddress(owner).storeUint(namespace, 32).storeBuilder(id).endCell()
+
+  describe.each(Object.entries(generatedNamespaces))('namespace %s', (_name, namespace) => {
+    it.each(ids)('stores the data layout, for an id of %s', (_label, id) => {
       const storage = Deployable_NamespacedStorage.toCell({
         $: 'DeployableInit',
         owner,
-        id: {
-          $: 'Namespaced',
-          namespace,
-          id: id.asSlice(),
-        },
+        id: { $: 'Namespaced', namespace, id: id.asSlice() },
       })
 
-      expect(
-        c
-          .contractAddress(0, { code, data: storage })
-          .equals(deriveAddress(owner, Number(namespace), id, code)),
-      ).toBe(true)
+      expect(storage.equals(dataOf(namespace, id))).toBe(true)
+    })
+
+    it.each(ids)('derives the address of that data, for an id of %s', (_label, id) => {
+      const expected = c.contractAddress(0, { code, data: dataOf(namespace, id) })
+
+      expect(deployable.deriveAddress(owner, namespace, id, code).equals(expected)).toBe(true)
     })
   })
 
   it.each(ids)('loads what it stores, for an id of %s', (_label, id) => {
-    const id_ = id.asSlice()
     const cell = Deployable_NamespacedStorage.toCell({
       $: 'DeployableInit',
       owner,
-      id: { $: 'Namespaced', namespace: Namespaces.SenderAccount, id: id_ },
+      id: { $: 'Namespaced', namespace: Namespaces.SenderAccount, id: id.asSlice() },
     })
 
     const loaded = Deployable_NamespacedStorage.fromSlice(cell.beginParse())
@@ -112,15 +104,48 @@ describe('Deployable_NamespacedStorage', () => {
       { $: 'DeployableInit', owner, id: namespaced },
       { overrideContractCode: code },
     ).address
-    const viaNamespacedStorage = c.contractAddress(0, {
-      code,
-      data: Deployable_NamespacedStorage.toCell({
-        $: 'DeployableInit',
-        owner,
-        id: { $: 'Namespaced', namespace: Namespaces.MerkleRoot, id: id.asSlice() },
-      }),
-    })
 
-    expect(viaStorage.equals(viaNamespacedStorage)).toBe(true)
+    expect(
+      viaStorage.equals(deployable.deriveAddress(owner, Namespaces.MerkleRoot, id, code)),
+    ).toBe(true)
+  })
+})
+
+describe('deriveDeployableAddress', () => {
+  const id = c.beginCell().storeUint(42, 64)
+
+  it('uses the pinned Deployable code unless given one', () => {
+    expect(
+      deployable
+        .deriveAddress(owner, Namespaces.SenderAccount, id)
+        .equals(deployable.deriveAddress(owner, Namespaces.SenderAccount, id, deployable.CODE)),
+    ).toBe(true)
+  })
+
+  it('depends on the code', () => {
+    expect(
+      deployable
+        .deriveAddress(owner, Namespaces.SenderAccount, id, code)
+        .equals(deployable.deriveAddress(owner, Namespaces.SenderAccount, id)),
+    ).toBe(false)
+  })
+
+  it('depends on the owner, the namespace and the id', () => {
+    const base = deployable.deriveAddress(owner, Namespaces.SenderAccount, id)
+    const other = new c.Address(0, Buffer.alloc(32, 8))
+
+    expect(deployable.deriveAddress(other, Namespaces.SenderAccount, id).equals(base)).toBe(false)
+    expect(deployable.deriveAddress(owner, Namespaces.MerkleRoot, id).equals(base)).toBe(false)
+    expect(
+      deployable
+        .deriveAddress(owner, Namespaces.SenderAccount, c.beginCell().storeUint(43, 64))
+        .equals(base),
+    ).toBe(false)
+  })
+
+  it('puts the contract in the given workchain', () => {
+    expect(deployable.deriveAddress(owner, Namespaces.SenderAccount, id, code, -1).workChain).toBe(
+      -1,
+    )
   })
 })

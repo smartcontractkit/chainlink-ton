@@ -48,8 +48,6 @@ import { MockAdvancedPoolHooks } from '../../../testing/wrappers/ccip/MockAdvanc
 import * as CrossChainAddressCodec from '../../../testing/helpers/ccip/CrossChainAddressCodec'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import * as bouncer from '../../../testing/helpers/mock/Bouncer'
-import { CCIPNamespace } from '../../../testing/helpers/ccip/NameSpace'
-import * as NameSpace from '../../../testing/helpers/ccip/NameSpace'
 import * as Deployable from '../../../testing/helpers/lib/Deployable'
 import {
   deliveryTo,
@@ -68,6 +66,7 @@ import { runTokenPoolMinValueBehaviorTests } from './TokenPool.minValue.behavior
 import { setTokenPoolSafetyFloor } from '../../utils/minValue'
 import { deriveSenderAccountAddress } from '../../../testing/helpers/ccip/SenderAccount'
 import * as da from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
 
 // The Bouncer test contract throws `0xFFFF`; the pool relays the raw bounce exit code.
 const BOUNCER_EXIT_CODE = 0xffffn
@@ -115,7 +114,7 @@ describe('BurnMintTokenPool', () => {
                 rateLimitAdmin: null,
                 feeAdmin: null,
               }),
-              allowedDepositNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+              allowedDepositNamespaces: new Set([Namespaces.SenderAccount]),
               jettonClient: JettonClient.create({
                 masterAddress: cctMinter.address,
                 jettonWalletCode: cctWalletCode,
@@ -535,7 +534,7 @@ describe('BurnMintTokenPool', () => {
         tokenArgs: null,
         replyTo: deployer.address,
         finalizationValue: toNano('0.01'),
-        onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+        onRampNamespaces: new Set([Namespaces.SenderAccount]),
       })
       const transferPayload = TokenPool_LockOrBurnForwardPayload.create({
         initiator: deployer.address,
@@ -681,7 +680,7 @@ describe('BurnMintTokenPool', () => {
             tokenArgs: null,
             replyTo: unauthorized.address,
             finalizationValue: toNano('0.01'),
-            onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+            onRampNamespaces: new Set([Namespaces.SenderAccount]),
           }),
         ),
       },
@@ -719,7 +718,7 @@ describe('BurnMintTokenPool', () => {
         tokenArgs: null,
         replyTo: unauthorized.address,
         finalizationValue: toNano('0.01'),
-        onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+        onRampNamespaces: new Set([Namespaces.SenderAccount]),
       })
       const admitted = await pool.sendTokenPoolLockOrBurn(deployer.getSender(), toNano('1'), {
         ...request,
@@ -825,7 +824,7 @@ describe('BurnMintTokenPool', () => {
       tokenArgs: null,
       replyTo: attacker.address,
       finalizationValue: toNano('0.01'),
-      onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+      onRampNamespaces: new Set([Namespaces.SenderAccount]),
     })
     const forwardPayload = TokenPool_LockOrBurnForwardPayload.create({
       initiator: attacker.address,
@@ -853,7 +852,7 @@ describe('BurnMintTokenPool', () => {
         {
           owner: deployer.address,
           id: Deployable.builder.data.namespaced.encode({
-            namespace: NameSpace.CCIPNamespace.SenderAccount,
+            namespace: Namespaces.SenderAccount,
             id: beginCell().storeAddress(attacker.address).storeAddress(cctMinter.address),
           }),
         },
@@ -1004,7 +1003,7 @@ describe('BurnMintTokenPool', () => {
         tokenArgs: null,
         replyTo: deployer.address,
         finalizationValue: toNano('0.01'),
-        onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+        onRampNamespaces: new Set([Namespaces.SenderAccount]),
       })
       const forwardPayload = TokenPool_LockOrBurnForwardPayload.create({
         initiator: deployer.address,
@@ -1166,7 +1165,7 @@ describe('BurnMintTokenPool', () => {
       tokenArgs: null,
       replyTo: deployer.address,
       finalizationValue: toNano('0.01'),
-      onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+      onRampNamespaces: new Set([Namespaces.SenderAccount]),
     })
 
     const result1 = await burnMintPool.sendTokenPoolLockOrBurn(
@@ -1317,7 +1316,7 @@ describe('BurnMintTokenPool', () => {
       tokenArgs: null,
       replyTo: executorBouncer.address,
       finalizationValue: toNano('0.01'),
-      onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+      onRampNamespaces: new Set([Namespaces.SenderAccount]),
     })
 
     const result = await burnMintPool.sendTokenPoolLockOrBurn(
@@ -1437,7 +1436,7 @@ describe('BurnMintTokenPool', () => {
         tokenArgs: null,
         replyTo: deployer.address,
         finalizationValue: toNano('0.01'),
-        onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+        onRampNamespaces: new Set([Namespaces.SenderAccount]),
       })
       const admitted = await pool.sendTokenPoolLockOrBurn(
         deployer.getSender(),

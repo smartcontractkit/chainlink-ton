@@ -1,6 +1,6 @@
 import { Address, beginCell, Cell } from '@ton/core'
-
-import * as NameSpace from './NameSpace'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
+import { deployable } from '@chainlink/ton-contracts'
 
 /// Derives the Router-owned SenderAccount address for (user, token), matching
 /// `Router.senderAccountAddress` and the pool's `deriveDepositAccount` deposit auth.
@@ -11,9 +11,9 @@ export function deriveSenderAccountAddress(opts: {
   token: Address
   deployableCode: Cell
 }): Address {
-  return NameSpace.deriveAddress(
+  return deployable.deriveAddress(
     opts.router,
-    NameSpace.CCIPNamespace.SenderAccount,
+    Namespaces.SenderAccount,
     beginCell().storeAddress(opts.user).storeAddress(opts.token),
     opts.deployableCode,
   )

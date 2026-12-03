@@ -72,9 +72,8 @@ import { runTokenPoolCcvFeesBehaviorTests } from './TokenPool.ccvFees.behavior'
 import { deriveSenderAccountAddress } from '../../../testing/helpers/ccip/SenderAccount'
 import { ZERO_ADDRESS } from '../../../testing/helpers/common/utils'
 import * as da from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
-import { CCIPNamespace } from '../../../testing/helpers/ccip/NameSpace'
-import * as NameSpace from '../../../testing/helpers/ccip/NameSpace'
 import * as Deployable from '../../../testing/helpers/lib/Deployable'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
 
 // `LockReleaseLockBoxTokenPool_Error.LockBoxDepositFailed`. The pool relays it as a failure code
 // instead of throwing it, so it is intentionally absent from the generated `Errors` map.
@@ -119,7 +118,7 @@ describe('LockReleaseLockboxTokenPool', () => {
             rateLimitAdmin: null,
             feeAdmin: null,
           }),
-          allowedDepositNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+          allowedDepositNamespaces: new Set([Namespaces.SenderAccount]),
           jettonClient: JettonClient.create({
             masterAddress: jettonMinter.address,
             jettonWalletCode,
@@ -332,7 +331,7 @@ describe('LockReleaseLockboxTokenPool', () => {
       requestedFinalityConfig: 0n,
       tokenArgs: null,
       replyTo: deployer.address,
-      onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+      onRampNamespaces: new Set([Namespaces.SenderAccount]),
       finalizationValue: toNano('0.01'),
     })
     const forwardPayload = TokenPool_LockOrBurnForwardPayload.create({
@@ -567,7 +566,7 @@ describe('LockReleaseLockboxTokenPool', () => {
         requestedFinalityConfig: 0n,
         tokenArgs: null,
         replyTo: deployer.address,
-        onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+        onRampNamespaces: new Set([Namespaces.SenderAccount]),
         finalizationValue: toNano('0.01'),
       })
       const transferPayload = TokenPool_LockOrBurnForwardPayload.create({
@@ -928,7 +927,7 @@ describe('LockReleaseLockboxTokenPool', () => {
         requestedFinalityConfig: 0n,
         tokenArgs: null,
         replyTo: deployer.address,
-        onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+        onRampNamespaces: new Set([Namespaces.SenderAccount]),
         finalizationValue: toNano('0.01'),
       })
 
@@ -1070,7 +1069,7 @@ describe('LockReleaseLockboxTokenPool', () => {
         requestedFinalityConfig: 0n,
         tokenArgs: null,
         replyTo: deployer.address,
-        onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+        onRampNamespaces: new Set([Namespaces.SenderAccount]),
         finalizationValue: toNano('0.01'),
       })
       const operation = TokenPool_LockOrBurnForwardPayload.create({
@@ -1538,7 +1537,7 @@ describe('LockReleaseLockboxTokenPool', () => {
           requestedFinalityConfig: 0n,
           tokenArgs: null,
           replyTo: deployer.address,
-          onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+          onRampNamespaces: new Set([Namespaces.SenderAccount]),
           finalizationValue: toNano('0.01'),
         })
         const admitted = await pool.sendTokenPoolLockOrBurn(
@@ -1734,7 +1733,7 @@ describe('LockReleaseLockboxTokenPool', () => {
         requestedFinalityConfig: 0n,
         tokenArgs: null,
         replyTo: attacker.address,
-        onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+        onRampNamespaces: new Set([Namespaces.SenderAccount]),
         finalizationValue: toNano('0.01'),
       })
       const forwardPayload = TokenPool_LockOrBurnForwardPayload.create({
@@ -1763,7 +1762,7 @@ describe('LockReleaseLockboxTokenPool', () => {
           {
             owner: deployer.address,
             id: Deployable.builder.data.namespaced.encode({
-              namespace: NameSpace.CCIPNamespace.SenderAccount,
+              namespace: Namespaces.SenderAccount,
               id: beginCell().storeAddress(attacker.address).storeAddress(jettonMinter.address),
             }),
           },
@@ -1969,7 +1968,7 @@ describe('LockReleaseLockboxTokenPool', () => {
           requestedFinalityConfig: 0n,
           tokenArgs: null,
           replyTo: deployer.address,
-          onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+          onRampNamespaces: new Set([Namespaces.SenderAccount]),
           finalizationValue: toNano('0.01'),
           extra: TokenPool_LockOrBurnExtra.create({
             sendExcessesTo: recipient.address,

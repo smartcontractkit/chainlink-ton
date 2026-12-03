@@ -17,11 +17,11 @@ import {
   TransferNotificationForRecipient,
 } from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
 import { setTokenPoolSafetyFloor } from '../../utils/minValue'
-import { CCIPNamespace } from '../../../testing/helpers/ccip/NameSpace'
 import * as da from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
 import { deriveSenderAccountAddress } from '../../../testing/helpers/ccip/SenderAccount'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { deliveryTo, releaseRequest, TokenPoolBehaviorContext } from './TokenPool.behavior'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
 
 const INSUFFICIENT_MESSAGE_VALUE = 51725n // TokenPool_Error.InsufficientMessageValue
 
@@ -140,7 +140,7 @@ export function runTokenPoolContinuationBehaviorTests(
           tokenArgs: null,
           replyTo: ctx.deployer.address,
           finalizationValue: toNano('0.01'),
-          onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+          onRampNamespaces: new Set([Namespaces.SenderAccount]),
         },
       )
       const withdraw = findTransactionRequired(admitted.transactions, {
