@@ -9,7 +9,7 @@ import { assertLog } from '../../Logs'
 import { ChainSelectors } from '../../utils/Selectors'
 import { snakeData, testSnakeData } from '../../utils/snakeData'
 import { sendMessageAsync, captureAccountChanges } from '../../utils/sendInternalMessage'
-import generateMessageID from '../../../testing/helpers/ccip/offramp/generateMessageID'
+import { any2tvm } from '@chainlink/ton-ccip-contracts'
 
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import * as ocr from '../../../testing/helpers/lib/ocr/MultiOCR3Base'
@@ -130,7 +130,7 @@ describe('OffRamp - Execute', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const differentRootBytes = generateMessageID(differentMessage, metadataHash)
+      const differentRootBytes = any2tvm.messageId(differentMessage, metadataHash)
       const differentRoot = setup.createMerkleRoot(1n, 1n, differentRootBytes)
 
       // Setup configurations
@@ -188,7 +188,7 @@ describe('OffRamp - Execute', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const rootBytes = generateMessageID(message, metadataHash)
+      const rootBytes = any2tvm.messageId(message, metadataHash)
       const root = setup.createMerkleRoot(1n, 1n, rootBytes)
 
       // Setup configurations
@@ -439,7 +439,7 @@ describe('OffRamp - Execute', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const rootBytes = generateMessageID(message, metadataHash)
+      const rootBytes = any2tvm.messageId(message, metadataHash)
       const root = setup.createMerkleRoot(1n, 1n, rootBytes)
       await setup.commitReport([root])
 
@@ -461,7 +461,7 @@ describe('OffRamp - Execute', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const rootBytes = generateMessageID(message, metadataHash)
+      const rootBytes = any2tvm.messageId(message, metadataHash)
       const root = setup.createMerkleRoot(1n, 1n, rootBytes)
       await setup.commitReport([root])
 
@@ -510,7 +510,7 @@ describe('OffRamp - Execute', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const rootBytes = generateMessageID(message, metadataHash)
+      const rootBytes = any2tvm.messageId(message, metadataHash)
       const root = setup.createMerkleRoot(1n, 1n, rootBytes)
       await setup.commitReport([root])
 
@@ -916,7 +916,7 @@ describe('OffRamp - Execute', () => {
       await setup.executeReport(setup.createExecuteReport([message]))
 
       // The OffRamp's ReceiveExecutionID: the source chain, then the message ID's top 128 bits.
-      const messageId = generateMessageID(
+      const messageId = any2tvm.messageId(
         message,
         s.getDefaultMetadataHash(message.header.sourceChainSelector),
       )
@@ -966,7 +966,7 @@ describe('OffRamp - Execute', () => {
       )
 
       const messageIdSlice = beginCell()
-        .storeUint(generateMessageID(message, metadataHash), 256)
+        .storeUint(any2tvm.messageId(message, metadataHash), 256)
         .asSlice()
       const execId = messageIdSlice.loadUintBig(192)
 
@@ -1616,8 +1616,8 @@ describe('OffRamp - Execute', () => {
       )
 
       // Generate message IDs
-      const messageId1 = generateMessageID(message1, metadataHash)
-      const messageId2 = generateMessageID(message2, metadataHash)
+      const messageId1 = any2tvm.messageId(message1, metadataHash)
+      const messageId2 = any2tvm.messageId(message2, metadataHash)
 
       // Create merkle tree with both messages
       const merkleHelper = new MerkleHelper()
@@ -1679,8 +1679,8 @@ describe('OffRamp - Execute', () => {
       )
 
       // Generate message IDs
-      const messageId1 = generateMessageID(message1, metadataHash)
-      const messageId2 = generateMessageID(message2, metadataHash)
+      const messageId1 = any2tvm.messageId(message1, metadataHash)
+      const messageId2 = any2tvm.messageId(message2, metadataHash)
 
       // Create merkle tree with both messages
       const merkleHelper = new MerkleHelper()
@@ -1742,8 +1742,8 @@ describe('OffRamp - Execute', () => {
       )
 
       // Generate message IDs
-      const messageId1 = generateMessageID(message1, metadataHash)
-      const messageId2 = generateMessageID(message2, metadataHash)
+      const messageId1 = any2tvm.messageId(message1, metadataHash)
+      const messageId2 = any2tvm.messageId(message2, metadataHash)
 
       // Create merkle tree with both messages - IMPORTANT: We create it once and reuse for both proofs
       const merkleHelper = new MerkleHelper()
@@ -1842,8 +1842,8 @@ describe('OffRamp - Execute', () => {
       )
 
       // Generate message IDs
-      const messageId1 = generateMessageID(message1, metadataHash)
-      const messageId2 = generateMessageID(message2, metadataHash)
+      const messageId1 = any2tvm.messageId(message1, metadataHash)
+      const messageId2 = any2tvm.messageId(message2, metadataHash)
 
       // Create merkle tree with both messages
       const merkleHelper = new MerkleHelper()
@@ -1914,9 +1914,9 @@ describe('OffRamp - Execute', () => {
       )
 
       // Generate message IDs
-      const messageId1 = generateMessageID(message1, metadataHash)
-      const messageId2 = generateMessageID(message2, metadataHash)
-      const messageId3 = generateMessageID(message3, metadataHash)
+      const messageId1 = any2tvm.messageId(message1, metadataHash)
+      const messageId2 = any2tvm.messageId(message2, metadataHash)
+      const messageId3 = any2tvm.messageId(message3, metadataHash)
 
       // Create merkle tree with all three messages
       const merkleHelper = new MerkleHelper()
@@ -1985,7 +1985,7 @@ describe('OffRamp - Execute', () => {
       )
 
       // Generate message IDs for all messages
-      const messageIds = messages.map((msg) => generateMessageID(msg, metadataHash))
+      const messageIds = messages.map((msg) => any2tvm.messageId(msg, metadataHash))
 
       // Create merkle tree with all five messages
       const merkleHelper = new MerkleHelper()
@@ -2056,7 +2056,7 @@ describe('OffRamp - Execute', () => {
       )
 
       // Generate message IDs for all messages
-      const messageIds = messages.map((msg) => generateMessageID(msg, metadataHash))
+      const messageIds = messages.map((msg) => any2tvm.messageId(msg, metadataHash))
 
       // Create merkle tree with all five messages
       const merkleHelper = new MerkleHelper()

@@ -4,7 +4,7 @@ import { Blockchain } from '@ton/sandbox'
 import { generateMockTonAddress, bigIntToBuffer } from '../../../testing/helpers/common/utils'
 import * as coverage from '../../coverage/coverage'
 import { ChainSelectors } from '../../utils/Selectors'
-import generateMessageID from '../../../testing/helpers/ccip/offramp/generateMessageID'
+import { any2tvm } from '@chainlink/ton-ccip-contracts'
 
 import * as ocr from '../../../testing/helpers/lib/ocr/MultiOCR3Base'
 import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
@@ -79,7 +79,7 @@ describe('OffRamp - Commit and OCR3 validations', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const root = setup.createMerkleRoot(1n, 1n, generateMessageID(message, metadataHash))
+      const root = setup.createMerkleRoot(1n, 1n, any2tvm.messageId(message, metadataHash))
       await setup.setupOCRConfig()
       await setup.setupSourceChainConfig()
 
@@ -99,7 +99,7 @@ describe('OffRamp - Commit and OCR3 validations', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const root = setup.createMerkleRoot(1n, 1n, generateMessageID(message, metadataHash))
+      const root = setup.createMerkleRoot(1n, 1n, any2tvm.messageId(message, metadataHash))
       await setup.setupOCRConfig()
       await setup.setupSourceChainConfig()
 
@@ -130,7 +130,7 @@ describe('OffRamp - Commit and OCR3 validations', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const root = setup.createMerkleRoot(1n, 1n, generateMessageID(message, metadataHash))
+      const root = setup.createMerkleRoot(1n, 1n, any2tvm.messageId(message, metadataHash))
       await setup.setupOCRConfig()
       await setup.setupSourceChainConfig()
 
@@ -188,7 +188,7 @@ describe('OffRamp - Commit and OCR3 validations', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const rootBytes = generateMessageID(message, metadataHash)
+      const rootBytes = any2tvm.messageId(message, metadataHash)
       const root = setup.createMerkleRoot(1n, 1n, rootBytes)
 
       await setup.setupOCRConfig()
@@ -247,7 +247,7 @@ describe('OffRamp - Commit and OCR3 validations', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const rootBytes = generateMessageID(message, metadataHash)
+      const rootBytes = any2tvm.messageId(message, metadataHash)
       const root = setup.createMerkleRoot(1n, 1n, rootBytes)
 
       await setup.setupOCRConfig()
@@ -306,7 +306,7 @@ describe('OffRamp - Commit and OCR3 validations', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const rootBytes = generateMessageID(message, metadataHash)
+      const rootBytes = any2tvm.messageId(message, metadataHash)
 
       // Create root with wrong onRamp address
       const wrongOnRampAddress = 0x222222c891c5d4e6ad68064ae45d43146d4f9f3an
@@ -353,7 +353,7 @@ describe('OffRamp - Commit and OCR3 validations', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const rootBytes = generateMessageID(message, metadataHash)
+      const rootBytes = any2tvm.messageId(message, metadataHash)
       const root = setup.createMerkleRoot(1n, 1n, rootBytes)
 
       await setup.setupOCRConfig()
@@ -374,7 +374,7 @@ describe('OffRamp - Commit and OCR3 validations', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const rootBytes = generateMessageID(message, metadataHash)
+      const rootBytes = any2tvm.messageId(message, metadataHash)
       const root1 = setup.createMerkleRoot(1n, 1n, rootBytes)
       const root2 = setup.createMerkleRoot(2n, 2n, rootBytes)
 
@@ -396,7 +396,7 @@ describe('OffRamp - Commit and OCR3 validations', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const rootBytes = generateMessageID(message, metadataHash)
+      const rootBytes = any2tvm.messageId(message, metadataHash)
       const root = setup.createMerkleRoot(1n, 1n, rootBytes)
 
       await setup.setupOCRConfig()
@@ -444,7 +444,7 @@ describe('OffRamp - Commit and OCR3 validations', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const rootBytes = generateMessageID(message, metadataHash)
+      const rootBytes = any2tvm.messageId(message, metadataHash)
 
       // Commit with more than 64 messages should fail
       const root = setup.createMerkleRoot(1n, 65n, rootBytes)
@@ -470,8 +470,8 @@ describe('OffRamp - Commit and OCR3 validations', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const root1Bytes = generateMessageID(message1, metadataHash)
-      const root2Bytes = generateMessageID(message2, metadataHash)
+      const root1Bytes = any2tvm.messageId(message1, metadataHash)
+      const root2Bytes = any2tvm.messageId(message2, metadataHash)
 
       const root1 = setup.createMerkleRoot(1n, 1n, root1Bytes)
       const root2 = setup.createMerkleRoot(2n, 2n, root2Bytes)
@@ -538,7 +538,7 @@ describe('OffRamp - Commit and OCR3 validations', () => {
     const metadataHash = s.getDefaultMetadataHash(
       ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
     )
-    const rootBytes = generateMessageID(message, metadataHash)
+    const rootBytes = any2tvm.messageId(message, metadataHash)
     const root = setup.createMerkleRoot(1n, 1n, rootBytes)
 
     // Create price updates
@@ -598,7 +598,7 @@ describe('OffRamp - Commit and OCR3 validations', () => {
     const metadataHash = s.getDefaultMetadataHash(
       ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
     )
-    const root1Bytes = generateMessageID(message1, metadataHash)
+    const root1Bytes = any2tvm.messageId(message1, metadataHash)
     const root1 = setup.createMerkleRoot(1n, 10n, root1Bytes)
 
     await setup.commitReport([root1])
@@ -611,7 +611,7 @@ describe('OffRamp - Commit and OCR3 validations', () => {
 
     // Try to commit with minSeqNr smaller than current (should fail)
     const message2 = setup.createTestMessage(5n, 5n)
-    const root2Bytes = generateMessageID(message2, metadataHash)
+    const root2Bytes = any2tvm.messageId(message2, metadataHash)
     const root2 = setup.createMerkleRoot(5n, 15n, root2Bytes) // minSeqNr=5 < 11
 
     await setup.commitReport(
@@ -632,7 +632,7 @@ describe('OffRamp - Commit and OCR3 validations', () => {
     const metadataHash = s.getDefaultMetadataHash(
       ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
     )
-    const rootBytes = generateMessageID(message, metadataHash)
+    const rootBytes = any2tvm.messageId(message, metadataHash)
 
     // Create root with minSeqNr > maxSeqNr
     const root = setup.createMerkleRoot(10n, 5n, rootBytes) // minSeqNr=10 > maxSeqNr=5
@@ -707,7 +707,7 @@ describe('OffRamp - Commit and OCR3 validations', () => {
     const metadataHash = s.getDefaultMetadataHash(
       ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
     )
-    const rootBytes = generateMessageID(message, metadataHash)
+    const rootBytes = any2tvm.messageId(message, metadataHash)
     const root = setup.createMerkleRoot(1n, 1n, rootBytes)
 
     await setup.setupSourceChainConfig()
@@ -725,7 +725,7 @@ describe('OffRamp - Commit and OCR3 validations', () => {
     const metadataHash = s.getDefaultMetadataHash(
       ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
     )
-    const root1Bytes = generateMessageID(message1, metadataHash)
+    const root1Bytes = any2tvm.messageId(message1, metadataHash)
     const root1 = setup.createMerkleRoot(1n, 5n, root1Bytes) // maxSeqNr = 5
 
     await setup.commitReport([root1])
@@ -738,7 +738,7 @@ describe('OffRamp - Commit and OCR3 validations', () => {
 
     // Second commit with minSeqNr=6, maxSeqNr=10
     const message2 = setup.createTestMessage(6n, 6n)
-    const root2Bytes = generateMessageID(message2, metadataHash)
+    const root2Bytes = any2tvm.messageId(message2, metadataHash)
     const root2 = setup.createMerkleRoot(6n, 10n, root2Bytes) // maxSeqNr = 10
 
     await setup.commitReport([root2])
@@ -761,7 +761,7 @@ describe('OffRamp - Commit and OCR3 validations', () => {
     const metadataHash = s.getDefaultMetadataHash(
       ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
     )
-    const rootBytes = generateMessageID(message, metadataHash)
+    const rootBytes = any2tvm.messageId(message, metadataHash)
     const root = setup.createMerkleRoot(1n, 10n, rootBytes)
 
     const value = toNano('1')

@@ -35,9 +35,7 @@ export const PERMISSIONLESS_EXECUTION_THRESHOLD_SECONDS = BigInt(60)
 import * as CrossChainAddressCodec from '../../../testing/helpers/ccip/CrossChainAddressCodec'
 
 import * as CCIPLogs from '../../../testing/helpers/ccip/Logs'
-import generateMessageID, {
-  getMetadataHash,
-} from '../../../testing/helpers/ccip/offramp/generateMessageID'
+import { any2tvm } from '@chainlink/ton-ccip-contracts'
 import { MerkleHelper } from '../../lib/merkle_proof/helpers/MerkleMultiProofHelper'
 import { assertLog } from '../../Logs'
 import {
@@ -172,7 +170,11 @@ export function getMerkleRootID(root: bigint) {
 }
 
 export function getDefaultMetadataHash(sourceChainSelector: bigint): bigint {
-  return getMetadataHash(sourceChainSelector, ChainSelectors.testnet.ton, EVM_ONRAMP_ADDRESS_TEST)
+  return any2tvm.metadataHash(
+    sourceChainSelector,
+    ChainSelectors.testnet.ton,
+    EVM_ONRAMP_ADDRESS_TEST,
+  )
 }
 
 export const EVM_SENDER_ADDRESS_TEST = beginCell()
@@ -694,7 +696,7 @@ export class OffRampTestSetup {
 
   async setupAndCommitMessage(message: of.Any2TVMRampMessage) {
     const metadataHash = getDefaultMetadataHash(this.SOURCE_CHAIN_SELECTOR)
-    const rootBytes = generateMessageID(message, metadataHash)
+    const rootBytes = any2tvm.messageId(message, metadataHash)
     const root = this.createMerkleRoot(1n, 1n, rootBytes)
 
     await this.setupOCRConfigs()
@@ -814,7 +816,7 @@ export class OffRampWithTokenPoolTestSetup extends OffRampTestSetup {
    * the OffRamp's `getOwnedReceiveExecutorContractId` + `getReceiverExecutorDeployAddress`.
    */
   receiveExecutorAddress(message: of.Any2TVMRampMessage, metadataHash?: bigint): Address {
-    const messageId = generateMessageID(message, metadataHash ?? this.getDefaultMetadataHash())
+    const messageId = any2tvm.messageId(message, metadataHash ?? this.getDefaultMetadataHash())
     const messageIdSlice = beginCell().storeUint(messageId, 256).asSlice()
     const execId = beginCell()
       .storeUint(message.header.sourceChainSelector, 64)
@@ -1222,7 +1224,7 @@ export function generateMerkleRootBytes(
   metadataHash: bigint,
 ): bigint {
   let hashedMessages = messages.map((msg) => {
-    return generateMessageID(msg, metadataHash)
+    return any2tvm.messageId(msg, metadataHash)
   })
 
   let merkleHelper: MerkleHelper = new MerkleHelper()

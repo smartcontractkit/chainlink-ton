@@ -7,7 +7,7 @@ import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
 import { Costs } from '../../../../testing/helpers/ccip/OffRamp'
 import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import * as tp from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
-import generateMessageID from '../../../../testing/helpers/ccip/offramp/generateMessageID'
+import { any2tvm } from '@chainlink/ton-ccip-contracts'
 import {
   getDefaultMetadataHash,
   OffRampWithTokenPoolTestSetup,
@@ -106,7 +106,7 @@ describe('CCIP OffRamp Token Transfer Gas Estimation', () => {
     const root = setup.createMerkleRoot(
       message.header.sequenceNumber,
       message.header.sequenceNumber,
-      generateMessageID(message, getDefaultMetadataHash(setup.SOURCE_CHAIN_SELECTOR)),
+      any2tvm.messageId(message, getDefaultMetadataHash(setup.SOURCE_CHAIN_SELECTOR)),
     )
     await setup.commitReport([root], Costs.commit(true, false), reportSequence++)
 

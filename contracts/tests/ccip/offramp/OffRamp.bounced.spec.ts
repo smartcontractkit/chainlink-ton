@@ -15,7 +15,7 @@ import {
 import { sendBouncedMessage } from '../../utils/sendInternalMessage'
 import { TolkError } from '../../utils/tvmErrors'
 import { ChainSelectors } from '../../utils/Selectors'
-import generateMessageID from '../../../testing/helpers/ccip/offramp/generateMessageID'
+import { any2tvm } from '@chainlink/ton-ccip-contracts'
 
 import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
 import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
@@ -75,7 +75,7 @@ describe('OffRamp - Commit and Execute', () => {
       const metadataHash = getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const rootBytes = generateMessageID(message, metadataHash)
+      const rootBytes = any2tvm.messageId(message, metadataHash)
       const root = setup.createMerkleRoot(1n, 1n, rootBytes)
 
       await setup.commitReport([root])
@@ -129,7 +129,7 @@ describe('OffRamp - Commit and Execute', () => {
       // Try committing the same root twice. This should normally never happen because the seqNr
       // would not match, but we can intentionally build a commit report with correct seqNr
       const message1 = setup.createTestMessage(1n, 1n, setup.receiver.address)
-      const rootBytes = generateMessageID(
+      const rootBytes = any2tvm.messageId(
         message1,
         getDefaultMetadataHash(ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001),
       )
@@ -188,7 +188,7 @@ describe('OffRamp - Commit and Execute', () => {
           },
         )
         const message = setup.createTestMessage(1n, 1n, setup.receiver.address)
-        const rootBytes = generateMessageID(
+        const rootBytes = any2tvm.messageId(
           message,
           getDefaultMetadataHash(ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001),
         )
