@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "TypeScript bindings for the Chainlink MCMS contracts on TON",
-  "license": "MIT",
+  "license": "BUSL-1.1",
   "sideEffects": false,
   "exports": {
     "./bindings/*": {
