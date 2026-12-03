@@ -147,6 +147,10 @@ fun onBouncedMessage(in: InMessageBounced) {
             val this = CCIPSendExecutor<CCIPSendExecutor_State_TokenPool_LockOrBurn>.load();
             this.onLockOrBurnRequestBounced(rich.exitCode);
         }
+        OnRamp_ExecutorRequestsWithdraw => {
+            val this = CCIPSendExecutor<CCIPSendExecutor_State_TokenPool_Withdraw>.load();
+            this.onWithdrawRequestBounced(rich.exitCode);
+        }
     }
 }
 
@@ -359,7 +363,7 @@ fun CCIPSendExecutor<CCIPSendExecutor_State_TokenPool_LockOrBurn>.onConfirmLockO
     val tokenAmount = ccipSend.tokenAmounts.iter().next();
 
     val sendMsg = createMessage({
-        bounce: BounceMode.Only256BitsOfBody,
+        bounce: BounceMode.RichBounce,
         value: 0,
         dest: self.addresses.load().onramp,
         body: OnRamp_ExecutorRequestsWithdraw {
@@ -445,6 +449,12 @@ fun CCIPSendExecutor<CCIPSendExecutor_State_TokenRegistryAccess>.onGetTokenInfoB
 /// OnRamp rejected the lock-or-burn request (authorization or destination chain lookup), so
 /// nothing reached the Router or the pool. Forward OnRamp's exit code and refund the reserved fee.
 fun CCIPSendExecutor<CCIPSendExecutor_State_TokenPool_LockOrBurn>.onLockOrBurnRequestBounced(self, errorCode: int32) {
+    self.exitWithError(errorCode, self.state.load().chargedFee.feeTokenAmount);
+}
+
+/// OnRamp rejected the withdraw request (e.g. its action phase failed), so the withdrawal never
+/// reached the Router or the pool. Forward OnRamp's exit code and refund the reserved fee.
+fun CCIPSendExecutor<CCIPSendExecutor_State_TokenPool_Withdraw>.onWithdrawRequestBounced(self, errorCode: int32) {
     self.exitWithError(errorCode, self.state.load().chargedFee.feeTokenAmount);
 }
 
