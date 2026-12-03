@@ -72,6 +72,7 @@ jobs:
     permissions:
       contents: read
     outputs:
+      head-sha: ${{ steps.head.outputs.sha }}
       changed: ${{ steps.diff.outputs.changed }}
     steps:
       - name: Check out the PR head
@@ -82,6 +83,10 @@ jobs:
                 || github.event.pull_request.head.sha
                 || format('refs/pull/{0}/head', github.event.inputs.pr_number) }}
           persist-credentials: false
+
+      - name: Record evaluated SHA
+        id: head
+        run: echo "sha=$(git rev-parse HEAD)" >>"${GITHUB_OUTPUT}"
 
       - name: Install Nix
         uses: cachix/install-nix-action@02a151ada4993995686f9ed4f1be7cfbb229e56f # v31
@@ -153,6 +158,7 @@ jobs:
           EVENT_SHA: ${{ github.event.workflow_run.head_sha }}
           INPUT_PR_NUMBER: ${{ github.event.inputs.pr_number }}
           EVENT_PR_NUMBER: ${{ github.event.pull_request.number }}
+          TIDY_SHA: ${{ needs.tidy.outputs.head-sha }}
         run: |
           set -euo pipefail
 
@@ -219,11 +225,18 @@ jobs:
             MSG="chore(nix): update lock.nix hashes"
           fi
 
+          LIVE_SHA=$(jq -r .headRefOid pr.json)
+
+          # Never apply an artifact to a head other than the one that was tidied.
+          if [[ -n ${TIDY_SHA:-} && ${LIVE_SHA} != "${TIDY_SHA}" ]]; then
+            echo "::notice::PR ${NUM} moved since it was tidied; not acting"
+            exit 0
+          fi
+
           # Reactive-trigger-only guards. A workflow_run is pinned to one failed
           # head SHA; a manual trigger targets the current head on purpose.
           if [[ ${MANUAL} == "false" ]]; then
             # Never act on a head older than the PR's: the newer run fires its own event.
-            LIVE_SHA=$(jq -r .headRefOid pr.json)
             if [[ ${EVENT_SHA} != "${LIVE_SHA}" ]]; then
               echo "::notice::PR ${NUM} moved since the failure; not acting"
               exit 0
@@ -287,6 +300,7 @@ jobs:
           path: ${{ runner.temp }}/fixup
 
       - name: Apply the fixup
+        id: apply
         if: needs.tidy.outputs.changed == 'true' && steps.pr.outputs.proceed == 'true'
         run: |
           set -euo pipefail
@@ -296,6 +310,7 @@ jobs:
           ART="${RUNNER_TEMP}/fixup"
           mapfile -t files < <(find "${ART}" -type f -print)
           [[ ${#files[@]} -gt 0 ]] || { echo "::error::no fixup files"; exit 1; }
+          rels=()
           for f in "${files[@]}"; do
             rel=${f#"${ART}/"}
             [[ ${rel} == lock.nix || ${rel} == */lock.nix ]] \
@@ -304,7 +319,14 @@ jobs:
               || { echo "::error::unsafe path: ${rel}"; exit 1; }
             mkdir -p "$(dirname "${GITHUB_WORKSPACE}/${rel}")"
             cp --remove-destination -- "${f}" "${GITHUB_WORKSPACE}/${rel}"
+            rels+=("${rel}")
           done
+
+          {
+            echo "files<<EOF"
+            printf '%s\n' "${rels[@]}"
+            echo "EOF"
+          } >>"${GITHUB_OUTPUT}"
 
       - name: Commit the fixup
         id: signed
@@ -315,6 +337,9 @@ jobs:
           paths: "*lock.nix"
           repository: ${{ steps.pr.outputs.push-repo }}
           branch: ${{ steps.pr.outputs.head-ref }}
+          expected-head-oid: ${{ needs.tidy.outputs.head-sha }}
+          # Commit exactly the validated files, read from the base checkout.
+          files: ${{ steps.apply.outputs.files }}
           # Built by the guard step: carries `[dependabot skip]` (which is also
           # its loop-guard marker) only for Dependabot PRs.
           message: ${{ steps.pr.outputs.message }}

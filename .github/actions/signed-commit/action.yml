@@ -37,6 +37,16 @@ inputs:
   message:
     description: Commit headline.
     required: true
+  expected-head-oid:
+    description: >-
+      Require the branch to still point at this commit. Omit to read the
+      current head. Use when the change was prepared from a specific head.
+    required: false
+  files:
+    description: >-
+      Exact working-tree paths to commit, one per line. Use when the checkout is
+      not the commit's parent; these are committed regardless of the index.
+    required: false
 
 outputs:
   commit-sha:
@@ -58,39 +68,54 @@ runs:
         REPO: ${{ inputs.repository }}
         BRANCH: ${{ inputs.branch }}
         MSG: ${{ inputs.message }}
+        EXPECTED_HEAD_OID: ${{ inputs.expected-head-oid }}
+        FILES: ${{ inputs.files }}
       run: |
         set -euo pipefail
 
-        read -r -a PATTERNS <<<"${PATHS//$'\n'/ }"
-        if [[ ${#PATTERNS[@]} -eq 0 ]]; then
-          echo "::error::paths is empty; refusing to stage the whole tree"
-          exit 1
+        if [[ -n ${FILES:-} ]]; then
+          # Explicit mode: commit exactly these files from the working tree.
+          # Used when the checkout is the default branch, not the commit parent.
+          mapfile -t TARGETS < <(printf '%s\n' "${FILES}" | sed '/^$/d')
+          [[ ${#TARGETS[@]} -gt 0 ]] || { echo "::error::files is empty"; exit 1; }
+          adds=()
+          for f in "${TARGETS[@]}"; do
+            [[ -f ${f} ]] || { echo "::error::missing file: ${f}"; exit 1; }
+            adds+=("$(jq -n --arg path "$f" --arg contents "$(base64 -w0 "$f")" \
+              '{path: $path, contents: $contents}')")
+          done
+          ADDS=$(printf '%s\n' "${adds[@]}" | jq -s .)
+          DELS='[]'
+        else
+          read -r -a TARGETS <<<"${PATHS//$'\n'/ }"
+          [[ ${#TARGETS[@]} -gt 0 ]] \
+            || { echo "::error::paths is empty; refusing to stage the whole tree"; exit 1; }
+
+          # `-A` so removals are staged too. Scoping every command to TARGETS
+          # keeps unrelated dirty files out and stops anything a previous step
+          # staged elsewhere from riding along.
+          git add -A -- "${TARGETS[@]}"
+
+          # createCommitOnBranch takes additions and deletions separately and
+          # rejects a path listed in both, so classify by status rather than
+          # assuming every change is an addition.
+          ADDS=$(git diff --cached --name-only --diff-filter=d -- "${TARGETS[@]}" \
+            | while read -r f; do
+                jq -n --arg path "$f" --arg contents "$(base64 -w0 "$f")" \
+                  '{path: $path, contents: $contents}'
+              done | jq -s .)
+          DELS=$(git diff --cached --name-only --diff-filter=D -- "${TARGETS[@]}" \
+            | while read -r f; do jq -n --arg path "$f" '{path: $path}'; done | jq -s .)
         fi
 
-        # `-A` so removals are staged too. Scoping every command to PATTERNS
-        # keeps unrelated dirty files out and stops anything a previous step
-        # staged elsewhere from riding along.
-        git add -A -- "${PATTERNS[@]}"
-
-        # createCommitOnBranch takes additions and deletions separately and
-        # rejects a path listed in both, so classify by status rather than
-        # assuming every change is an addition.
-        ADDS=$(git diff --cached --name-only --diff-filter=d -- "${PATTERNS[@]}" \
-          | while read -r f; do
-              jq -n --arg path "$f" --arg contents "$(base64 -w0 "$f")" \
-                '{path: $path, contents: $contents}'
-            done | jq -s .)
-        DELS=$(git diff --cached --name-only --diff-filter=D -- "${PATTERNS[@]}" \
-          | while read -r f; do jq -n --arg path "$f" '{path: $path}'; done | jq -s .)
-
         if [[ $(jq 'length' <<<"${ADDS}") -eq 0 && $(jq 'length' <<<"${DELS}") -eq 0 ]]; then
-          echo "::error::nothing to commit under: ${PATTERNS[*]}"
+          echo "::error::nothing to commit for: ${TARGETS[*]}"
           exit 1
         fi
 
         # expectedHeadOid is the concurrency guard: the API refuses the commit if
-        # the branch moved since we read it, instead of clobbering a newer head.
-        OID=$(gh api "repos/${REPO}/git/ref/heads/${BRANCH}" --jq .object.sha)
+        # the branch moved, instead of clobbering a newer head.
+        OID=${EXPECTED_HEAD_OID:-$(gh api "repos/${REPO}/git/ref/heads/${BRANCH}" --jq .object.sha)}
 
         QUERY='mutation($repo: String!, $branch: String!, $oid: GitObjectID!, $msg: String!, $adds: [FileAddition!]!, $dels: [FileDeletion!]!) {
           createCommitOnBranch(input: {
