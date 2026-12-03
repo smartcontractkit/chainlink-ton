@@ -100,4 +100,5 @@ type CCIPSendExecutor_BouncedMessage =
     | OnRamp_ExecutorReserveFee
     | TokenAdminRegistry_GetTokenInfo
     | OnRamp_ExecutorRequestsLockOrBurn
+    | OnRamp_ExecutorRequestsWithdraw
     ;
