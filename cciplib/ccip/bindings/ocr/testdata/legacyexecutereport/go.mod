@@ -1,6 +1,8 @@
 module github.com/smartcontractkit/chainlink-ton/cciplib/ccip/bindings/ocr/testdata/legacyexecutereport
 
-go 1.27.4
+go 1.27.1
+
+toolchain go1.27.4
 
 require (
 	github.com/smartcontractkit/chain-selectors v1.0.98

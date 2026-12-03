@@ -1,6 +1,8 @@
 module github.com/smartcontractkit/chainlink-ton
 
-go 1.27.4
+go 1.27.1
+
+toolchain go1.27.4
 
 require (
 	github.com/Masterminds/semver/v3 v3.4.0

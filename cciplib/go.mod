@@ -1,6 +1,8 @@
 module github.com/smartcontractkit/chainlink-ton/cciplib
 
-go 1.27.4
+go 1.27.1
+
+toolchain go1.27.4
 
 require (
 	github.com/block-vision/sui-go-sdk v1.2.1

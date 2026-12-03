@@ -1,6 +1,8 @@
 module github.com/smartcontractkit/chainlink-ton/deployment
 
-go 1.27.4
+go 1.27.1
+
+toolchain go1.27.4
 
 // TMP: remove in follow up PR
 replace github.com/smartcontractkit/chainlink-ton/cciplib => ../cciplib
