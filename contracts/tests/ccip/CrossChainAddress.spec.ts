@@ -1,7 +1,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import * as c from '@ton/core'
-import { codec, ToBuffer } from '../../testing/helpers/ccip/CrossChainAddressCodec'
+import { ToBuffer } from '../../testing/helpers/ccip/CrossChainAddressCodec'
 
 // Generated bindings that serialize CrossChainAddress: the published ones and the test-only ones.
 // None of them is set up by this spec: each must work as soon as it is imported.
@@ -45,7 +45,10 @@ describe('CrossChainAddress built into the generated bindings', () => {
       const bytes = filled(length)
       const cell = crossChainAddress.toCell(toSlice(bytes))
 
-      expect(cell.equals(c.beginCell().storeBuilder(codec.encode(bytes)).endCell())).toBe(true)
+      // the on-chain encoding, written out: a uint8 length, then the bytes
+      const encoded = c.beginCell().storeUint(length, 8).storeBuffer(bytes).endCell()
+
+      expect(cell.equals(encoded)).toBe(true)
       expect(ToBuffer(crossChainAddress.fromSlice(cell.beginParse()))).toEqual(bytes)
     })
 

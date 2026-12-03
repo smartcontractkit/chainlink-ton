@@ -6,6 +6,9 @@ import * as c from '@ton/core'
 // `scripts/abigen/customSerializers.json` points the generated bindings at the two functions
 // below, and abigen copies them into every binding that serializes the type. Keep this file
 // self-contained: its only import is `@ton/core` as `c`, the alias the generated code uses.
+//
+// The package root does not export them: users encode and decode the type with the
+// `CrossChainAddress` of a generated binding (`CrossChainAddress.store`, `.fromSlice`, `.toCell`).
 
 const CROSS_CHAIN_ADDRESS_MAX_BYTES = 64
 

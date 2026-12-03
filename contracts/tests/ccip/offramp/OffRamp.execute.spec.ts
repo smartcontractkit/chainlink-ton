@@ -39,7 +39,7 @@ import {
   executeValue,
 } from '../../../testing/helpers/ccip/OffRamp'
 
-import { codec } from '../../../testing/helpers/ccip/CrossChainAddressCodec'
+import { FromBuffer } from '../../../testing/helpers/ccip/CrossChainAddressCodec'
 
 describe('OffRamp - Execute', () => {
   let blockchain: Blockchain
@@ -640,10 +640,7 @@ describe('OffRamp - Execute', () => {
     })
 
     it('should succeed with big source CrossChainAddress', async () => {
-      const bigSourceAddress = codec
-        .encode(Buffer.from('a'.repeat(64), 'hex'))
-        .asCell()
-        .asSlice() // 64 bytes address
+      const bigSourceAddress = FromBuffer(Buffer.alloc(64, 0xaa)) // the 64-byte maximum
       const message = setup.createTestMessage(1n, 1n, setup.receiver.address)
       message.sender = bigSourceAddress // Set the sender to the big address
 

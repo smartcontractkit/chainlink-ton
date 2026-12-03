@@ -7,7 +7,6 @@ import { contractCode } from '../common/codeLoader'
 
 import * as rtGen from '@chainlink/ton-ccip-contracts/bindings/Router'
 import * as fqGen from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
-import * as CrossChainAddressCodec from './CrossChainAddressCodec'
 
 // Copied from rtGen.Router_CCIPSend.store, but with the extraArgs as Cell
 
@@ -75,7 +74,7 @@ export const Router_CCIPSend = {
     return {
       queryId: s.loadUintBig(64),
       destChainSelector: s.loadUintBig(64),
-      receiver: CrossChainAddressCodec.unpackFromSlice(s),
+      receiver: rtGen.CrossChainAddress.fromSlice(s),
       data: s.loadRef(),
       tokenAmounts: fromSnakeData(s.loadRef(), rtGen.TokenAmount.fromSlice),
       feeToken: s.loadMaybeAddress(),
