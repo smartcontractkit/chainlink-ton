@@ -15,13 +15,14 @@ func TestGetOpPendingInfo_ContractLayouts(t *testing.T) {
 	t.Parallel()
 
 	validAfter := big.NewInt(1_700_000_000)
-	opFinalizationTimeout := big.NewInt(42)
+	opFinalizationTimeout := uint32(42)
+	opFinalizationTimeoutBig := big.NewInt(int64(opFinalizationTimeout))
 	opPendingID := big.NewInt(0x1234)
 
 	assertCommonFields := func(t *testing.T, info OpPendingInfo) {
 		t.Helper()
 		require.Equal(t, validAfter.Uint64(), info.ValidAfter)
-		require.Equal(t, uint32(opFinalizationTimeout.Uint64()), info.OpFinalizationTimeout)
+		require.Equal(t, opFinalizationTimeout, info.OpFinalizationTimeout)
 		require.Equal(t, tlbe.NewUint256(opPendingID), info.OpPendingID)
 	}
 
@@ -30,7 +31,7 @@ func TestGetOpPendingInfo_ContractLayouts(t *testing.T) {
 
 		info, err := GetOpPendingInfo.Decoder.Decode(ton.NewExecutionResult([]any{
 			validAfter,
-			opFinalizationTimeout,
+			opFinalizationTimeoutBig,
 			opPendingID,
 			big.NewInt(987_654_321),
 		}))
@@ -44,9 +45,23 @@ func TestGetOpPendingInfo_ContractLayouts(t *testing.T) {
 
 		info, err := GetOpPendingInfo.Decoder.Decode(ton.NewExecutionResult([]any{
 			validAfter,
-			opFinalizationTimeout,
+			opFinalizationTimeoutBig,
 			opPendingID,
 			cell.BeginCell().MustStoreUInt(1, 1).ToSlice(),
+		}))
+		require.NoError(t, err)
+		assertCommonFields(t, info)
+		require.Zero(t, info.OpPendingExecutionLt)
+	})
+
+	t.Run("legacy layout with opPendingCalls cell", func(t *testing.T) {
+		t.Parallel()
+
+		info, err := GetOpPendingInfo.Decoder.Decode(ton.NewExecutionResult([]any{
+			validAfter,
+			opFinalizationTimeoutBig,
+			opPendingID,
+			cell.BeginCell().MustStoreUInt(1, 1).EndCell(),
 		}))
 		require.NoError(t, err)
 		assertCommonFields(t, info)
@@ -58,7 +73,7 @@ func TestGetOpPendingInfo_ContractLayouts(t *testing.T) {
 
 		info, err := GetOpPendingInfo.Decoder.Decode(ton.NewExecutionResult([]any{
 			validAfter,
-			opFinalizationTimeout,
+			opFinalizationTimeoutBig,
 			opPendingID,
 		}))
 		require.NoError(t, err)

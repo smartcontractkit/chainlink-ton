@@ -1,6 +1,7 @@
 package mcms
 
 import (
+	"math"
 	"math/big"
 	"testing"
 
@@ -21,12 +22,13 @@ func TestGetOpPendingInfo_ContractLayouts(t *testing.T) {
 	}
 
 	validAfter := big.NewInt(1_700_000_000)
-	opFinalizationTimeout := big.NewInt(42)
+	opFinalizationTimeout := uint32(42)
+	opFinalizationTimeoutBig := big.NewInt(int64(opFinalizationTimeout))
 
 	assertCommonFields := func(t *testing.T, info OpPendingInfo) {
 		t.Helper()
 		require.Equal(t, validAfter.Uint64(), info.ValidAfter)
-		require.Equal(t, uint32(opFinalizationTimeout.Uint64()), info.OpFinalizationTimeout)
+		require.Equal(t, opFinalizationTimeout, info.OpFinalizationTimeout)
 		require.Equal(t, receiver, info.OpPendingReceiver)
 	}
 
@@ -35,13 +37,27 @@ func TestGetOpPendingInfo_ContractLayouts(t *testing.T) {
 
 		info, err := GetOpPendingInfo.Decoder.Decode(ton.NewExecutionResult([]any{
 			validAfter,
-			opFinalizationTimeout,
+			opFinalizationTimeoutBig,
 			newReceiverSlice(),
 			big.NewInt(987_654_321),
 		}))
 		require.NoError(t, err)
 		assertCommonFields(t, info)
 		require.Equal(t, uint64(987_654_321), info.OpPendingExecutionLt)
+	})
+
+	t.Run("current layout at uint64 boundary", func(t *testing.T) {
+		t.Parallel()
+
+		info, err := GetOpPendingInfo.Decoder.Decode(ton.NewExecutionResult([]any{
+			validAfter,
+			opFinalizationTimeoutBig,
+			newReceiverSlice(),
+			new(big.Int).SetUint64(math.MaxUint64),
+		}))
+		require.NoError(t, err)
+		assertCommonFields(t, info)
+		require.Equal(t, uint64(math.MaxUint64), info.OpPendingExecutionLt)
 	})
 
 	t.Run("legacy layout with opPendingBodyTruncated", func(t *testing.T) {
@@ -52,7 +68,7 @@ func TestGetOpPendingInfo_ContractLayouts(t *testing.T) {
 
 		info, err := GetOpPendingInfo.Decoder.Decode(ton.NewExecutionResult([]any{
 			validAfter,
-			opFinalizationTimeout,
+			opFinalizationTimeoutBig,
 			newReceiverSlice(),
 			bodyTruncated,
 		}))
@@ -66,7 +82,7 @@ func TestGetOpPendingInfo_ContractLayouts(t *testing.T) {
 
 		info, err := GetOpPendingInfo.Decoder.Decode(ton.NewExecutionResult([]any{
 			validAfter,
-			opFinalizationTimeout,
+			opFinalizationTimeoutBig,
 			nil,
 			big.NewInt(0),
 		}))
