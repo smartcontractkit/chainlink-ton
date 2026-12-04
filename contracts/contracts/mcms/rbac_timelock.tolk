@@ -19,6 +19,7 @@ contract Timelock {
 
     storage: Timelock_Data
     incomingMessages: Timelock_InMessage
+    forceAbiExport: Timelock_Topic
 }
 
 /**
@@ -572,6 +573,15 @@ const TOPIC_BYPASSER_CALL_EXECUTED = "Timelock_BypasserCallExecuted".crc32();
 const TOPIC_CALL_SCHEDULED = "Timelock_CallScheduled".crc32();
 const TOPIC_CALL_EXECUTED = "Timelock_CallExecuted".crc32();
 const TOPIC_BOUNCE_HANDLED = "Timelock_BounceHandled".crc32();
+
+// The Typescript generator doesn't expose constants, so the topics are exposed through this enum.
+/// `Timelock_Topic` lists the topics (`crc32` of the event name) of the events emitted by the Timelock.
+enum Timelock_Topic: uint32 {
+    Timelock_BypasserCallExecuted = TOPIC_BYPASSER_CALL_EXECUTED as int
+    Timelock_CallScheduled = TOPIC_CALL_SCHEDULED as int
+    Timelock_CallExecuted = TOPIC_CALL_EXECUTED as int
+    Timelock_BounceHandled = TOPIC_BOUNCE_HANDLED as int
+}
 
 /// Notice: role constants are kept as original Ethereum implementation (keccak256)
 const ADMIN_ROLE = 0xa49807205ce4d355092ef5a8a18f56e8913cf4a201fbe287825b095693c21775;     // keccak256('ADMIN_ROLE')

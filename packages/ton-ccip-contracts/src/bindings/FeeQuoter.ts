@@ -1323,6 +1323,26 @@ export const UsdPerUnitGasUpdated = {
 }
 
 /**
+ > enum FeeQuoter_Topic { 2 variants }
+ */
+export type FeeQuoter_Topic = bigint
+
+export const FeeQuoter_Topic = {
+    UsdPerTokenUpdated: 56090849n,
+    UsdPerUnitGasUpdated: 1276761315n,
+
+    fromSlice(s: c.Slice): FeeQuoter_Topic {
+        return s.loadUintBig(32);
+    },
+    store(self: FeeQuoter_Topic, b: c.Builder): void {
+        b.storeUint(self, 32);
+    },
+    toCell(self: FeeQuoter_Topic): c.Cell {
+        return makeCellFrom<FeeQuoter_Topic>(self, FeeQuoter_Topic.store);
+    }
+}
+
+/**
  > struct (0xde852b1b) FeeQuoter_UpdatePrices {
  >     updates: PriceUpdates
  >     sendExcessesTo: address?

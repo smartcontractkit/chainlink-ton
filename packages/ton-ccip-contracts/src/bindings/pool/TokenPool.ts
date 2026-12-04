@@ -488,6 +488,111 @@ export const CrossChainAddress = {
 }
 
 /**
+ > struct CursePolicy {
+ >     admin: Ownable2Step
+ >     rbac: Cell<AccessControl_Data>
+ >     cursedSubjects: CursedSubjects
+ > }
+ */
+export interface CursePolicy {
+    readonly $: 'CursePolicy'
+    admin: Ownable2Step
+    rbac: AccessControl_Data
+    cursedSubjects: CursedSubjects
+}
+
+export const CursePolicy = {
+    create(args: {
+        admin: Ownable2Step
+        rbac: AccessControl_Data
+        cursedSubjects: CursedSubjects
+    }): CursePolicy {
+        return {
+            $: 'CursePolicy',
+            ...args
+        }
+    },
+    fromSlice(s: c.Slice): CursePolicy {
+        return {
+            $: 'CursePolicy',
+            admin: Ownable2Step.fromSlice(s),
+            rbac: loadCellRef<AccessControl_Data>(s, AccessControl_Data.fromSlice),
+            cursedSubjects: CursedSubjects.fromSlice(s),
+        }
+    },
+    store(self: CursePolicy, b: c.Builder): void {
+        Ownable2Step.store(self.admin, b);
+        storeCellRef<AccessControl_Data>(self.rbac, b, AccessControl_Data.store);
+        CursedSubjects.store(self.cursedSubjects, b);
+    },
+    toCell(self: CursePolicy): c.Cell {
+        return makeCellFrom<CursePolicy>(self, CursePolicy.store);
+    }
+}
+
+/**
+ > struct CursedSubjects {
+ >     data: map<uint128, ()>
+ > }
+ */
+export interface CursedSubjects {
+    readonly $: 'CursedSubjects'
+    data: Set<uint128> /* = [] as map<uint128, ()> */
+}
+
+export const CursedSubjects = {
+    create(args: {
+        data: Set<uint128> /* = [] as map<uint128, ()> */
+    }): CursedSubjects {
+        return {
+            $: 'CursedSubjects',
+            ...args
+        }
+    },
+    fromSlice(s: c.Slice): CursedSubjects {
+        return {
+            $: 'CursedSubjects',
+            data: dictToSet(c.Dictionary.load<uint128, []>(c.Dictionary.Keys.BigUint(128), createDictionaryValue<[]>(
+                            (s) => [],
+                            (v,b) => { {} }
+                        ), s)),
+        }
+    },
+    store(self: CursedSubjects, b: c.Builder): void {
+        b.storeDict<uint128, []>(setToDict(self.data, c.Dictionary.Keys.BigUint(128), createDictionaryValue<[]>(
+                        (s) => [],
+                        (v,b) => { {} }
+                    )), c.Dictionary.Keys.BigUint(128), createDictionaryValue<[]>(
+            (s) => [],
+            (v,b) => { {} }
+        ));
+    },
+    toCell(self: CursedSubjects): c.Cell {
+        return makeCellFrom<CursedSubjects>(self, CursedSubjects.store);
+    }
+}
+
+/**
+ > enum RMNRemote_Topic { 2 variants }
+ */
+export type RMNRemote_Topic = bigint
+
+export const RMNRemote_Topic = {
+    Cursed: 3437769315n,
+    Uncursed: 3656090501n,
+
+    fromSlice(s: c.Slice): RMNRemote_Topic {
+        return s.loadUintBig(32);
+    },
+    store(self: RMNRemote_Topic, b: c.Builder): void {
+        b.storeUint(self, 32);
+    },
+    toCell(self: RMNRemote_Topic): c.Cell {
+        return makeCellFrom<RMNRemote_Topic>(self, RMNRemote_Topic.store);
+    }
+}
+
+/**
  > struct TokenPool_DynamicConfig {
  >     router: address
  >     rateLimitAdmin: address?
@@ -5006,6 +5111,44 @@ export const TokenPool_AdvancedPoolHooksUpdated = {
 }
 
 /**
+ > enum TokenPool_Topic { 20 variants }
+ */
+export type TokenPool_Topic = bigint
+
+export const TokenPool_Topic = {
+    TokenPool_LockedOrBurned: 937258862n,
+    TokenPool_ReleasedOrMinted: 3921677463n,
+    TokenPool_ChainAdded: 3979855036n,
+    TokenPool_ChainRemoved: 663782027n,
+    TokenPool_RemotePoolAdded: 3205307062n,
+    TokenPool_RemotePoolRemoved: 3155478504n,
+    TokenPool_DynamicConfigSet: 3073762060n,
+    TokenPool_FinalityConfigSet: 1114272059n,
+    TokenPool_AdvancedPoolHooksUpdated: 2843499031n,
+    TokenPool_RateLimitConfigured: 4288528246n,
+    TokenPool_TokenTransferFeeConfigUpdated: 4226162453n,
+    TokenPool_TokenTransferFeeConfigDeleted: 3594962897n,
+    TokenPool_OutboundRateLimitConsumed: 3478149628n,
+    TokenPool_InboundRateLimitConsumed: 2343722920n,
+    TokenPool_FastFinalityOutboundRateLimitConsumed: 3953429515n,
+    TokenPool_FastFinalityInboundRateLimitConsumed: 3418623579n,
+    TokenPool_OutboundRateLimitRefunded: 820751323n,
+    TokenPool_InboundRateLimitRefunded: 1946791311n,
+    TokenPool_FastFinalityOutboundRateLimitRefunded: 337608236n,
+    TokenPool_FastFinalityInboundRateLimitRefunded: 880802940n,
+
+    fromSlice(s: c.Slice): TokenPool_Topic {
+        return s.loadUintBig(32);
+    },
+    store(self: TokenPool_Topic, b: c.Builder): void {
+        b.storeUint(self, 32);
+    },
+    toCell(self: TokenPool_Topic): c.Cell {
+        return makeCellFrom<TokenPool_Topic>(self, TokenPool_Topic.store);
+    }
+}
+
+/**
  > enum TokenPool_Error { 28 variants }
  */
 export type TokenPool_Error = bigint
@@ -5048,6 +5191,268 @@ export const TokenPool_Error = {
     },
     toCell(self: TokenPool_Error): c.Cell {
         return makeCellFrom<TokenPool_Error>(self, TokenPool_Error.store);
+    }
+}
+
+/**
+ > struct (0x95cd540f) AccessControl_GrantRole {
+ >     queryId: uint64
+ >     role: uint256
+ >     account: address
+ > }
+ */
+export interface AccessControl_GrantRole {
+    readonly $: 'AccessControl_GrantRole'
+    queryId: uint64
+    role: uint256
+    account: c.Address
+}
+
+export const AccessControl_GrantRole = {
+    PREFIX: 0x95cd540f,
+
+    create(args: {
+        queryId?: uint64
+        role: uint256
+        account: c.Address
+    }): AccessControl_GrantRole {
+        return {
+            $: 'AccessControl_GrantRole',
+            ...args,
+            queryId: args.queryId ?? 0n
+        }
+    },
+    fromSlice(s: c.Slice): AccessControl_GrantRole {
+        loadAndCheckPrefix32(s, 0x95cd540f, 'AccessControl_GrantRole');
+        return {
+            $: 'AccessControl_GrantRole',
+            queryId: s.loadUintBig(64),
+            role: s.loadUintBig(256),
+            account: s.loadAddress(),
+        }
+    },
+    store(self: AccessControl_GrantRole, b: c.Builder): void {
+        b.storeUint(0x95cd540f, 32);
+        b.storeUint(self.queryId, 64);
+        b.storeUint(self.role, 256);
+        b.storeAddress(self.account);
+    },
+    toCell(self: AccessControl_GrantRole): c.Cell {
+        return makeCellFrom<AccessControl_GrantRole>(self, AccessControl_GrantRole.store);
+    }
+}
+
+/**
+ > struct (0x969b0db9) AccessControl_RevokeRole {
+ >     queryId: uint64
+ >     role: uint256
+ >     account: address
+ > }
+ */
+export interface AccessControl_RevokeRole {
+    readonly $: 'AccessControl_RevokeRole'
+    queryId: uint64
+    role: uint256
+    account: c.Address
+}
+
+export const AccessControl_RevokeRole = {
+    PREFIX: 0x969b0db9,
+
+    create(args: {
+        queryId?: uint64
+        role: uint256
+        account: c.Address
+    }): AccessControl_RevokeRole {
+        return {
+            $: 'AccessControl_RevokeRole',
+            ...args,
+            queryId: args.queryId ?? 0n
+        }
+    },
+    fromSlice(s: c.Slice): AccessControl_RevokeRole {
+        loadAndCheckPrefix32(s, 0x969b0db9, 'AccessControl_RevokeRole');
+        return {
+            $: 'AccessControl_RevokeRole',
+            queryId: s.loadUintBig(64),
+            role: s.loadUintBig(256),
+            account: s.loadAddress(),
+        }
+    },
+    store(self: AccessControl_RevokeRole, b: c.Builder): void {
+        b.storeUint(0x969b0db9, 32);
+        b.storeUint(self.queryId, 64);
+        b.storeUint(self.role, 256);
+        b.storeAddress(self.account);
+    },
+    toCell(self: AccessControl_RevokeRole): c.Cell {
+        return makeCellFrom<AccessControl_RevokeRole>(self, AccessControl_RevokeRole.store);
+    }
+}
+
+/**
+ > struct (0x39452c46) AccessControl_RenounceRole {
+ >     queryId: uint64
+ >     role: uint256
+ >     callerConfirmation: address
+ > }
+ */
+export interface AccessControl_RenounceRole {
+    readonly $: 'AccessControl_RenounceRole'
+    queryId: uint64
+    role: uint256
+    callerConfirmation: c.Address
+}
+
+export const AccessControl_RenounceRole = {
+    PREFIX: 0x39452c46,
+
+    create(args: {
+        queryId?: uint64
+        role: uint256
+        callerConfirmation: c.Address
+    }): AccessControl_RenounceRole {
+        return {
+            $: 'AccessControl_RenounceRole',
+            ...args,
+            queryId: args.queryId ?? 0n
+        }
+    },
+    fromSlice(s: c.Slice): AccessControl_RenounceRole {
+        loadAndCheckPrefix32(s, 0x39452c46, 'AccessControl_RenounceRole');
+        return {
+            $: 'AccessControl_RenounceRole',
+            queryId: s.loadUintBig(64),
+            role: s.loadUintBig(256),
+            callerConfirmation: s.loadAddress(),
+        }
+    },
+    store(self: AccessControl_RenounceRole, b: c.Builder): void {
+        b.storeUint(0x39452c46, 32);
+        b.storeUint(self.queryId, 64);
+        b.storeUint(self.role, 256);
+        b.storeAddress(self.callerConfirmation);
+    },
+    toCell(self: AccessControl_RenounceRole): c.Cell {
+        return makeCellFrom<AccessControl_RenounceRole>(self, AccessControl_RenounceRole.store);
+    }
+}
+
+/**
+ > type AccessControl_InMessage = AccessControl_GrantRole | AccessControl_RevokeRole | AccessControl_RenounceRole
+ */
+export type AccessControl_InMessage =
+    | AccessControl_GrantRole
+    | AccessControl_RevokeRole
+    | AccessControl_RenounceRole
+
+export const AccessControl_InMessage = {
+    fromSlice(s: c.Slice): AccessControl_InMessage {
+        return lookupPrefix(s, 0x95cd540f, 32) ? AccessControl_GrantRole.fromSlice(s) :
+            lookupPrefix(s, 0x969b0db9, 32) ? AccessControl_RevokeRole.fromSlice(s) :
+            lookupPrefix(s, 0x39452c46, 32) ? AccessControl_RenounceRole.fromSlice(s) :
+            throwNonePrefixMatch('AccessControl_InMessage');
+    },
+    store(self: AccessControl_InMessage, b: c.Builder): void {
+        switch (self.$) {
+            case 'AccessControl_GrantRole':
+                AccessControl_GrantRole.store(self, b);
+                break;
+            case 'AccessControl_RevokeRole':
+                AccessControl_RevokeRole.store(self, b);
+                break;
+            case 'AccessControl_RenounceRole':
+                AccessControl_RenounceRole.store(self, b);
+                break;
+        }
+    },
+    toCell(self: AccessControl_InMessage): c.Cell {
+        return makeCellFrom<AccessControl_InMessage>(self, AccessControl_InMessage.store);
+    }
+}
+
+/**
+ > struct AccessControl_Data {
+ >     roles: map<uint256, Cell<AccessControl_RoleData>>
+ > }
+ */
+export interface AccessControl_Data {
+    readonly $: 'AccessControl_Data'
+    roles: Map<uint256, AccessControl_RoleData> /* = [] as map<uint256, Cell<AccessControl_RoleData>> */
+}
+
+export const AccessControl_Data = {
+    create(args: {
+        roles: Map<uint256, AccessControl_RoleData> /* = [] as map<uint256, Cell<AccessControl_RoleData>> */
+    }): AccessControl_Data {
+        return {
+            $: 'AccessControl_Data',
+            ...args
+        }
+    },
+    fromSlice(s: c.Slice): AccessControl_Data {
+        return {
+            $: 'AccessControl_Data',
+            roles: dictToMap(c.Dictionary.load<uint256, AccessControl_RoleData>(c.Dictionary.Keys.BigUint(256), createDictionaryValue<AccessControl_RoleData>(
+                            (s) => loadCellRef<AccessControl_RoleData>(s, AccessControl_RoleData.fromSlice),
+                            (v,b) => storeCellRef<AccessControl_RoleData>(v, b, AccessControl_RoleData.store)
+                        ), s)),
+        }
+    },
+    store(self: AccessControl_Data, b: c.Builder): void {
+        b.storeDict<uint256, AccessControl_RoleData>(mapToDict(self.roles, c.Dictionary.Keys.BigUint(256), createDictionaryValue<AccessControl_RoleData>(
+                        (s) => loadCellRef<AccessControl_RoleData>(s, AccessControl_RoleData.fromSlice),
+                        (v,b) => storeCellRef<AccessControl_RoleData>(v, b, AccessControl_RoleData.store)
+                    )), c.Dictionary.Keys.BigUint(256), createDictionaryValue<AccessControl_RoleData>(
+            (s) => loadCellRef<AccessControl_RoleData>(s, AccessControl_RoleData.fromSlice),
+            (v,b) => storeCellRef<AccessControl_RoleData>(v, b, AccessControl_RoleData.store)
+        ));
+    },
+    toCell(self: AccessControl_Data): c.Cell {
+        return makeCellFrom<AccessControl_Data>(self, AccessControl_Data.store);
+    }
+}
+
+/**
+ > struct AccessControl_RoleData {
+ >     adminRole: uint256
+ >     membersLen: uint64
+ >     hasRole: map<address, bool>
+ > }
+ */
+export interface AccessControl_RoleData {
+    readonly $: 'AccessControl_RoleData'
+    adminRole: uint256
+    membersLen: uint64
+    hasRole: Map<c.Address, boolean> /* = [] as map<address, bool> */
+}
+
+export const AccessControl_RoleData = {
+    create(args: {
+        adminRole: uint256
+        membersLen: uint64
+        hasRole: Map<c.Address, boolean> /* = [] as map<address, bool> */
+    }): AccessControl_RoleData {
+        return {
+            $: 'AccessControl_RoleData',
+            ...args
+        }
+    },
+    fromSlice(s: c.Slice): AccessControl_RoleData {
+        return {
+            $: 'AccessControl_RoleData',
+            adminRole: s.loadUintBig(256),
+            membersLen: s.loadUintBig(64),
+            hasRole: dictToMap(c.Dictionary.load<c.Address, boolean>(c.Dictionary.Keys.Address(), c.Dictionary.Values.Bool(), s)),
+        }
+    },
+    store(self: AccessControl_RoleData, b: c.Builder): void {
+        b.storeUint(self.adminRole, 256);
+        b.storeUint(self.membersLen, 64);
+        b.storeDict<c.Address, boolean>(mapToDict(self.hasRole, c.Dictionary.Keys.Address(), c.Dictionary.Values.Bool()), c.Dictionary.Keys.Address(), c.Dictionary.Values.Bool());
+    },
+    toCell(self: AccessControl_RoleData): c.Cell {
+        return makeCellFrom<AccessControl_RoleData>(self, AccessControl_RoleData.store);
     }
 }
 
@@ -5126,91 +5531,6 @@ function loadSnakedCellOf<T>(s: c.Slice, loadItem: (s: c.Slice) => T): T[] {
   return items
 }
 
-
-/**
- > struct CursePolicy {
- >     admin: Ownable2Step
- >     rbac: Cell<AccessControl_Data>
- >     cursedSubjects: CursedSubjects
- > }
- */
-export interface CursePolicy {
-    readonly $: 'CursePolicy'
-    admin: Ownable2Step
-    rbac: AccessControl_Data
-    cursedSubjects: CursedSubjects
-}
-
-export const CursePolicy = {
-    create(args: {
-        admin: Ownable2Step
-        rbac: AccessControl_Data
-        cursedSubjects: CursedSubjects
-    }): CursePolicy {
-        return {
-            $: 'CursePolicy',
-            ...args
-        }
-    },
-    fromSlice(s: c.Slice): CursePolicy {
-        return {
-            $: 'CursePolicy',
-            admin: Ownable2Step.fromSlice(s),
-            rbac: loadCellRef<AccessControl_Data>(s, AccessControl_Data.fromSlice),
-            cursedSubjects: CursedSubjects.fromSlice(s),
-        }
-    },
-    store(self: CursePolicy, b: c.Builder): void {
-        Ownable2Step.store(self.admin, b);
-        storeCellRef<AccessControl_Data>(self.rbac, b, AccessControl_Data.store);
-        CursedSubjects.store(self.cursedSubjects, b);
-    },
-    toCell(self: CursePolicy): c.Cell {
-        return makeCellFrom<CursePolicy>(self, CursePolicy.store);
-    }
-}
-
-/**
- > struct CursedSubjects {
- >     data: map<uint128, ()>
- > }
- */
-export interface CursedSubjects {
-    readonly $: 'CursedSubjects'
-    data: Set<uint128> /* = [] as map<uint128, ()> */
-}
-
-export const CursedSubjects = {
-    create(args: {
-        data: Set<uint128> /* = [] as map<uint128, ()> */
-    }): CursedSubjects {
-        return {
-            $: 'CursedSubjects',
-            ...args
-        }
-    },
-    fromSlice(s: c.Slice): CursedSubjects {
-        return {
-            $: 'CursedSubjects',
-            data: dictToSet(c.Dictionary.load<uint128, []>(c.Dictionary.Keys.BigUint(128), createDictionaryValue<[]>(
-                            (s) => [],
-                            (v,b) => { {} }
-                        ), s)),
-        }
-    },
-    store(self: CursedSubjects, b: c.Builder): void {
-        b.storeDict<uint128, []>(setToDict(self.data, c.Dictionary.Keys.BigUint(128), createDictionaryValue<[]>(
-                        (s) => [],
-                        (v,b) => { {} }
-                    )), c.Dictionary.Keys.BigUint(128), createDictionaryValue<[]>(
-            (s) => [],
-            (v,b) => { {} }
-        ));
-    },
-    toCell(self: CursedSubjects): c.Cell {
-        return makeCellFrom<CursedSubjects>(self, CursedSubjects.store);
-    }
-}
 
 /**
  > struct RateLimiter_Config {
@@ -5629,268 +5949,6 @@ export const Withdrawable_Withdraw = {
     },
     toCell(self: Withdrawable_Withdraw): c.Cell {
         return makeCellFrom<Withdrawable_Withdraw>(self, Withdrawable_Withdraw.store);
-    }
-}
-
-/**
- > struct (0x95cd540f) AccessControl_GrantRole {
- >     queryId: uint64
- >     role: uint256
- >     account: address
- > }
- */
-export interface AccessControl_GrantRole {
-    readonly $: 'AccessControl_GrantRole'
-    queryId: uint64
-    role: uint256
-    account: c.Address
-}
-
-export const AccessControl_GrantRole = {
-    PREFIX: 0x95cd540f,
-
-    create(args: {
-        queryId?: uint64
-        role: uint256
-        account: c.Address
-    }): AccessControl_GrantRole {
-        return {
-            $: 'AccessControl_GrantRole',
-            ...args,
-            queryId: args.queryId ?? 0n
-        }
-    },
-    fromSlice(s: c.Slice): AccessControl_GrantRole {
-        loadAndCheckPrefix32(s, 0x95cd540f, 'AccessControl_GrantRole');
-        return {
-            $: 'AccessControl_GrantRole',
-            queryId: s.loadUintBig(64),
-            role: s.loadUintBig(256),
-            account: s.loadAddress(),
-        }
-    },
-    store(self: AccessControl_GrantRole, b: c.Builder): void {
-        b.storeUint(0x95cd540f, 32);
-        b.storeUint(self.queryId, 64);
-        b.storeUint(self.role, 256);
-        b.storeAddress(self.account);
-    },
-    toCell(self: AccessControl_GrantRole): c.Cell {
-        return makeCellFrom<AccessControl_GrantRole>(self, AccessControl_GrantRole.store);
-    }
-}
-
-/**
- > struct (0x969b0db9) AccessControl_RevokeRole {
- >     queryId: uint64
- >     role: uint256
- >     account: address
- > }
- */
-export interface AccessControl_RevokeRole {
-    readonly $: 'AccessControl_RevokeRole'
-    queryId: uint64
-    role: uint256
-    account: c.Address
-}
-
-export const AccessControl_RevokeRole = {
-    PREFIX: 0x969b0db9,
-
-    create(args: {
-        queryId?: uint64
-        role: uint256
-        account: c.Address
-    }): AccessControl_RevokeRole {
-        return {
-            $: 'AccessControl_RevokeRole',
-            ...args,
-            queryId: args.queryId ?? 0n
-        }
-    },
-    fromSlice(s: c.Slice): AccessControl_RevokeRole {
-        loadAndCheckPrefix32(s, 0x969b0db9, 'AccessControl_RevokeRole');
-        return {
-            $: 'AccessControl_RevokeRole',
-            queryId: s.loadUintBig(64),
-            role: s.loadUintBig(256),
-            account: s.loadAddress(),
-        }
-    },
-    store(self: AccessControl_RevokeRole, b: c.Builder): void {
-        b.storeUint(0x969b0db9, 32);
-        b.storeUint(self.queryId, 64);
-        b.storeUint(self.role, 256);
-        b.storeAddress(self.account);
-    },
-    toCell(self: AccessControl_RevokeRole): c.Cell {
-        return makeCellFrom<AccessControl_RevokeRole>(self, AccessControl_RevokeRole.store);
-    }
-}
-
-/**
- > struct (0x39452c46) AccessControl_RenounceRole {
- >     queryId: uint64
- >     role: uint256
- >     callerConfirmation: address
- > }
- */
-export interface AccessControl_RenounceRole {
-    readonly $: 'AccessControl_RenounceRole'
-    queryId: uint64
-    role: uint256
-    callerConfirmation: c.Address
-}
-
-export const AccessControl_RenounceRole = {
-    PREFIX: 0x39452c46,
-
-    create(args: {
-        queryId?: uint64
-        role: uint256
-        callerConfirmation: c.Address
-    }): AccessControl_RenounceRole {
-        return {
-            $: 'AccessControl_RenounceRole',
-            ...args,
-            queryId: args.queryId ?? 0n
-        }
-    },
-    fromSlice(s: c.Slice): AccessControl_RenounceRole {
-        loadAndCheckPrefix32(s, 0x39452c46, 'AccessControl_RenounceRole');
-        return {
-            $: 'AccessControl_RenounceRole',
-            queryId: s.loadUintBig(64),
-            role: s.loadUintBig(256),
-            callerConfirmation: s.loadAddress(),
-        }
-    },
-    store(self: AccessControl_RenounceRole, b: c.Builder): void {
-        b.storeUint(0x39452c46, 32);
-        b.storeUint(self.queryId, 64);
-        b.storeUint(self.role, 256);
-        b.storeAddress(self.callerConfirmation);
-    },
-    toCell(self: AccessControl_RenounceRole): c.Cell {
-        return makeCellFrom<AccessControl_RenounceRole>(self, AccessControl_RenounceRole.store);
-    }
-}
-
-/**
- > type AccessControl_InMessage = AccessControl_GrantRole | AccessControl_RevokeRole | AccessControl_RenounceRole
- */
-export type AccessControl_InMessage =
-    | AccessControl_GrantRole
-    | AccessControl_RevokeRole
-    | AccessControl_RenounceRole
-
-export const AccessControl_InMessage = {
-    fromSlice(s: c.Slice): AccessControl_InMessage {
-        return lookupPrefix(s, 0x95cd540f, 32) ? AccessControl_GrantRole.fromSlice(s) :
-            lookupPrefix(s, 0x969b0db9, 32) ? AccessControl_RevokeRole.fromSlice(s) :
-            lookupPrefix(s, 0x39452c46, 32) ? AccessControl_RenounceRole.fromSlice(s) :
-            throwNonePrefixMatch('AccessControl_InMessage');
-    },
-    store(self: AccessControl_InMessage, b: c.Builder): void {
-        switch (self.$) {
-            case 'AccessControl_GrantRole':
-                AccessControl_GrantRole.store(self, b);
-                break;
-            case 'AccessControl_RevokeRole':
-                AccessControl_RevokeRole.store(self, b);
-                break;
-            case 'AccessControl_RenounceRole':
-                AccessControl_RenounceRole.store(self, b);
-                break;
-        }
-    },
-    toCell(self: AccessControl_InMessage): c.Cell {
-        return makeCellFrom<AccessControl_InMessage>(self, AccessControl_InMessage.store);
-    }
-}
-
-/**
- > struct AccessControl_Data {
- >     roles: map<uint256, Cell<AccessControl_RoleData>>
- > }
- */
-export interface AccessControl_Data {
-    readonly $: 'AccessControl_Data'
-    roles: Map<uint256, AccessControl_RoleData> /* = [] as map<uint256, Cell<AccessControl_RoleData>> */
-}
-
-export const AccessControl_Data = {
-    create(args: {
-        roles: Map<uint256, AccessControl_RoleData> /* = [] as map<uint256, Cell<AccessControl_RoleData>> */
-    }): AccessControl_Data {
-        return {
-            $: 'AccessControl_Data',
-            ...args
-        }
-    },
-    fromSlice(s: c.Slice): AccessControl_Data {
-        return {
-            $: 'AccessControl_Data',
-            roles: dictToMap(c.Dictionary.load<uint256, AccessControl_RoleData>(c.Dictionary.Keys.BigUint(256), createDictionaryValue<AccessControl_RoleData>(
-                            (s) => loadCellRef<AccessControl_RoleData>(s, AccessControl_RoleData.fromSlice),
-                            (v,b) => storeCellRef<AccessControl_RoleData>(v, b, AccessControl_RoleData.store)
-                        ), s)),
-        }
-    },
-    store(self: AccessControl_Data, b: c.Builder): void {
-        b.storeDict<uint256, AccessControl_RoleData>(mapToDict(self.roles, c.Dictionary.Keys.BigUint(256), createDictionaryValue<AccessControl_RoleData>(
-                        (s) => loadCellRef<AccessControl_RoleData>(s, AccessControl_RoleData.fromSlice),
-                        (v,b) => storeCellRef<AccessControl_RoleData>(v, b, AccessControl_RoleData.store)
-                    )), c.Dictionary.Keys.BigUint(256), createDictionaryValue<AccessControl_RoleData>(
-            (s) => loadCellRef<AccessControl_RoleData>(s, AccessControl_RoleData.fromSlice),
-            (v,b) => storeCellRef<AccessControl_RoleData>(v, b, AccessControl_RoleData.store)
-        ));
-    },
-    toCell(self: AccessControl_Data): c.Cell {
-        return makeCellFrom<AccessControl_Data>(self, AccessControl_Data.store);
-    }
-}
-
-/**
- > struct AccessControl_RoleData {
- >     adminRole: uint256
- >     membersLen: uint64
- >     hasRole: map<address, bool>
- > }
- */
-export interface AccessControl_RoleData {
-    readonly $: 'AccessControl_RoleData'
-    adminRole: uint256
-    membersLen: uint64
-    hasRole: Map<c.Address, boolean> /* = [] as map<address, bool> */
-}
-
-export const AccessControl_RoleData = {
-    create(args: {
-        adminRole: uint256
-        membersLen: uint64
-        hasRole: Map<c.Address, boolean> /* = [] as map<address, bool> */
-    }): AccessControl_RoleData {
-        return {
-            $: 'AccessControl_RoleData',
-            ...args
-        }
-    },
-    fromSlice(s: c.Slice): AccessControl_RoleData {
-        return {
-            $: 'AccessControl_RoleData',
-            adminRole: s.loadUintBig(256),
-            membersLen: s.loadUintBig(64),
-            hasRole: dictToMap(c.Dictionary.load<c.Address, boolean>(c.Dictionary.Keys.Address(), c.Dictionary.Values.Bool(), s)),
-        }
-    },
-    store(self: AccessControl_RoleData, b: c.Builder): void {
-        b.storeUint(self.adminRole, 256);
-        b.storeUint(self.membersLen, 64);
-        b.storeDict<c.Address, boolean>(mapToDict(self.hasRole, c.Dictionary.Keys.Address(), c.Dictionary.Values.Bool()), c.Dictionary.Keys.Address(), c.Dictionary.Values.Bool());
-    },
-    toCell(self: AccessControl_RoleData): c.Cell {
-        return makeCellFrom<AccessControl_RoleData>(self, AccessControl_RoleData.store);
     }
 }
 

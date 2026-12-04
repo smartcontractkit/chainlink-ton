@@ -723,6 +723,26 @@ export const Upgradeable_UpgradedEvent = {
 }
 
 /**
+ > enum JettonLockBox_Topic { 2 variants }
+ */
+export type JettonLockBox_Topic = bigint
+
+export const JettonLockBox_Topic = {
+    JettonLockBox_Deposit: 2661204833n,
+    JettonLockBox_Withdrawal: 755794307n,
+
+    fromSlice(s: c.Slice): JettonLockBox_Topic {
+        return s.loadUintBig(32);
+    },
+    store(self: JettonLockBox_Topic, b: c.Builder): void {
+        b.storeUint(self, 32);
+    },
+    toCell(self: JettonLockBox_Topic): c.Cell {
+        return makeCellFrom<JettonLockBox_Topic>(self, JettonLockBox_Topic.store);
+    }
+}
+
+/**
  > struct Storage {
  >     id: uint64
  >     initializer: address

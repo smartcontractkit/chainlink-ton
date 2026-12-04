@@ -1535,6 +1535,28 @@ export const Timelock_OpPendingInfo = {
 }
 
 /**
+ > enum Timelock_Topic { 4 variants }
+ */
+export type Timelock_Topic = bigint
+
+export const Timelock_Topic = {
+    Timelock_BypasserCallExecuted: 2625581072n,
+    Timelock_CallScheduled: 3311389268n,
+    Timelock_CallExecuted: 1240096014n,
+    Timelock_BounceHandled: 1053913144n,
+
+    fromSlice(s: c.Slice): Timelock_Topic {
+        return s.loadUintBig(32);
+    },
+    store(self: Timelock_Topic, b: c.Builder): void {
+        b.storeUint(self, 32);
+    },
+    toCell(self: Timelock_Topic): c.Cell {
+        return makeCellFrom<Timelock_Topic>(self, Timelock_Topic.store);
+    }
+}
+
+/**
  > type SnakedCell<T> = cell
  */
 export type SnakedCell<T> = T[]

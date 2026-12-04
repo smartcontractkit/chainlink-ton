@@ -2001,6 +2001,28 @@ export const ConfigSet = {
 }
 
 /**
+ > enum OnRamp_Topic { 4 variants }
+ */
+export type OnRamp_Topic = bigint
+
+export const OnRamp_Topic = {
+    CCIPMessageSent: 2757568828n,
+    DestChainSelectorAdded: 3553690879n,
+    DestChainConfigUpdated: 983719153n,
+    ConfigSet: 506602028n,
+
+    fromSlice(s: c.Slice): OnRamp_Topic {
+        return s.loadUintBig(32);
+    },
+    store(self: OnRamp_Topic, b: c.Builder): void {
+        b.storeUint(self, 32);
+    },
+    toCell(self: OnRamp_Topic): c.Cell {
+        return makeCellFrom<OnRamp_Topic>(self, OnRamp_Topic.store);
+    }
+}
+
+/**
  > struct OnRamp_DestChainConfig {
  >     router: address
  >     sequenceNumber: uint64

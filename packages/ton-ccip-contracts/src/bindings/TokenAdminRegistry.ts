@@ -1098,6 +1098,27 @@ export const TokenAdminRegistry_Error = {
 }
 
 /**
+ > enum TokenAdminRegistry_Topic { 3 variants }
+ */
+export type TokenAdminRegistry_Topic = bigint
+
+export const TokenAdminRegistry_Topic = {
+    AdministratorTransferRequested: 72214377n,
+    AdministratorTransferred: 1313453957n,
+    PoolSet: 210868559n,
+
+    fromSlice(s: c.Slice): TokenAdminRegistry_Topic {
+        return s.loadUintBig(32);
+    },
+    store(self: TokenAdminRegistry_Topic, b: c.Builder): void {
+        b.storeUint(self, 32);
+    },
+    toCell(self: TokenAdminRegistry_Topic): c.Cell {
+        return makeCellFrom<TokenAdminRegistry_Topic>(self, TokenAdminRegistry_Topic.store);
+    }
+}
+
+/**
  > enum Ownable2Step_Error { 3 variants }
  */
 export type Ownable2Step_Error = bigint

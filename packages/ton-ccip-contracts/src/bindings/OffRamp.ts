@@ -831,6 +831,26 @@ export const MerkleMultiProof_Error = {
 }
 
 /**
+ > enum OCR3Base_Topic { 2 variants }
+ */
+export type OCR3Base_Topic = bigint
+
+export const OCR3Base_Topic = {
+    OCR3Base_ConfigSet: 114798884n,
+    OCR3Base_Transmitted: 1724003192n,
+
+    fromSlice(s: c.Slice): OCR3Base_Topic {
+        return s.loadUintBig(32);
+    },
+    store(self: OCR3Base_Topic, b: c.Builder): void {
+        b.storeUint(self, 32);
+    },
+    toCell(self: OCR3Base_Topic): c.Cell {
+        return makeCellFrom<OCR3Base_Topic>(self, OCR3Base_Topic.store);
+    }
+}
+
+/**
  > struct OCR3Base_ConfigSet {
  >     ocrPluginType: uint16
  >     configDigest: uint256
@@ -4547,6 +4567,33 @@ export const OffRamp_UpdatePricesBounced = {
     },
     toCell(self: OffRamp_UpdatePricesBounced): c.Cell {
         return makeCellFrom<OffRamp_UpdatePricesBounced>(self, OffRamp_UpdatePricesBounced.store);
+    }
+}
+
+/**
+ > enum OffRamp_Topic { 9 variants }
+ */
+export type OffRamp_Topic = bigint
+
+export const OffRamp_Topic = {
+    ExecutionStateChanged: 1284817760n,
+    CommitReportAccepted: 668187880n,
+    SourceChainSelectorAdded: 2560271678n,
+    SourceChainConfigUpdated: 1911160112n,
+    DynamicConfigSet: 2910234931n,
+    ReceiveExecutorInitExecuteBounced: 2378467900n,
+    DeployableInitializeBounced: 1082829167n,
+    RouteMessageBounced: 2619903978n,
+    UpdatePricesBounced: 1553604901n,
+
+    fromSlice(s: c.Slice): OffRamp_Topic {
+        return s.loadUintBig(32);
+    },
+    store(self: OffRamp_Topic, b: c.Builder): void {
+        b.storeUint(self, 32);
+    },
+    toCell(self: OffRamp_Topic): c.Cell {
+        return makeCellFrom<OffRamp_Topic>(self, OffRamp_Topic.store);
     }
 }
 

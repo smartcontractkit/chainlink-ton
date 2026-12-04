@@ -1300,6 +1300,25 @@ export const MCMS_Data = {
 }
 
 /**
+ > enum MCMS_Topic { 1 variants }
+ */
+export type MCMS_Topic = bigint
+
+export const MCMS_Topic = {
+    MCMS_BounceHandled: 3868541726n,
+
+    fromSlice(s: c.Slice): MCMS_Topic {
+        return s.loadUintBig(32);
+    },
+    store(self: MCMS_Topic, b: c.Builder): void {
+        b.storeUint(self, 32);
+    },
+    toCell(self: MCMS_Topic): c.Cell {
+        return makeCellFrom<MCMS_Topic>(self, MCMS_Topic.store);
+    }
+}
+
+/**
  > struct Signer {
  >     address: uint160
  >     index: uint8

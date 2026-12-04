@@ -1089,6 +1089,26 @@ export const CursedSubjects = {
 }
 
 /**
+ > enum RMNRemote_Topic { 2 variants }
+ */
+export type RMNRemote_Topic = bigint
+
+export const RMNRemote_Topic = {
+    Cursed: 3437769315n,
+    Uncursed: 3656090501n,
+
+    fromSlice(s: c.Slice): RMNRemote_Topic {
+        return s.loadUintBig(32);
+    },
+    store(self: RMNRemote_Topic, b: c.Builder): void {
+        b.storeUint(self, 32);
+    },
+    toCell(self: RMNRemote_Topic): c.Cell {
+        return makeCellFrom<RMNRemote_Topic>(self, RMNRemote_Topic.store);
+    }
+}
+
+/**
  > struct TokenPool_AdminConfig {
  >     ownable: Cell<Ownable2Step>
  >     dynamicConfig: Cell<TokenPool_DynamicConfig>
@@ -5603,6 +5623,44 @@ export const TokenPool_AdvancedPoolHooksUpdated = {
     },
     toCell(self: TokenPool_AdvancedPoolHooksUpdated): c.Cell {
         return makeCellFrom<TokenPool_AdvancedPoolHooksUpdated>(self, TokenPool_AdvancedPoolHooksUpdated.store);
+    }
+}
+
+/**
+ > enum TokenPool_Topic { 20 variants }
+ */
+export type TokenPool_Topic = bigint
+
+export const TokenPool_Topic = {
+    TokenPool_LockedOrBurned: 937258862n,
+    TokenPool_ReleasedOrMinted: 3921677463n,
+    TokenPool_ChainAdded: 3979855036n,
+    TokenPool_ChainRemoved: 663782027n,
+    TokenPool_RemotePoolAdded: 3205307062n,
+    TokenPool_RemotePoolRemoved: 3155478504n,
+    TokenPool_DynamicConfigSet: 3073762060n,
+    TokenPool_FinalityConfigSet: 1114272059n,
+    TokenPool_AdvancedPoolHooksUpdated: 2843499031n,
+    TokenPool_RateLimitConfigured: 4288528246n,
+    TokenPool_TokenTransferFeeConfigUpdated: 4226162453n,
+    TokenPool_TokenTransferFeeConfigDeleted: 3594962897n,
+    TokenPool_OutboundRateLimitConsumed: 3478149628n,
+    TokenPool_InboundRateLimitConsumed: 2343722920n,
+    TokenPool_FastFinalityOutboundRateLimitConsumed: 3953429515n,
+    TokenPool_FastFinalityInboundRateLimitConsumed: 3418623579n,
+    TokenPool_OutboundRateLimitRefunded: 820751323n,
+    TokenPool_InboundRateLimitRefunded: 1946791311n,
+    TokenPool_FastFinalityOutboundRateLimitRefunded: 337608236n,
+    TokenPool_FastFinalityInboundRateLimitRefunded: 880802940n,
+
+    fromSlice(s: c.Slice): TokenPool_Topic {
+        return s.loadUintBig(32);
+    },
+    store(self: TokenPool_Topic, b: c.Builder): void {
+        b.storeUint(self, 32);
+    },
+    toCell(self: TokenPool_Topic): c.Cell {
+        return makeCellFrom<TokenPool_Topic>(self, TokenPool_Topic.store);
     }
 }
 

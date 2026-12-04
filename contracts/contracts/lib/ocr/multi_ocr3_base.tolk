@@ -7,6 +7,13 @@ import "errors";
 const OCR3BASE_CONFIG_SET_TOPIC: int = "OCR3Base_ConfigSet".crc32();
 const OCR3BASE_TRANSMITTED: int = "OCR3Base_Transmitted".crc32();
 
+// The Typescript generator doesn't expose constants, so the topics are exposed through this enum.
+/// `OCR3Base_Topic` lists the topics (`crc32` of the event name) of the events emitted by the contracts built on the multi-OCR3 base.
+enum OCR3Base_Topic: uint32 {
+    OCR3Base_ConfigSet = OCR3BASE_CONFIG_SET_TOPIC as int
+    OCR3Base_Transmitted = OCR3BASE_TRANSMITTED as int
+}
+
 /// @notice Event, triggers a new run of the offchain reporting protocol.
 /// @param ocrPluginType OCR plugin type for which the config was set.
 /// @param configDigest configDigest of this configuration.

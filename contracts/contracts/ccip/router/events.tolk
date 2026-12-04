@@ -24,3 +24,12 @@ struct MessageToOffRampBounced {
     offRamp: address,
     execId: uint192,
 }
+
+// The Typescript generator doesn't expose constants, so the topics are exposed through this enum.
+/// `Router_Topic` lists the topics (`crc32` of the event name) of the events emitted by the Router.
+enum Router_Topic: uint32 {
+    OnRampSet = ON_RAMP_SET_TOPIC as int
+    OffRampAdded = OFF_RAMP_ADDED_TOPIC as int
+    OffRampRemoved = OFF_RAMP_REMOVED_TOPIC as int
+    MessageToOffRampBounced = MESSAGE_TO_OFF_RAMP_BOUNCED_TOPIC as int
+}

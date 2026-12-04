@@ -2558,6 +2558,26 @@ export const Uncursed = {
 }
 
 /**
+ > enum RMNRemote_Topic { 2 variants }
+ */
+export type RMNRemote_Topic = bigint
+
+export const RMNRemote_Topic = {
+    Cursed: 3437769315n,
+    Uncursed: 3656090501n,
+
+    fromSlice(s: c.Slice): RMNRemote_Topic {
+        return s.loadUintBig(32);
+    },
+    store(self: RMNRemote_Topic, b: c.Builder): void {
+        b.storeUint(self, 32);
+    },
+    toCell(self: RMNRemote_Topic): c.Cell {
+        return makeCellFrom<RMNRemote_Topic>(self, RMNRemote_Topic.store);
+    }
+}
+
+/**
  > struct (0xfa7da444) TokenPool_LockOrBurn {
  >     queryId: uint64
  >     request: Cell<TokenPool_LockOrBurnInV1>
@@ -5429,6 +5449,28 @@ export const MessageToOffRampBounced = {
     },
     toCell(self: MessageToOffRampBounced): c.Cell {
         return makeCellFrom<MessageToOffRampBounced>(self, MessageToOffRampBounced.store);
+    }
+}
+
+/**
+ > enum Router_Topic { 4 variants }
+ */
+export type Router_Topic = bigint
+
+export const Router_Topic = {
+    OnRampSet: 2116347870n,
+    OffRampAdded: 809527137n,
+    OffRampRemoved: 1557731068n,
+    MessageToOffRampBounced: 1491400292n,
+
+    fromSlice(s: c.Slice): Router_Topic {
+        return s.loadUintBig(32);
+    },
+    store(self: Router_Topic, b: c.Builder): void {
+        b.storeUint(self, 32);
+    },
+    toCell(self: Router_Topic): c.Cell {
+        return makeCellFrom<Router_Topic>(self, Router_Topic.store);
     }
 }
 
