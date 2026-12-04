@@ -3202,6 +3202,7 @@ export const OnRamp_ExecutorFinishedSuccessfully = {
  >     sender: address
  >     errorCode: int32
  >     refund: Cell<coins>?
+ >     failedWithdraw: Cell<Router_WithdrawRequest>?
  > }
  */
 export interface OnRamp_ExecutorFinishedWithError {
@@ -3212,6 +3213,7 @@ export interface OnRamp_ExecutorFinishedWithError {
     sender: c.Address
     errorCode: int32
     refund: coins | null
+    failedWithdraw: Router_WithdrawRequest | null
 }
 
 export const OnRamp_ExecutorFinishedWithError = {
@@ -3224,6 +3226,7 @@ export const OnRamp_ExecutorFinishedWithError = {
         sender: c.Address
         errorCode: int32
         refund: coins | null
+        failedWithdraw: Router_WithdrawRequest | null
     }): OnRamp_ExecutorFinishedWithError {
         return {
             $: 'OnRamp_ExecutorFinishedWithError',
@@ -3243,6 +3246,7 @@ export const OnRamp_ExecutorFinishedWithError = {
             refund: s.loadBoolean() ? loadCellRef<coins>(s,
                 (s) => s.loadCoins()
             ) : null,
+            failedWithdraw: s.loadBoolean() ? loadCellRef<Router_WithdrawRequest>(s, Router_WithdrawRequest.fromSlice) : null,
         }
     },
     store(self: OnRamp_ExecutorFinishedWithError, b: c.Builder): void {
@@ -3256,6 +3260,9 @@ export const OnRamp_ExecutorFinishedWithError = {
             (v,b) => { storeCellRef<coins>(v, b,
                 (v,b) => b.storeCoins(v)
             ); }
+        );
+        storeTolkNullable<Router_WithdrawRequest>(self.failedWithdraw, b,
+            (v,b) => storeCellRef<Router_WithdrawRequest>(v, b, Router_WithdrawRequest.store)
         );
     },
     toCell(self: OnRamp_ExecutorFinishedWithError): c.Cell {
@@ -4102,6 +4109,7 @@ export class OnRamp implements c.Contract {
         sender: c.Address
         errorCode: int32
         refund: coins | null
+        failedWithdraw: Router_WithdrawRequest | null
     }) {
         return OnRamp_ExecutorFinishedWithError.toCell(OnRamp_ExecutorFinishedWithError.create(body));
     }
@@ -4284,6 +4292,7 @@ export class OnRamp implements c.Contract {
         sender: c.Address
         errorCode: int32
         refund: coins | null
+        failedWithdraw: Router_WithdrawRequest | null
     }, extraOptions?: ExtraSendOptions) {
         return provider.internal(via, {
             value: msgValue,

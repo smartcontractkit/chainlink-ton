@@ -482,18 +482,7 @@ fun settleWithdrawFailure(
     val withdrawRequest = lazy withdrawRequestCell.load();
 
     reserveGramsOnBalance(0, RESERVE_MODE_INCREASE_BY_ORIGINAL_BALANCE | RESERVE_MODE_BOUNCE_ON_ACTION_FAIL);
-    val refund = createMessage({
-        bounce: BounceMode.NoBounce,
-        value: Router_Costs.tokenPoolRefund(),
-        dest: router,
-        body: Router_LockOrBurnWithdrawFailedForwardTP {
-            queryId,
-            destChainSelector,
-            tokenPool: withdrawRequest.tokenPool,
-            forwardPayload: withdrawRequest.forwardPayload,
-        },
-    });
-    refund.send(SEND_MODE_IGNORE_ERRORS);
+    requestTokenPoolRefund(router, queryId, destChainSelector, withdrawRequestCell);
 
     val executorFailure = createMessage({
         bounce: BounceMode.NoBounce,
@@ -506,6 +495,31 @@ fun settleWithdrawFailure(
         },
     });
     executorFailure.send(SEND_MODE_CARRY_ALL_BALANCE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+}
+
+/// Asks the Router to relay a refund-only notification to the pool of a withdraw that never ran,
+/// so the pool reinstates the outbound rate limit it consumed at admission. Best effort: a failed
+/// send must not block the executor's settlement. The caller's settlement keeps the OnRamp's
+/// original balance, so the inbound value pays for it.
+fun requestTokenPoolRefund(
+    router: address,
+    queryId: uint64,
+    destChainSelector: uint64,
+    withdrawRequestCell: Cell<Router_WithdrawRequest>,
+) {
+    val withdrawRequest = lazy withdrawRequestCell.load();
+    val refund = createMessage({
+        bounce: BounceMode.NoBounce,
+        value: Router_Costs.tokenPoolRefund(),
+        dest: router,
+        body: Router_LockOrBurnWithdrawFailedForwardTP {
+            queryId,
+            destChainSelector,
+            tokenPool: withdrawRequest.tokenPool,
+            forwardPayload: withdrawRequest.forwardPayload,
+        },
+    });
+    refund.send(SEND_MODE_IGNORE_ERRORS);
 }
 
 fun processPoolReturnData(msg: OnRamp_ExecutorRequestsWithdraw) {
@@ -635,14 +649,20 @@ fun onExecutorFinishedWithError(mutate st: OnRamp_Storage, msg: OnRamp_ExecutorF
     // the counter (which would inflate the spendable balance).
     st.pendingFeeReservations = max(st.pendingFeeReservations - refund, 0);
 
+    if (msg.failedWithdraw != null) {
+        requestTokenPoolRefund(router, msg.queryId, msg.destChainSelector, msg.failedWithdraw);
+    }
     rejectMessage(msg.errorCode, router, msg.queryId, msg.destChainSelector, msg.sender, refund);
 }
 
+/// Rejects the send through the lane's Router. The OnRamp keeps its original balance minus
+/// `refund`, a charged fee already held here; the NACK carries the rest, so the inbound value
+/// pays for any message sent earlier in the same transaction.
 fun rejectMessage(errorCode: int32, router: address, queryId: uint64, destChainSelector: uint64, sender: address, refund: coins = 0) {
+    reserveGramsOnBalance(refund, RESERVE_MODE_INCREASE_BY_ORIGINAL_BALANCE | RESERVE_MODE_NEGATE_AMOUNT | RESERVE_MODE_BOUNCE_ON_ACTION_FAIL);
     val errorMsg = createMessage({
         bounce: BounceMode.NoBounce,
-        // A charged fee is already reserved on this contract.
-        value: refund,
+        value: 0,
         dest: router,
         body: Router_MessageRejected {
             queryId,
@@ -651,7 +671,9 @@ fun rejectMessage(errorCode: int32, router: address, queryId: uint64, destChainS
             errorCode,
         },
     });
-    errorMsg.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    // SAFETY: reserveGramsOnBalance above keeps the original balance (including the
+    // reserved fee) intact; only the inbound value in excess of it is forwarded.
+    errorMsg.send(SEND_MODE_CARRY_ALL_BALANCE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
 /*

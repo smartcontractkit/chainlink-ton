@@ -1408,7 +1408,8 @@ describe('SendExecutor - Unit tests', () => {
           return (
             finished.executorId === 0n &&
             finished.errorCode === 0xffffn && // the Bouncer throws 0xFFFF
-            finished.refund === FeeTokenAmount
+            finished.refund === FeeTokenAmount &&
+            finished.failedWithdraw === null // no withdraw was requested yet
           )
         },
       })
@@ -1496,7 +1497,13 @@ describe('SendExecutor - Unit tests', () => {
           return (
             finished.executorId === 0n &&
             finished.errorCode === 0xffffn && // the Bouncer throws 0xFFFF
-            finished.refund === FeeTokenAmount
+            finished.refund === FeeTokenAmount &&
+            // The bounced withdraw request is handed back so the OnRamp has the pool refund its
+            // outbound rate limit.
+            finished.failedWithdraw !== null &&
+            finished.failedWithdraw.tokenPool.equals(tokenPoolMock.address) &&
+            finished.failedWithdraw.amount === AmountOfTokens &&
+            finished.failedWithdraw.forwardPayload.prepared.destTokenAmount === AmountOfTokens
           )
         },
       })

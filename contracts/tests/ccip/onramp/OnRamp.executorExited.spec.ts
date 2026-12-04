@@ -218,6 +218,7 @@ describe('OnRamp - executor exit', () => {
       sender: senderAddress,
       errorCode: 42n,
       refund,
+      failedWithdraw: null,
     })
 
     expect(result.transactions).toHaveTransaction({
@@ -266,6 +267,7 @@ describe('OnRamp - executor exit', () => {
       sender: senderAddress,
       errorCode: 42n,
       refund: fee,
+      failedWithdraw: null,
     })
     expect(result.transactions).toHaveTransaction({
       from: onramp.address,
@@ -275,6 +277,105 @@ describe('OnRamp - executor exit', () => {
     })
 
     // The refund released the reservation.
+    expect(await onramp.getPendingFeeReservations()).toBe(0n)
+  })
+
+  it('should ask the Router to refund the pool when the executor reports a bounced withdraw', async () => {
+    const fee = toNano('0.1')
+    await onramp.sendOnRampExecutorReserveFee(executorSender, fee + toNano('0.05'), {
+      executorId: executorId,
+      fee,
+    })
+    const originalBalance = (await blockchain.getContract(onramp.address)).balance
+    const tokenPool = (await blockchain.treasury('mockTokenPool')).address
+
+    const forwardPayload = or.TokenPool_LockOrBurnForwardPayload.create({
+      initiator: senderAddress,
+      requestMsg: or.TokenPool_LockOrBurn.create({
+        queryId: ccipSend.queryId,
+        request: or.TokenPool_LockOrBurnInV1.create({
+          transfer: or.TokenPool_Transfer.create({
+            details: or.TokenPool_TransferDetails.create({
+              receiver: EVM_ADDRESS,
+              remoteChainSelector: ccipSend.destChainSelector,
+              originalSender: senderAddress,
+              amount: 1n,
+              localToken: NATIVE_GRAM,
+            }),
+          }),
+        }),
+        requestedFinalityConfig: 0n,
+        tokenArgs: null,
+        replyTo: senderAddress,
+        finalizationValue: toNano('0.01'),
+        onRampNamespaces: new Set(),
+      }),
+      prepared: or.TokenPool_LockOrBurnPrepared.create({
+        feeAmount: 0n,
+        destTokenAmount: 1n,
+        out: or.TokenPool_LockOrBurnOutV1.create({
+          destTokenAddress: EVM_ADDRESS,
+          destPoolData: Cell.EMPTY,
+        }),
+      }),
+    })
+
+    const result = await onramp.sendOnRampExecutorFinishedWithError(executorSender, toNano('0.5'), {
+      executorId: executorId,
+      queryId: ccipSend.queryId,
+      destChainSelector: ccipSend.destChainSelector,
+      sender: senderAddress,
+      errorCode: 42n,
+      refund: fee,
+      failedWithdraw: or.Router_WithdrawRequest.create({
+        senderAccount: or.Router_DepositAccountID.create({
+          user: senderAddress,
+          token: NATIVE_GRAM,
+        }),
+        amount: 1n,
+        tokenPool,
+        forwardTonAmount: 0n,
+        forwardPayload,
+      }),
+    })
+
+    // The pool refund goes through the Router, the only sender the pool accepts it from.
+    expect(result.transactions).toHaveTransaction({
+      from: onramp.address,
+      to: mockRouter.address,
+      success: true,
+      op: rt.Router_LockOrBurnWithdrawFailedForwardTP.PREFIX,
+      body(x) {
+        if (!x) return false
+        const refund = rt.Router_LockOrBurnWithdrawFailedForwardTP.fromSlice(x.beginParse())
+        return (
+          refund.queryId === BigInt(ccipSend.queryId ?? 0) &&
+          refund.destChainSelector === BigInt(ccipSend.destChainSelector) &&
+          refund.tokenPool.equals(tokenPool) &&
+          refund.forwardPayload.prepared.destTokenAmount === 1n
+        )
+      },
+    })
+    expect(result.transactions).toHaveTransaction({
+      from: onramp.address,
+      to: mockRouter.address,
+      success: true,
+      op: rt.Router_MessageRejected.PREFIX,
+      // The reserved fee is refunded on top of what is left of the message value.
+      value(x) {
+        if (!x) return false
+        return x > fee
+      },
+      body(x) {
+        if (!x) return false
+        const rejected = rt.Router_MessageRejected.fromSlice(x.beginParse())
+        return rejected.sender.equals(senderAddress) && rejected.errorCode === 42n
+      },
+    })
+
+    // The inbound value paid for the pool refund: only the refunded fee left the balance.
+    const finalBalance = (await blockchain.getContract(onramp.address)).balance
+    expect(finalBalance).toBe(originalBalance - fee)
     expect(await onramp.getPendingFeeReservations()).toBe(0n)
   })
 
@@ -547,6 +648,7 @@ describe('OnRamp - executor exit', () => {
       sender: senderAddress,
       errorCode: 42n,
       refund: null,
+      failedWithdraw: null,
     })
 
     expect(result.transactions).toHaveTransaction({
@@ -568,6 +670,7 @@ describe('OnRamp - executor exit', () => {
         sender: senderAddress,
         errorCode: 42n,
         refund: null,
+        failedWithdraw: null,
       },
     )
 
