@@ -2,12 +2,12 @@ import '@ton/test-utils'
 import { Blockchain, BlockchainSnapshot, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Cell, toNano, beginCell } from '@ton/core'
 
-import { asSnakedCell, generateRandomContractId } from '../../src/utils'
+import { asSnakedCell, generateRandomContractId } from '../../testing/helpers/common/utils'
 import * as coverage from '../coverage/coverage'
 
-import { mcms, rbactl } from '../../wrappers/mcms'
-import { ac } from '../../wrappers/lib/access'
-import * as counter from '../../wrappers/examples/Counter'
+import { mcms, rbactl } from '../../testing/helpers/mcms'
+import { ac } from '../../testing/helpers/lib/access'
+import * as counter from '../../testing/helpers/examples/Counter'
 
 export type TestCode = {
   mcms: Cell

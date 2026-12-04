@@ -1,9 +1,9 @@
 import { beginCell, Cell, Dictionary } from '@ton/core'
 
-import * as mcms from '../../../wrappers/mcms/MCMS'
-import * as ownable2step from '../../../wrappers/libraries/access/Ownable2Step'
-import { loadMap } from '../../../src/utils/dict'
-import { contractCode } from '../../../wrappers/codeLoader'
+import * as mcms from '../../../testing/helpers/mcms/MCMS'
+import * as ownable2step from '../../../testing/helpers/lib/access/Ownable2Step'
+import { loadMap } from '../../../testing/helpers/common/utils/dict'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 
 export type McmsVersion = 'local' | '1.6.2'
 

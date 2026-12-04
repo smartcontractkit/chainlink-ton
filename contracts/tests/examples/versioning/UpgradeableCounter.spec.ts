@@ -1,9 +1,9 @@
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Cell, toNano } from '@ton/core'
 import '@ton/test-utils'
-import * as upCounterV1 from '../../../wrappers/examples/versioning/UpgradeableCounterV1'
-import * as upCounterV2 from '../../../wrappers/examples/versioning/UpgradeableCounterV2'
-import { sendUpgradeAndReturnNewVersion } from '../../../wrappers/libraries/versioning/Upgradeable'
+import * as upCounterV1 from '../../../testing/helpers/examples/versioning/UpgradeableCounterV1'
+import * as upCounterV2 from '../../../testing/helpers/examples/versioning/UpgradeableCounterV2'
+import { sendUpgradeAndReturnNewVersion } from '../../../testing/helpers/lib/versioning/Upgradeable'
 import { newUpgradeSpec, newCurrentVersionSpec } from '../../lib/versioning/UpgradeableSpec'
 
 async function setUpTest(i: number): Promise<{

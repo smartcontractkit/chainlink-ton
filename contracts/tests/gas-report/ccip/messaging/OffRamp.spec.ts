@@ -2,20 +2,20 @@ import { Blockchain, SendMessageResult } from '@ton/sandbox'
 import { Address, toNano } from '@ton/core'
 import '@ton/test-utils'
 
-import * as of from '../../../../wrappers/gen/ccip/OffRamp'
-import * as rt from '../../../../wrappers/gen/ccip/Router'
-import * as tr from '../../../../wrappers/gen/ccip/TestReceiver'
-import * as deployable from '../../../../wrappers/libraries/Deployable'
-import generateMessageID from '../../../../src/offramp/generateMessageID'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import * as tr from '../../../../testing/wrappers/ccip/TestReceiver'
+import * as deployable from '../../../../testing/helpers/lib/Deployable'
+import { any2tvm } from '@chainlink/ton-ccip-contracts'
 import {
   createSignatures,
   getDefaultMetadataHash,
   OffRampTestSetup,
 } from '../../../ccip/offramp/OffRamp.Setup'
-import * as ocr from '../../../../wrappers/libraries/ocr/MultiOCR3Base'
-import { Costs } from '../../../../wrappers/ccip/OffRamp'
+import * as ocr from '../../../../testing/helpers/lib/ocr/MultiOCR3Base'
+import { Costs } from '../../../../testing/helpers/ccip/OffRamp'
 import { MerkleHelper } from '../../../lib/merkle_proof/helpers/MerkleMultiProofHelper'
-import { generateMockTonAddress } from '../../../../src/utils'
+import { generateMockTonAddress } from '../../../../testing/helpers/common/utils'
 import { ChainSelectors } from '../../../utils/Selectors'
 import { AddressBook, GasReport, gasReportConfig } from '../../utils'
 import { createPayloadBytes, LANE_MAX_DATA_BYTES } from './config'
@@ -76,7 +76,7 @@ describe('CCIP OffRamp Gas Estimation', () => {
     const root = setup.createMerkleRoot(
       1n,
       1n,
-      generateMessageID(message, getDefaultMetadataHash(setup.SOURCE_CHAIN_SELECTOR)),
+      any2tvm.messageId(message, getDefaultMetadataHash(setup.SOURCE_CHAIN_SELECTOR)),
     )
     book.set('MerkleRoot', setup.merkleRootAddress(root), 'ccip')
 
@@ -127,7 +127,7 @@ describe('CCIP OffRamp Gas Estimation', () => {
     )
     const metadataHash = getDefaultMetadataHash(setup.SOURCE_CHAIN_SELECTOR)
     const tree = new MerkleHelper().createTree(
-      messages.map((m) => generateMessageID(m, metadataHash)),
+      messages.map((m) => any2tvm.messageId(m, metadataHash)),
     )
     const root = setup.createMerkleRoot(first, first + 63n, tree.getRoot())
     book.set('MerkleRoot', setup.merkleRootAddress(root), 'ccip')
@@ -208,7 +208,7 @@ describe('CCIP OffRamp Gas Estimation', () => {
     const root = setup.createMerkleRoot(
       seq,
       seq,
-      generateMessageID(message, getDefaultMetadataHash(setup.SOURCE_CHAIN_SELECTOR)),
+      any2tvm.messageId(message, getDefaultMetadataHash(setup.SOURCE_CHAIN_SELECTOR)),
     )
     book.set('MerkleRoot', setup.merkleRootAddress(root), 'ccip')
     const priceUpdates = of.PriceUpdates.create({
@@ -275,7 +275,7 @@ describe('CCIP OffRamp Gas Estimation', () => {
     const root = setup.createMerkleRoot(
       seq,
       seq,
-      generateMessageID(message, getDefaultMetadataHash(setup.SOURCE_CHAIN_SELECTOR)),
+      any2tvm.messageId(message, getDefaultMetadataHash(setup.SOURCE_CHAIN_SELECTOR)),
     )
     book.set('MerkleRoot', setup.merkleRootAddress(root), 'ccip')
     await setup.commitReport([root], Costs.commit(true, false), 7)

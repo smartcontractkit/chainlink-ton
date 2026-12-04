@@ -1,0 +1,30 @@
+{
+  // Type-checks the published packages the way a browser or a bare Node ESM/CJS consumer sees them:
+  // no Node or jest types in scope, and no imports out of `packages/`. Run with
+  // `yarn typecheck:packages` from `contracts/`. The empty `node` type root keeps dependencies
+  // (such as @ton/core, whose typings reference `node`) from bringing @types/node back in.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "types": [],
+    "typeRoots": ["./.typeroots"],
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "strictNullChecks": true,
+    "noImplicitReturns": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "rootDir": ".",
+    "baseUrl": ".",
+    "paths": {
+      "@chainlink/ton-contracts": ["ton-contracts/src/index.ts"],
+      "@chainlink/ton-ccip-contracts": ["ton-ccip-contracts/src/index.ts"],
+      "@chainlink/ton-contracts/*": ["ton-contracts/src/*"],
+      "@chainlink/ton-ccip-contracts/*": ["ton-ccip-contracts/src/*"],
+      "@chainlink/ton-mcms-contracts/*": ["ton-mcms-contracts/src/*"]
+    }
+  },
+  "include": ["*/src/**/*"]
+}

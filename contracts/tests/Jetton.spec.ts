@@ -1,10 +1,15 @@
 import '@ton/test-utils'
 import { Address, beginCell, Cell, Dictionary, Message, toNano } from '@ton/core'
 import { SandboxContract, TreasuryContract, Blockchain } from '@ton/sandbox'
-import { JettonMinter, JettonWallet, JettonSender, OnrampMock } from '../wrappers/examples/jetton'
+import {
+  JettonMinter,
+  JettonWallet,
+  JettonSender,
+  OnrampMock,
+} from '../testing/helpers/examples/jetton'
 import { sha256 } from '@ton/crypto'
 import { execSync } from 'child_process'
-import { contractCode } from '../wrappers/codeLoader'
+import { contractCode } from '../testing/helpers/common/codeLoader'
 
 const ONCHAIN_CONTENT_PREFIX = 0x00
 const OFFCHAIN_CONTENT_PREFIX = 0x01

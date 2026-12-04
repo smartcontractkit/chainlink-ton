@@ -5,7 +5,7 @@ import {
   TokenPool_Data,
   TokenPool_LockOrBurnBudget,
   TokenPool_ReleaseOrMintBudget,
-} from '../../wrappers/gen/ccip/pools/TokenPool'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
 
 /// Shared fixture funding for the default sandbox configuration.
 /// These fixed values are not guarantees for other prices, configured floors or complete flows.

@@ -2,9 +2,9 @@ import '@ton/test-utils'
 import { findTransactionRequired } from '@ton/test-utils'
 import { toNano } from '@ton/core'
 import { BlockchainTransaction } from '@ton/sandbox'
-import { JettonMinter, JettonWallet } from '../../../wrappers/examples/jetton'
-import { JettonLockBox_Withdraw } from '../../../wrappers/gen/ccip/pools/JettonLockBox'
-import { MintNewJettons } from '../../../wrappers/gen/ccip/cct/JettonMinter'
+import { JettonMinter, JettonWallet } from '../../../testing/helpers/examples/jetton'
+import { JettonLockBox_Withdraw } from '@chainlink/ton-ccip-contracts/bindings/pool/JettonLockBox'
+import { MintNewJettons } from '@chainlink/ton-ccip-contracts/bindings/cct/JettonMinter'
 import {
   TokenPool_LockOrBurnFailure,
   TokenPool_LockOrBurnFinished,
@@ -15,13 +15,13 @@ import {
   TokenPool_Transfer,
   TokenPool_TransferDetails,
   TransferNotificationForRecipient,
-} from '../../../wrappers/gen/ccip/pools/TokenPool'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
 import { setTokenPoolSafetyFloor } from '../../utils/minValue'
-import { CCIPNamespace } from '../../../wrappers/ccip/NameSpace'
-import * as da from '../../../wrappers/gen/ccip/DepositAccount'
-import { deriveSenderAccountAddress } from '../../../wrappers/ccip/SenderAccount'
-import { contractCode } from '../../../wrappers/codeLoader'
+import * as da from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
+import { deriveSenderAccountAddress } from '../../../testing/helpers/ccip/SenderAccount'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { deliveryTo, releaseRequest, TokenPoolBehaviorContext } from './TokenPool.behavior'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
 
 const INSUFFICIENT_MESSAGE_VALUE = 51725n // TokenPool_Error.InsufficientMessageValue
 
@@ -140,7 +140,7 @@ export function runTokenPoolContinuationBehaviorTests(
           tokenArgs: null,
           replyTo: ctx.deployer.address,
           finalizationValue: toNano('0.01'),
-          onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+          onRampNamespaces: new Set([Namespaces.SenderAccount]),
         },
       )
       const withdraw = findTransactionRequired(admitted.transactions, {

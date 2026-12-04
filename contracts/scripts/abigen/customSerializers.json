@@ -1,0 +1,7 @@
+{
+  "CrossChainAddress": {
+    "source": "../../../packages/ton-ccip-contracts/src/crossChainAddress.ts",
+    "pack": "packCrossChainAddress",
+    "unpack": "unpackCrossChainAddress"
+  }
+}

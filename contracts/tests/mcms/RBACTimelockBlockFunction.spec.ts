@@ -3,9 +3,9 @@ import '@ton/test-utils'
 import { toNano, beginCell, Cell, Address } from '@ton/core'
 import { BaseTestSetup, TestCode } from './BaseTest'
 
-import { ac } from '../../wrappers/lib/access'
-import { rbactl } from '../../wrappers/mcms'
-import * as counter from '../../wrappers/examples/Counter'
+import { ac } from '../../testing/helpers/lib/access'
+import { rbactl } from '../../testing/helpers/mcms'
+import * as counter from '../../testing/helpers/examples/Counter'
 
 describe('MCMS - RBACTimelockBlockFunctionTest', () => {
   let baseTest: BaseTestSetup

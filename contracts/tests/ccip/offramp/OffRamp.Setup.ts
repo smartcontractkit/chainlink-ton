@@ -1,14 +1,6 @@
-import {
-  Cell,
-  Address,
-  toNano,
-  beginCell,
-  StateInit,
-  contractAddress,
-  AccountState,
-} from '@ton/core'
+import { Cell, Address, toNano, beginCell, contractAddress } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
-import { createCursePolicy, createEmptyCursePolicy } from '../../../wrappers/ccip/Router'
+import { createCursePolicy, createEmptyCursePolicy } from '../../../testing/helpers/ccip/Router'
 import { KeyPair } from '@ton/crypto'
 
 import {
@@ -16,37 +8,34 @@ import {
   uint8ArrayToBigInt,
   generateEd25519KeyPair,
   generateRandomContractId,
-} from '../../../src/utils'
-import { contractCode } from '../../../wrappers/codeLoader'
+} from '../../../testing/helpers/common/utils'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 
-import * as ocr from '../../../wrappers/libraries/ocr/MultiOCR3Base'
-import * as OCR3Logs from '../../../wrappers/libraries/ocr/Logs'
-import * as deployable from '../../../wrappers/libraries/Deployable'
+import * as ocr from '../../../testing/helpers/lib/ocr/MultiOCR3Base'
+import * as OCR3Logs from '../../../testing/helpers/lib/ocr/Logs'
 import { ChainSelectors } from '../../utils/Selectors'
 import { setupTestFeeQuoter } from '../helpers/SetUp'
 import { buildJettonLockBox, grantLockBoxOperatorRole, initJettonLockBox } from '../helpers/lockbox'
 
-import * as rt from '../../../wrappers/gen/ccip/Router'
-import * as of from '../../../wrappers/gen/ccip/OffRamp'
-import * as fq from '../../../wrappers/gen/ccip/FeeQuoter'
-import * as tr from '../../../wrappers/gen/ccip/TestReceiver'
-import { JettonLockBox } from '../../../wrappers/gen/ccip/pools/JettonLockBox'
-import * as lrp from '../../../wrappers/gen/ccip/pools/LockReleaseLockboxTokenPool'
-import * as tp from '../../../wrappers/gen/ccip/pools/TokenPool'
-import * as trg from '../../../wrappers/gen/ccip/TokenAdminRegistryEntry'
-import * as tar from '../../../wrappers/gen/ccip/TokenAdminRegistry'
-import { Costs } from '../../../wrappers/ccip/TokenAdminRegistry'
-import * as da from '../../../wrappers/gen/ccip/DepositAccount'
-import * as cct from '../../../wrappers/gen/ccip/cct/JettonMinter'
-import { JettonWallet } from '../../../wrappers/gen/ccip/cct/JettonWallet'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
+import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
+import * as tr from '../../../testing/wrappers/ccip/TestReceiver'
+import { JettonLockBox } from '@chainlink/ton-ccip-contracts/bindings/pool/JettonLockBox'
+import * as lrp from '@chainlink/ton-ccip-contracts/bindings/pool/LockReleaseLockboxTokenPool'
+import * as tp from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
+import * as trg from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistryEntry'
+import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
+import { Costs } from '../../../testing/helpers/ccip/TokenAdminRegistry'
+import * as cct from '@chainlink/ton-ccip-contracts/bindings/cct/JettonMinter'
+import { JettonWallet } from '@chainlink/ton-ccip-contracts/bindings/cct/JettonWallet'
 
 export const PERMISSIONLESS_EXECUTION_THRESHOLD_SECONDS = BigInt(60)
 
-import * as CrossChainAddressCodec from '../../../wrappers/ccip/common/CrossChainAddressCodec'
+import * as CrossChainAddressCodec from '../../../testing/helpers/ccip/CrossChainAddressCodec'
 
-import * as CCIPLogs from '../../../wrappers/ccip/Logs'
-import * as NameSpace from '../../../wrappers/ccip/NameSpace'
-import generateMessageID, { getMetadataHash } from '../../../src/offramp/generateMessageID'
+import * as CCIPLogs from '../../../testing/helpers/ccip/Logs'
+import { any2tvm } from '@chainlink/ton-ccip-contracts'
 import { MerkleHelper } from '../../lib/merkle_proof/helpers/MerkleMultiProofHelper'
 import { assertLog } from '../../Logs'
 import {
@@ -55,7 +44,9 @@ import {
   DEFAULT_MIN_GASLIMIT,
   DEFAULT_MIN_TT_GASLIMIT,
   DEFAULT_TOKEN_DEST_GAS_AMOUNT,
-} from '../../../wrappers/ccip/OffRamp'
+} from '../../../testing/helpers/ccip/OffRamp'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
+import { deployable as deployableLib } from '@chainlink/ton-contracts'
 
 export async function deployOffRampContract(
   blockchain: Blockchain,
@@ -179,7 +170,11 @@ export function getMerkleRootID(root: bigint) {
 }
 
 export function getDefaultMetadataHash(sourceChainSelector: bigint): bigint {
-  return getMetadataHash(sourceChainSelector, ChainSelectors.testnet.ton, EVM_ONRAMP_ADDRESS_TEST)
+  return any2tvm.metadataHash(
+    sourceChainSelector,
+    ChainSelectors.testnet.ton,
+    EVM_ONRAMP_ADDRESS_TEST,
+  )
 }
 
 export const EVM_SENDER_ADDRESS_TEST = beginCell()
@@ -701,7 +696,7 @@ export class OffRampTestSetup {
 
   async setupAndCommitMessage(message: of.Any2TVMRampMessage) {
     const metadataHash = getDefaultMetadataHash(this.SOURCE_CHAIN_SELECTOR)
-    const rootBytes = generateMessageID(message, metadataHash)
+    const rootBytes = any2tvm.messageId(message, metadataHash)
     const root = this.createMerkleRoot(1n, 1n, rootBytes)
 
     await this.setupOCRConfigs()
@@ -711,23 +706,11 @@ export class OffRampTestSetup {
   }
 
   merkleRootAddress(root: of.MerkleRoot) {
-    const data = deployable.builder.data.contractData
-      .encode({
-        owner: this.offRamp.address,
-        id: deployable.builder.data.namespaced.encode({
-          namespace: NameSpace.CCIPNamespace.MerkleRoot,
-          id: getMerkleRootID(root.merkleRoot),
-        }),
-      })
-      .endCell()
-
-    const init: StateInit = {
-      code: this.code.deployable,
-      data,
-    }
-
-    const workchain = 0
-    return contractAddress(workchain, init)
+    return deployableLib.deriveAddress(
+      this.offRamp.address,
+      Namespaces.MerkleRoot,
+      getMerkleRootID(root.merkleRoot),
+    )
   }
 }
 
@@ -833,7 +816,7 @@ export class OffRampWithTokenPoolTestSetup extends OffRampTestSetup {
    * the OffRamp's `getOwnedReceiveExecutorContractId` + `getReceiverExecutorDeployAddress`.
    */
   receiveExecutorAddress(message: of.Any2TVMRampMessage, metadataHash?: bigint): Address {
-    const messageId = generateMessageID(message, metadataHash ?? this.getDefaultMetadataHash())
+    const messageId = any2tvm.messageId(message, metadataHash ?? this.getDefaultMetadataHash())
     const messageIdSlice = beginCell().storeUint(messageId, 256).asSlice()
     const execId = beginCell()
       .storeUint(message.header.sourceChainSelector, 64)
@@ -842,22 +825,11 @@ export class OffRampWithTokenPoolTestSetup extends OffRampTestSetup {
       .beginParse()
       .loadUintBig(192)
 
-    const data = deployable.builder.data.contractData
-      .encode({
-        owner: this.offRamp.address,
-        id: deployable.builder.data.namespaced.encode({
-          namespace: NameSpace.CCIPNamespace.ReceiveExecutor,
-          id: beginCell().storeUint(execId, 192),
-        }),
-      })
-      .endCell()
-
-    const init: StateInit = {
-      code: this.code.deployable,
-      data,
-    }
-
-    return contractAddress(0, init)
+    return deployableLib.deriveAddress(
+      this.offRamp.address,
+      Namespaces.ReceiveExecutor,
+      beginCell().storeUint(execId, 192),
+    )
   }
 
   // ---------------------------------------------------------------------------
@@ -931,9 +903,9 @@ export class OffRampWithTokenPoolTestSetup extends OffRampTestSetup {
     if (!token) {
       return this.tokenRegistry.address
     }
-    return NameSpace.deriveAddress(
+    return deployableLib.deriveAddress(
       this.tokenAdminRegistry,
-      NameSpace.CCIPNamespace.TokenRegistry,
+      Namespaces.TokenRegistry,
       beginCell().storeAddress(token),
       this.code.deployable,
     )
@@ -1136,9 +1108,9 @@ export class OffRampWithTokenPoolTestSetup extends OffRampTestSetup {
    * The Router-owned deposit account where `token` released/minted for `receiver` is delivered.
    */
   receiverDepositAccount(receiver: Address = this.receiver.address, token: Address = this.token) {
-    return NameSpace.deriveAddress(
+    return deployableLib.deriveAddress(
       this.router.address,
-      NameSpace.CCIPNamespace.DepositAccount,
+      Namespaces.ReceiverAccount,
       beginCell().storeAddress(receiver).storeAddress(token),
       this.code.deployable,
     )
@@ -1252,7 +1224,7 @@ export function generateMerkleRootBytes(
   metadataHash: bigint,
 ): bigint {
   let hashedMessages = messages.map((msg) => {
-    return generateMessageID(msg, metadataHash)
+    return any2tvm.messageId(msg, metadataHash)
   })
 
   let merkleHelper: MerkleHelper = new MerkleHelper()

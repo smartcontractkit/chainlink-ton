@@ -1,7 +1,7 @@
 import { Cell, Sender, Slice, toNano } from '@ton/core'
 import { SandboxContract } from '@ton/sandbox'
 
-import * as rt from '../../../wrappers/gen/ccip/Router'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 
 // Helper function to send a GetValidatedFee request to router and parse the response
 export async function sendGetValidatedFee(

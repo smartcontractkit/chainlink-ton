@@ -8,9 +8,9 @@ import {
   generateCoverageArtifacts,
 } from '../../coverage/coverage'
 
-import * as upgradeable from '../../../wrappers/libraries/versioning/Upgradeable'
-import * as wrongVersion from '../../../wrappers/examples/versioning/WrongVersion'
-import * as typeAndVersion from '../../../wrappers/libraries/versioning/TypeAndVersion'
+import * as upgradeable from '../../../testing/helpers/lib/versioning/Upgradeable'
+import * as wrongVersion from '../../../testing/helpers/examples/versioning/WrongVersion'
+import * as typeAndVersion from '../../../testing/helpers/lib/versioning/TypeAndVersion'
 
 /**
  * Configuration for a single previous version to test upgrades from.

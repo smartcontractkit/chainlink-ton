@@ -3,7 +3,7 @@ import { Blockchain } from '@ton/sandbox'
 
 import { mkdirSync, writeFileSync } from 'fs'
 
-import { contractCode } from '../../wrappers/codeLoader'
+import { contractCode } from '../../testing/helpers/common/codeLoader'
 
 export const CoverageContractName = {
   router: 'router',

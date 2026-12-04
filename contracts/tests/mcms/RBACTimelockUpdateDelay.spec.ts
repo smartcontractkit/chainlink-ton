@@ -2,8 +2,8 @@ import '@ton/test-utils'
 
 import { Address, toNano } from '@ton/core'
 
-import { rbactl } from '../../wrappers/mcms'
-import { ac } from '../../wrappers/lib/access'
+import { rbactl } from '../../testing/helpers/mcms'
+import { ac } from '../../testing/helpers/lib/access'
 
 import { BaseTestSetup, TestCode } from './BaseTest'
 import { SandboxContract, TreasuryContract } from '@ton/sandbox'

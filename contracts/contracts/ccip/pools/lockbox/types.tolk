@@ -14,6 +14,13 @@ const OPERATOR_ROLE = "OPERATOR_ROLE".crc32();
 const TOPIC_DEPOSIT = "JettonLockBox_Deposit".crc32();
 const TOPIC_WITHDRAWAL = "JettonLockBox_Withdrawal".crc32();
 
+// The Typescript generator doesn't expose constants, so the topics are exposed through this enum.
+/// `JettonLockBox_Topic` lists the topics (`crc32` of the event name) of the events emitted by the JettonLockBox.
+enum JettonLockBox_Topic: uint32 {
+    JettonLockBox_Deposit = TOPIC_DEPOSIT as int
+    JettonLockBox_Withdrawal = TOPIC_WITHDRAWAL as int
+}
+
 /// Error codes for JettonLockBox. FACILITY_ID = 567, so codes start at 56700.
 enum JettonLockBox_Error {
     /// Thrown when a deposit or withdraw amount is zero.

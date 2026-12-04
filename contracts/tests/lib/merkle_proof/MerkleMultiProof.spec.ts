@@ -4,18 +4,18 @@ import { sha256_sync } from '@ton/crypto'
 import '@ton/test-utils'
 
 import { crc32 } from 'zlib'
-import { contractCode } from '../../../wrappers/codeLoader'
-import { asSnakeDataUint } from '../../../src/utils'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import { asSnakeDataUint } from '../../../testing/helpers/common/utils'
 import { testVectors } from './TestVectors'
 import { keccak256 } from '@ethersproject/keccak256'
 
 import { MerkleHelper, HashFunction } from './helpers/MerkleMultiProofHelper'
-import * as mmp from '../../../wrappers/libraries/merkle_proof/MerkleMultiProof'
-import { facilityId } from '../../../wrappers/utils'
+import * as mmp from '../../../testing/helpers/lib/merkle_proof/MerkleMultiProof'
+import { facilityId } from '../../../testing/helpers/common/wrapperUtils'
 import {
   MerkleMultiProofCalculator,
   MerkleMultiProofCalculatorStorage,
-} from '../../../wrappers/libraries/merkle_proof/MerkleMultiProofCalculator'
+} from '../../../testing/helpers/lib/merkle_proof/MerkleMultiProofCalculator'
 
 describe('MerkleMultiProof Unit Tests', () => {
   it('should match facility ID', async () => {

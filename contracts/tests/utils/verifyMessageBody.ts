@@ -1,12 +1,12 @@
 import { Cell, Slice } from '@ton/core'
-import * as manualJettonWallet from '../../wrappers/jetton/JettonWallet'
-import * as jetton from '../../wrappers/gen/ccip/cct/JettonWallet'
-import * as rt from '../../wrappers/gen/ccip/Router'
-import { CellCodec } from '../../wrappers/gen'
+import * as manualJettonWallet from '../../testing/helpers/jetton/JettonWallet'
+import * as jetton from '@chainlink/ton-ccip-contracts/bindings/cct/JettonWallet'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import { GenCellCodec } from '../../testing/helpers/common/wrapperUtils'
 
 export function verifyBodyMessage<T>(
   body: Cell | undefined,
-  codec: CellCodec<T>,
+  codec: GenCellCodec<T>,
   validations: ((message: T) => boolean)[] = [],
 ): boolean {
   if (!body) {
@@ -39,7 +39,7 @@ export function verifyBodyIsTransferRequest(
 
 export function verifyBodyIsTransferRequestWithFwdPayload<T>(
   body: Cell | undefined,
-  payloadCodec: CellCodec<T>,
+  payloadCodec: GenCellCodec<T>,
   options: {
     transferRequestValidation?: (
       request: manualJettonWallet.AskToTransferWithFwdPayload<T>,
@@ -82,7 +82,7 @@ export function verifyBodyIsTransferNotification(
 
 export function verifyBodyIsTransferNotificationWithFwdPayload<T>(
   body: Cell | undefined,
-  payloadCodec: CellCodec<T>,
+  payloadCodec: GenCellCodec<T>,
   options: {
     transferNotificationValidaton?: (
       notification: manualJettonWallet.TransferNotificationWithFwdPayload<T>,

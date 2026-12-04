@@ -1,0 +1,38 @@
+{
+  "name": "@chainlink/ton-contracts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "TypeScript bindings and helpers for the Chainlink contract libraries on TON",
+  "license": "MIT",
+  "sideEffects": false,
+  "main": "./dist/cjs/index.js",
+  "types": "./dist/cjs/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./bindings/*": {
+      "import": {
+        "types": "./dist/esm/bindings/*.d.ts",
+        "default": "./dist/esm/bindings/*.js"
+      },
+      "require": {
+        "types": "./dist/cjs/bindings/*.d.ts",
+        "default": "./dist/cjs/bindings/*.js"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "peerDependencies": {
+    "@ton/core": "^0.63.1"
+  }
+}

@@ -1,4 +1,4 @@
-import { OCR3Config } from '../../../wrappers/libraries/ocr/MultiOCR3Base'
+import { OCR3Config } from '../../../testing/helpers/lib/ocr/MultiOCR3Base'
 
 export function expectEqualsConfig(config1: OCR3Config, config2: OCR3Config) {
   expect(config1.configInfo).toEqual(config2.configInfo)

@@ -2,7 +2,7 @@ import '@ton/test-utils'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Cell, toNano } from '@ton/core'
 
-import * as counter from '../wrappers/examples/Counter'
+import * as counter from '../testing/helpers/examples/Counter'
 
 describe('Counter', () => {
   let blockchain: Blockchain

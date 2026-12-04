@@ -21,12 +21,12 @@ import {
   TokenPool_ReleaseOrMintPrepared,
   TokenPool_Transfer,
   TokenPool_TransferDetails,
-} from '../../../wrappers/gen/ccip/pools/TokenPool'
-import { MockAdvancedPoolHooks } from '../../../wrappers/gen/ccip/test/MockAdvancedPoolHooks'
-import { contractCode } from '../../../wrappers/codeLoader'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
+import { MockAdvancedPoolHooks } from '../../../testing/wrappers/ccip/MockAdvancedPoolHooks'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { setTokenPoolSafetyFloor } from '../../utils/minValue'
 import { TokenPoolBehaviorContext, deliveryTo, releaseRequest } from './TokenPool.behavior'
-import { CCIPNamespace } from '../../../wrappers/ccip/NameSpace'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
 // Async Hook Behavior Tests (TON-TP/6)
 // ———————————————————————————————————————————————————————————————————————————————
 
@@ -65,7 +65,7 @@ export function runTokenPoolAsyncHookBehaviorTests(
             tokenArgs: null,
             replyTo: ctx.deployer.address,
             finalizationValue: toNano('0.01'),
-            onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+            onRampNamespaces: new Set([Namespaces.SenderAccount]),
           },
         )
 
@@ -170,7 +170,7 @@ export function runTokenPoolAsyncHookBehaviorTests(
           tokenArgs: null,
           replyTo: ctx.deployer.address,
           finalizationValue,
-          onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+          onRampNamespaces: new Set([Namespaces.SenderAccount]),
         },
       )
 
@@ -290,7 +290,7 @@ export function runTokenPoolAsyncHookBehaviorTests(
           tokenArgs: null,
           replyTo: ctx.deployer.address,
           finalizationValue: toNano('0.01'),
-          onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+          onRampNamespaces: new Set([Namespaces.SenderAccount]),
         }),
         prepared,
       })
@@ -477,7 +477,7 @@ export function runTokenPoolAsyncHookBehaviorTests(
         tokenArgs: null,
         replyTo: ctx.deployer.address,
         finalizationValue: toNano('0.01'),
-        onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+        onRampNamespaces: new Set([Namespaces.SenderAccount]),
       })
 
       // Pool sends PreflightCheck to hooks
@@ -509,7 +509,7 @@ export function runTokenPoolAsyncHookBehaviorTests(
         tokenArgs: null,
         replyTo: ctx.deployer.address,
         finalizationValue: toNano('0.01'),
-        onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+        onRampNamespaces: new Set([Namespaces.SenderAccount]),
       })
 
       // Pool sends PreflightCheck to hooks
@@ -672,7 +672,7 @@ export function runTokenPoolAsyncHookBehaviorTests(
         tokenArgs: null,
         replyTo: ctx.deployer.address,
         finalizationValue: toNano('0.01'),
-        onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+        onRampNamespaces: new Set([Namespaces.SenderAccount]),
       })
 
       expect(result.transactions).toHaveTransaction({
@@ -728,7 +728,7 @@ export function runTokenPoolAsyncHookBehaviorTests(
           tokenArgs: null,
           replyTo: ctx.deployer.address,
           finalizationValue: toNano('0.01'),
-          onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+          onRampNamespaces: new Set([Namespaces.SenderAccount]),
         },
       )
 
@@ -750,7 +750,7 @@ export function runTokenPoolAsyncHookBehaviorTests(
           tokenArgs: null,
           replyTo: ctx.deployer.address,
           finalizationValue: toNano('0.01'),
-          onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+          onRampNamespaces: new Set([Namespaces.SenderAccount]),
         },
       )
 
@@ -844,7 +844,7 @@ export function runTokenPoolAsyncHookBehaviorTests(
         tokenArgs: null,
         replyTo: ctx.deployer.address,
         finalizationValue: toNano('0.01'),
-        onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+        onRampNamespaces: new Set([Namespaces.SenderAccount]),
       })
 
       // The pool's PreflightCheck bounced back and was handled successfully.
@@ -918,7 +918,7 @@ export function runTokenPoolAsyncHookBehaviorTests(
         tokenArgs: null,
         replyTo: ctx.deployer.address,
         finalizationValue: toNano('0.01'),
-        onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+        onRampNamespaces: new Set([Namespaces.SenderAccount]),
       })
 
       const prepared = TokenPool_LockOrBurnPrepared.create({
@@ -946,7 +946,7 @@ export function runTokenPoolAsyncHookBehaviorTests(
         tokenArgs: null,
         replyTo: ctx.deployer.address,
         finalizationValue: toNano('0.01'),
-        onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+        onRampNamespaces: new Set([Namespaces.SenderAccount]),
       })
       const bucketBefore = await ctx.pool.getCurrentRateLimiterState(ctx.remoteChainSelector, false)
       expect(bucketBefore.outbound.tokens).toBe(toNano('99'))
@@ -988,7 +988,7 @@ export function runTokenPoolAsyncHookBehaviorTests(
           tokenArgs: null,
           replyTo: ctx.deployer.address,
           finalizationValue: toNano('0.01'),
-          onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+          onRampNamespaces: new Set([Namespaces.SenderAccount]),
         }),
         prepared: TokenPool_LockOrBurnPrepared.create({
           feeAmount: 0n,

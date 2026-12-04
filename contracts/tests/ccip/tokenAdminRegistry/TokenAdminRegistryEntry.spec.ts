@@ -5,13 +5,13 @@ import { Blockchain, internal } from '@ton/sandbox'
 import { crc32 } from 'zlib'
 
 import * as coverage from '../../coverage/coverage'
-import { contractCode } from '../../../wrappers/codeLoader'
-import { errorCode, facilityId } from '../../../wrappers/utils'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import { errorCode, facilityId } from '../../../testing/helpers/common/wrapperUtils'
 
 import * as TypeAndVersionSpec from '../../lib/versioning/TypeAndVersionSpec'
 import * as UpgradeableSpec from '../../lib/versioning/UpgradeableSpec'
-import * as tar from '../../../wrappers/gen/ccip/TokenAdminRegistry'
-import * as tare from '../../../wrappers/gen/ccip/TokenAdminRegistryEntry'
+import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
+import * as tare from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistryEntry'
 import {
   ENTRY_CONTRACT_VERSION,
   ENTRY_ERROR_CODE,
@@ -19,7 +19,7 @@ import {
   ENTRY_FACILITY_NAME,
   ENTRY_VERSION,
   EventTopics,
-} from '../../../wrappers/ccip/TokenAdminRegistry'
+} from '../../../testing/helpers/ccip/TokenAdminRegistry'
 import {
   EntryErrors,
   Fixture,

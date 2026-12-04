@@ -10,26 +10,26 @@ import { ChainFamilySelectors, ChainSelectors } from '../../utils/Selectors'
 import { crc32 } from 'zlib'
 
 import * as coverage from '../../coverage/coverage'
-import { contractCode } from '../../../wrappers/codeLoader'
-import { errorCode, facilityId } from '../../../wrappers/utils'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import { errorCode, facilityId } from '../../../testing/helpers/common/wrapperUtils'
 import EVM_ADDRESS from '../../utils/evmAddress'
-import { NATIVE_GRAM } from '../../../src/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 
 import { setup as ccipSendExecutor, sendDeployOnBlockchain, setup } from './SendExecutor.Setup'
 import * as TypeAndVersionSpec from '../../lib/versioning/TypeAndVersionSpec'
-import * as sx from '../../../wrappers/gen/ccip/CCIPSendExecutor'
-import { Costs } from '../../../wrappers/ccip/Router'
+import * as sx from '@chainlink/ton-ccip-contracts/bindings/CCIPSendExecutor'
+import { Costs } from '../../../testing/helpers/ccip/Router'
 import {
   FACILITY_NAME,
   CONTRACT_VERSION,
   FACILITY_ID,
   ERROR_CODE,
-} from '../../../wrappers/ccip/CCIPSendExecutor'
-import * as or from '../../../wrappers/gen/ccip/OnRamp'
-import * as tp from '../../../wrappers/gen/ccip/pools/TokenPool'
-import * as fq from '../../../wrappers/gen/ccip/FeeQuoter'
-import * as dep from '../../../wrappers/libraries/Deployable'
-import * as bouncer from '../../../wrappers/test/mock/Bouncer'
+} from '../../../testing/helpers/ccip/CCIPSendExecutor'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import * as tp from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
+import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
+import * as dep from '../../../testing/helpers/lib/Deployable'
+import * as bouncer from '../../../testing/helpers/mock/Bouncer'
 
 /** A realistic admission for executor tests; the minter check is what these tests target. */
 const TEST_ADMISSION = sx.TokenPool_AdmissionBudget.create({
@@ -112,7 +112,7 @@ describe('SendExecutor - Unit tests', () => {
         receiver: EVM_ADDRESS,
         data: [],
         tokenAmounts: [],
-        feeToken: NATIVE_GRAM,
+        feeToken: FeeTokens.native,
         extraArgs: or.GenericExtraArgsV2.create({
           gasLimit: null,
           allowOutOfOrderExecution: true,
@@ -127,7 +127,7 @@ describe('SendExecutor - Unit tests', () => {
     tokenOnrampSend = or.OnRamp_Send.create({
       msg: {
         ...onrampSend.msg,
-        tokenAmounts: [or.TokenAmount.create({ amount: AmountOfTokens, token: NATIVE_GRAM })],
+        tokenAmounts: [or.TokenAmount.create({ amount: AmountOfTokens, token: FeeTokens.native })],
       },
       metadata: or.Metadata.create({
         sender: sender.address,
@@ -1117,7 +1117,7 @@ describe('SendExecutor - Unit tests', () => {
       toNano('0.3'),
       {
         queryId: 0n,
-        token: NATIVE_GRAM,
+        token: FeeTokens.native,
         version: 0n,
         poolInfo: null, // token not enabled
       },
@@ -1161,7 +1161,7 @@ describe('SendExecutor - Unit tests', () => {
       toNano('0.3'),
       {
         queryId: 0n,
-        token: NATIVE_GRAM,
+        token: FeeTokens.native,
         version: 0n,
         poolInfo: sx.TokenAdminRegistry_PoolInfo.create({
           tokenPool,
@@ -1204,7 +1204,7 @@ describe('SendExecutor - Unit tests', () => {
             remoteChainSelector: ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
             originalSender: deployer.address,
             amount: AmountOfTokens,
-            localToken: NATIVE_GRAM,
+            localToken: FeeTokens.native,
           }),
         }),
       }),
@@ -1375,7 +1375,7 @@ describe('SendExecutor - Unit tests', () => {
         toNano('0.3'),
         {
           queryId: 0n,
-          token: NATIVE_GRAM,
+          token: FeeTokens.native,
           version: 0n,
           poolInfo: sx.TokenAdminRegistry_PoolInfo.create({
             tokenPool,

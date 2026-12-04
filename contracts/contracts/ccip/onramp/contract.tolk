@@ -35,7 +35,7 @@ contract OnRamp {
 
     storage: OnRamp_Storage
     incomingMessages: OnRamp_InMessage | Ownable2Step_Messages
-    forceAbiExport: (TVM2AnyRampMessageV1Metadata, TVM2AnyRampMessageIDData, OnRamp_GetValidatedFeeContext)
+    forceAbiExport: (TVM2AnyRampMessageV1Metadata, TVM2AnyRampMessageIDData, OnRamp_GetValidatedFeeContext, OnRamp_Topic)
     thrownErrors: OnRamp_Error | Upgradeable_Error | Ownable2Step_Error
 }
 

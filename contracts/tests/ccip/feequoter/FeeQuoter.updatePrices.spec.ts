@@ -3,7 +3,7 @@ import '@ton/test-utils'
 import { Address, Sender, toNano } from '@ton/core'
 
 import { FeeQuoterSetup } from './FeeQuoterSetup'
-import * as feeQuoter from '../../../wrappers/gen/ccip/FeeQuoter'
+import * as feeQuoter from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
 import { Blockchain } from '@ton/sandbox'
 import * as coverage from '../../coverage/coverage'
 import { ChainSelectors } from '../../utils/Selectors'

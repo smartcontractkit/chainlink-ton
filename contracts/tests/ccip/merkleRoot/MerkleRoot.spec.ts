@@ -8,8 +8,8 @@ import {
 import { beginCell, Cell, CommonMessageInfoInternal, toNano } from '@ton/core'
 import { crc32 } from 'zlib'
 
-import { errorCode, facilityId } from '../../../wrappers/utils'
-import { generateMockTonAddress } from '../../../src/utils'
+import { errorCode, facilityId } from '../../../testing/helpers/common/wrapperUtils'
+import { generateMockTonAddress } from '../../../testing/helpers/common/utils'
 
 import * as typeAndVersionSpec from '../../lib/versioning/TypeAndVersionSpec'
 import {
@@ -17,9 +17,9 @@ import {
   CONTRACT_VERSION,
   FACILITY_ID,
   ERROR_CODE,
-} from '../../../wrappers/ccip/MerkleRoot'
-import * as mr from '../../../wrappers/gen/ccip/MerkleRoot'
-import { contractCode } from '../../../wrappers/codeLoader'
+} from '../../../testing/helpers/ccip/MerkleRoot'
+import * as mr from '@chainlink/ton-ccip-contracts/bindings/MerkleRoot'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { ChainSelectors } from '../../utils/Selectors'
 import EVM_ADDRESS from '../../utils/evmAddress'
 import { findTransaction, findTransactionRequired, flattenTransaction } from '@ton/test-utils'

@@ -1,0 +1,16 @@
+{
+  // Emits a published package. `contracts/scripts/buildPackages.ts` runs it once per module format
+  // (`--module`, `--moduleResolution`, `--outDir`). The same compiler options as `tsconfig.json`, which
+  // type-checks the packages: no Node or jest types in scope.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "types": [],
+    "typeRoots": ["./.typeroots"],
+    "strictNullChecks": true,
+    "noImplicitReturns": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "declaration": true
+  }
+}

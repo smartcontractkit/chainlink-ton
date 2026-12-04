@@ -187,3 +187,28 @@ type TokenPool_Events =
     | TokenPool_InboundRateLimitRefunded
     | TokenPool_FastFinalityOutboundRateLimitRefunded
     | TokenPool_FastFinalityInboundRateLimitRefunded;
+
+// The Typescript generator doesn't expose constants, so the topics are exposed through this enum.
+/// `TokenPool_Topic` lists the topics (`crc32` of the event name) of the events emitted by the token pools.
+enum TokenPool_Topic: uint32 {
+    TokenPool_LockedOrBurned = TOPIC_TOKEN_POOL_LOCKED_OR_BURNED as int
+    TokenPool_ReleasedOrMinted = TOPIC_TOKEN_POOL_RELEASED_OR_MINTED as int
+    TokenPool_ChainAdded = TOPIC_TOKEN_POOL_CHAIN_ADDED as int
+    TokenPool_ChainRemoved = TOPIC_TOKEN_POOL_CHAIN_REMOVED as int
+    TokenPool_RemotePoolAdded = TOPIC_TOKEN_POOL_REMOTE_POOL_ADDED as int
+    TokenPool_RemotePoolRemoved = TOPIC_TOKEN_POOL_REMOTE_POOL_REMOVED as int
+    TokenPool_DynamicConfigSet = TOPIC_TOKEN_POOL_DYNAMIC_CONFIG_SET as int
+    TokenPool_FinalityConfigSet = TOPIC_TOKEN_POOL_FINALITY_CONFIG_SET as int
+    TokenPool_AdvancedPoolHooksUpdated = TOPIC_TOKEN_POOL_ADVANCED_POOL_HOOKS_UPDATED as int
+    TokenPool_RateLimitConfigured = TOPIC_TOKEN_POOL_RATE_LIMIT_CONFIGURED as int
+    TokenPool_TokenTransferFeeConfigUpdated = TOPIC_TOKEN_POOL_FEE_CONFIG_UPDATED as int
+    TokenPool_TokenTransferFeeConfigDeleted = TOPIC_TOKEN_POOL_FEE_CONFIG_DELETED as int
+    TokenPool_OutboundRateLimitConsumed = TOPIC_TOKEN_POOL_OUTBOUND_RATE_LIMIT_CONSUMED as int
+    TokenPool_InboundRateLimitConsumed = TOPIC_TOKEN_POOL_INBOUND_RATE_LIMIT_CONSUMED as int
+    TokenPool_FastFinalityOutboundRateLimitConsumed = TOPIC_TOKEN_POOL_FAST_FINALITY_OUTBOUND_RATE_LIMIT_CONSUMED as int
+    TokenPool_FastFinalityInboundRateLimitConsumed = TOPIC_TOKEN_POOL_FAST_FINALITY_INBOUND_RATE_LIMIT_CONSUMED as int
+    TokenPool_OutboundRateLimitRefunded = TOPIC_TOKEN_POOL_OUTBOUND_RATE_LIMIT_REFUNDED as int
+    TokenPool_InboundRateLimitRefunded = TOPIC_TOKEN_POOL_INBOUND_RATE_LIMIT_REFUNDED as int
+    TokenPool_FastFinalityOutboundRateLimitRefunded = TOPIC_TOKEN_POOL_FAST_FINALITY_OUTBOUND_RATE_LIMIT_REFUNDED as int
+    TokenPool_FastFinalityInboundRateLimitRefunded = TOPIC_TOKEN_POOL_FAST_FINALITY_INBOUND_RATE_LIMIT_REFUNDED as int
+}

@@ -12,12 +12,15 @@ import {
   TransactionDescriptionGeneric,
 } from '@ton/core'
 import { findTransactionRequired } from '@ton/test-utils'
-import * as da from '../../../wrappers/gen/ccip/DepositAccount'
-import { TransferNotificationForRecipient } from '../../../wrappers/gen/ccip/pools/TokenPool'
-import { contractCode } from '../../../wrappers/codeLoader'
-import * as NameSpace from '../../../wrappers/ccip/NameSpace'
-import * as Deployable from '../../../wrappers/libraries/Deployable'
-import { generateRandomContractId, generateRandomTonAddress } from '../../../src/utils'
+import * as da from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
+import { TransferNotificationForRecipient } from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import * as Deployable from '../../../testing/helpers/lib/Deployable'
+import {
+  generateRandomContractId,
+  generateRandomTonAddress,
+} from '../../../testing/helpers/common/utils'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
 
 describe('DepositAccount', () => {
   let blockchain: Blockchain
@@ -61,7 +64,7 @@ describe('DepositAccount', () => {
         {
           owner: owner(),
           id: Deployable.builder.data.namespaced.encode({
-            namespace: NameSpace.CCIPNamespace.DepositAccount,
+            namespace: Namespaces.ReceiverAccount,
             id: beginCell().storeAddress(recipient.address).storeAddress(token),
           }),
         },

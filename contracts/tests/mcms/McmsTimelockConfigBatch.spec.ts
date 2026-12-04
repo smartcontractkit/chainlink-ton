@@ -9,10 +9,10 @@ import {
   makeRootMetadata,
   makeSigners,
 } from './limits/harness'
-import { mcms, rbactl } from '../../wrappers/mcms'
-import { ac } from '../../wrappers/lib/access'
-import * as ownable2step from '../../wrappers/libraries/access/Ownable2Step'
-import { asSnakedCell, generateRandomContractId } from '../../src/utils'
+import { mcms, rbactl } from '../../testing/helpers/mcms'
+import { ac } from '../../testing/helpers/lib/access'
+import * as ownable2step from '../../testing/helpers/lib/access/Ownable2Step'
+import { asSnakedCell, generateRandomContractId } from '../../testing/helpers/common/utils'
 
 const setConfigCall = (
   mcmsAddress: Address,

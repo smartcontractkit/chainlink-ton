@@ -1,10 +1,10 @@
 import { toNano } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import { FiredrillOnRamp, Opcodes } from '../../wrappers/firedrill/FiredrillOnRamp'
+import { FiredrillOnRamp, Opcodes } from '../../testing/helpers/firedrill/FiredrillOnRamp'
 import { deployFiredrillOnRamp, CHAINSEL_TON_TEST } from './Firedrill.Setup'
 import { assertLog } from '../Logs'
-import { LogTypes } from '../../wrappers/ccip/Logs'
+import { LogTypes } from '../../testing/helpers/ccip/Logs'
 
 describe('FiredrillOnRamp - Unit Tests', () => {
   let blockchain: Blockchain

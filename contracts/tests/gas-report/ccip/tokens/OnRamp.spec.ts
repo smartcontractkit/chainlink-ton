@@ -2,20 +2,19 @@ import { Blockchain, SandboxContract, SendMessageResult, TreasuryContract } from
 import { Address, beginCell, Cell, toNano } from '@ton/core'
 import '@ton/test-utils'
 
-import { NATIVE_GRAM } from '../../../../src/utils'
-import { getValidatedFee } from '../../../../src/ccipSend/fee'
-import { contractCode } from '../../../../wrappers/codeLoader'
-import { CCIPNamespace, deriveAddress } from '../../../../wrappers/ccip/NameSpace'
-import { FromBuffer } from '../../../../wrappers/ccip/common/CrossChainAddressCodec'
-import * as deployable from '../../../../wrappers/libraries/Deployable'
-import * as fq from '../../../../wrappers/gen/ccip/FeeQuoter'
-import * as or from '../../../../wrappers/gen/ccip/OnRamp'
-import * as rt from '../../../../wrappers/gen/ccip/Router'
-import { Costs } from '../../../../wrappers/ccip/Router'
-import { Costs as RegistryCosts } from '../../../../wrappers/ccip/TokenAdminRegistry'
-import * as tar from '../../../../wrappers/gen/ccip/TokenAdminRegistry'
-import * as tp from '../../../../wrappers/gen/ccip/pools/TokenPool'
-import { JettonWallet } from '../../../../wrappers/gen/ccip/cct/JettonWallet'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
+import { getValidatedFee } from '../../../../testing/helpers/ccip/ccipSend/fee'
+import { contractCode } from '../../../../testing/helpers/common/codeLoader'
+import { FromBuffer } from '../../../../testing/helpers/ccip/CrossChainAddressCodec'
+import * as deployable from '../../../../testing/helpers/lib/Deployable'
+import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import { Costs } from '../../../../testing/helpers/ccip/Router'
+import { Costs as RegistryCosts } from '../../../../testing/helpers/ccip/TokenAdminRegistry'
+import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
+import * as tp from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
+import { JettonWallet } from '@chainlink/ton-ccip-contracts/bindings/cct/JettonWallet'
 import { setup } from '../../../ccip/router/Router.Setup'
 import { ChainFamilySelectors, ChainSelectors } from '../../../utils/Selectors'
 import EVM_ADDRESS from '../../../utils/evmAddress'
@@ -28,6 +27,8 @@ import {
 } from '../messaging/config'
 import { deployTokenWithPool, POOL_KINDS, TokenWithPool } from './pools'
 import { onRampRetains } from '../onRampRetains'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
+import { deployable as deployableLib } from '@chainlink/ton-contracts'
 
 const DEST_CHAIN_SELECTOR = ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001
 const TOKEN_AMOUNT = toNano('5')
@@ -123,7 +124,7 @@ describe('CCIP OnRamp Token Transfer Gas Estimation', () => {
       remoteChainSelector: DEST_CHAIN_SELECTOR,
       remotePoolAddress: EVM_ADDRESS,
       remoteTokenAddress,
-      allowedDepositNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+      allowedDepositNamespaces: new Set([Namespaces.SenderAccount]),
       mints: [{ to: sender.address, amount: TOKEN_AMOUNT * 20n }],
     })
 
@@ -185,9 +186,9 @@ describe('CCIP OnRamp Token Transfer Gas Estimation', () => {
       SenderAccount: [senderAccount, 'ccip'],
       TokenAdminRegistry: [tokenAdminRegistry, 'registry'],
       TokenAdminRegistryEntry: [
-        deriveAddress(
+        deployableLib.deriveAddress(
           tokenAdminRegistry.address,
-          CCIPNamespace.TokenRegistry,
+          Namespaces.TokenRegistry,
           beginCell().storeAddress(token.minter.address),
           deployableCode,
         ),
@@ -230,7 +231,7 @@ describe('CCIP OnRamp Token Transfer Gas Estimation', () => {
       receiver: EVM_ADDRESS,
       data,
       tokenAmounts: [rt.TokenAmount.create({ amount, token: token.minter.address })],
-      feeToken: NATIVE_GRAM,
+      feeToken: FeeTokens.native,
       extraArgs: rt.GenericExtraArgsV2.fromSlice(createExtraArgs().beginParse()),
     })
     const fee = await getValidatedFee(blockchain, router.address, msg)

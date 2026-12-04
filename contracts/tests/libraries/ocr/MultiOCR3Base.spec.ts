@@ -10,15 +10,15 @@ import {
   generateRandomMockAddresses,
   generateRandomMockSigners,
   uint8ArrayToBigInt,
-} from '../../../src/utils'
+} from '../../../testing/helpers/common/utils'
 import { assertLog } from '../../Logs'
 import { expectEqualsConfig } from './Helpers'
-import { contractCode } from '../../../wrappers/codeLoader'
-import { facilityId } from '../../../wrappers/utils'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import { facilityId } from '../../../testing/helpers/common/wrapperUtils'
 
-import * as multiOCR3Base from '../../../wrappers/libraries/ocr/MultiOCR3Base'
-import { LogTypes as LogTypes } from '../../../wrappers/libraries/ocr/Logs'
-import { OCR3BaseExample } from '../../../wrappers/examples/ocr/OCR3Base'
+import * as multiOCR3Base from '../../../testing/helpers/lib/ocr/MultiOCR3Base'
+import { LogTypes as LogTypes } from '../../../testing/helpers/lib/ocr/Logs'
+import { OCR3BaseExample } from '../../../testing/helpers/examples/ocr/OCR3Base'
 
 describe('OCR3Base Unit Tests', () => {
   it('should match facility ID', async () => {

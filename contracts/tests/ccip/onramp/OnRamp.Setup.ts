@@ -1,9 +1,9 @@
 import { Address, Cell, beginCell, contractAddress, toNano } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import { generateRandomContractId } from '../../../src/utils'
-import * as or from '../../../wrappers/gen/ccip/OnRamp'
-import { contractCode } from '../../../wrappers/codeLoader'
+import { generateRandomContractId } from '../../../testing/helpers/common/utils'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { randomAddress } from '@ton/test-utils'
 import { ChainSelectors } from '../../utils/Selectors'
 

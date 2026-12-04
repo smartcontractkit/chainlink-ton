@@ -5,10 +5,10 @@ import { SigningKey, randomBytes, computeAddress } from 'ethers'
 
 import * as coverage from '../coverage/coverage'
 
-import { generateRandomContractId, DUMMY_ADDRESS } from '../../src/utils'
-import * as mcms from '../../wrappers/mcms/MCMS'
-import { merkleProof } from '../../src/mcms'
-import * as counter from '../../wrappers/examples/Counter'
+import { generateRandomContractId, DUMMY_ADDRESS } from '../../testing/helpers/common/utils'
+import * as mcms from '../../testing/helpers/mcms/MCMS'
+import { merkleProof } from '../../testing/helpers/mcms/utils'
+import * as counter from '../../testing/helpers/examples/Counter'
 
 export type MCMSTestCode = {
   mcms: Cell

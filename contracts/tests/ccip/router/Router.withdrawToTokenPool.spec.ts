@@ -3,14 +3,14 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Address, beginCell, Cell, toNano } from '@ton/core'
 
 import * as coverage from '../../coverage/coverage'
-import { contractCode } from '../../../wrappers/codeLoader'
-import * as rt from '../../../wrappers/gen/ccip/Router'
-import * as deposit from '../../../wrappers/gen/ccip/DepositAccount'
-import * as NameSpace from '../../../wrappers/ccip/NameSpace'
-import { CCIPNamespace } from '../../../wrappers/ccip/NameSpace'
-import * as CrossChainAddressCodec from '../../../wrappers/ccip/common/CrossChainAddressCodec'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import * as deposit from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
+import * as CrossChainAddressCodec from '../../../testing/helpers/ccip/CrossChainAddressCodec'
 import { setup, contractsCoverageConfig } from './Router.Setup'
 import { ChainSelectors } from '../../utils/Selectors'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
+import { deployable } from '@chainlink/ton-contracts'
 
 // Value covering the Router's compute + the DepositAccount_Withdraw forward (the Router carries
 // all remaining value forward on each leg).
@@ -58,9 +58,9 @@ describe('Router.withdrawToTokenPool', () => {
   // The sender's deposit account for `jetton`, derived exactly like Router.senderAccountAddress
   // (Deployable namespace SenderAccount, owner = Router, id = (user, token)).
   const accountAddressFor = (user: Address, jetton: Address = token): Address =>
-    NameSpace.deriveAddress(
+    deployable.deriveAddress(
       router.address,
-      NameSpace.CCIPNamespace.SenderAccount,
+      Namespaces.SenderAccount,
       beginCell().storeAddress(user).storeAddress(jetton),
       deployableCode,
     )
@@ -149,7 +149,7 @@ describe('Router.withdrawToTokenPool', () => {
         tokenArgs: null,
         replyTo,
         finalizationValue: toNano('0.01'),
-        onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+        onRampNamespaces: new Set([Namespaces.SenderAccount]),
       }),
       prepared: rt.TokenPool_LockOrBurnPrepared.create({
         feeAmount: 0n,
