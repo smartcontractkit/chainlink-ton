@@ -113,6 +113,9 @@ struct (0xC4068E21) OnRamp_ExecutorFinishedWithError {
     sender: address
     errorCode: int32
     refund: Cell<coins>?
+    // The withdraw request the OnRamp bounced. That withdraw never ran, so the OnRamp asks the
+    // Router to refund the pool's outbound rate limit. Null on every other failure.
+    failedWithdraw: Cell<Router_WithdrawRequest>?
 }
 
 struct (0x1a246b6c) OnRamp_UpdateDestChainConfigs {
