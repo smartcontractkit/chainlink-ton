@@ -172,12 +172,22 @@ var GetOpPendingInfo = tvm.NewNoArgsGetter(tvm.NoArgsOpts[OpPendingInfo]{
 			return OpPendingInfo{}, fmt.Errorf("error getting Int(3) - opPendingExecutionLt: %w", err)
 		}
 
-		return OpPendingInfo{
+		info := OpPendingInfo{
 			ValidAfter:            validAfter.Uint64(),
 			OpFinalizationTimeout: uint32(opFinalizationTimeout.Uint64()),
 			OpPendingReceiver:     opPendingReceiver,
-			OpPendingExecutionLt:  opPendingExecutionLt.Uint64(),
-		}, nil
+		}
+
+		// The fourth getter value changed meaning without changing its type: legacy
+		// contracts return opPendingBodyTruncated (a 256-bit hash), newer contracts
+		// return opPendingExecutionLt (a uint64 logical time). A real execution timestamp
+		// always fits in 64 bits, so treat anything wider as the legacy hash and leave
+		// the new field zeroed instead of exposing a truncated hash as a timestamp.
+		if opPendingExecutionLt.BitLen() <= 64 {
+			info.OpPendingExecutionLt = opPendingExecutionLt.Uint64()
+		}
+
+		return info, nil
 	}),
 })
 
