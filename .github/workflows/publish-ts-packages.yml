@@ -1,0 +1,133 @@
+name: TON - Publish TypeScript packages
+
+# Publishes one of the TypeScript packages under packages/ to npm when its tag is pushed. Changesets
+# (changesets.yml) pushes the tag when it releases a new version of the package. The packages are
+# `private` in the repository so that Changesets only versions and tags them and this workflow is
+# their one publisher (see packages/README.md, Versioning). A tag can also be pushed by hand, as for
+# the first release:
+#
+#   git tag @chainlink/ton-ccip-contracts/v0.1.0-rc.1 && git push origin @chainlink/ton-ccip-contracts/v0.1.0-rc.1
+#
+# The tag names the package and the version. The version must match the package's package.json and
+# the tagged commit must be on main (.github/scripts/check-ts-package-tag.sh). A version with a
+# prerelease part is published under the dist-tag named by its first identifier (0.1.0-rc.1 -> `rc`),
+# any other version under `latest`.
+#
+# The contracts workflows (build and tests, formatting and generated bindings) run again on the
+# tagged commit, as reusable workflows, and the package is packed only when they pass. The `publish`
+# job, which waits for the reviewers of the `publish` environment, then publishes the packed tarball
+# (packed without the `private` field, see .github/scripts/pack-ts-package.sh).
+# It publishes through npm trusted publishing (OIDC), so there is no npm token: each package has a
+# trusted-publisher entry for this repository, this workflow file and the `publish` environment. The
+# package access is whatever the package has on npm (restricted for a new scoped package); this
+# workflow never passes `--access public`.
+
+on:
+  push:
+    tags:
+      - '@chainlink/ton-contracts/v*'
+      - '@chainlink/ton-ccip-contracts/v*'
+      - '@chainlink/ton-mcms-contracts/v*'
+
+permissions: {}
+
+jobs:
+  tag:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      name: ${{ steps.tag.outputs.name }}
+      dir: ${{ steps.tag.outputs.dir }}
+      version: ${{ steps.tag.outputs.version }}
+      dist_tag: ${{ steps.tag.outputs.dist_tag }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the tag against the package and main
+        id: tag
+        run: .github/scripts/check-ts-package-tag.sh "$GITHUB_REF_NAME"
+
+  contracts-build:
+    name: Contracts build
+    needs: tag
+    permissions:
+      contents: read
+    uses: ./.github/workflows/contracts-build.yml
+
+  contracts-fmt:
+    name: Contracts formatting
+    needs: tag
+    permissions:
+      contents: read
+    uses: ./.github/workflows/contracts-fmt.yml
+
+  pack:
+    name: Build and pack
+    needs: [tag, contracts-build, contracts-fmt]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tarball: ${{ steps.pack.outputs.tarball }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@02a151ada4993995686f9ed4f1be7cfbb229e56f # v31
+        with:
+          nix_path: nixpkgs=channel:nixos-unstable
+
+      - name: Build and pack the package
+        id: pack
+        run: |
+          nix develop .#contracts -c .github/scripts/pack-ts-package.sh \
+            "${{ needs.tag.outputs.dir }}" "$RUNNER_TEMP/out"
+
+      - name: Dry-run the publish
+        run: |
+          nix develop .#contracts -c npm publish --dry-run \
+            --tag "${{ needs.tag.outputs.dist_tag }}" "$RUNNER_TEMP/out/${{ steps.pack.outputs.tarball }}"
+
+      - name: Upload the tarball
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tarball
+          path: ${{ runner.temp }}/out/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish to npm
+    needs: [tag, pack]
+    runs-on: ubuntu-latest
+    environment: publish
+    permissions:
+      id-token: write # npm trusted publishing (OIDC)
+      contents: read
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          # Trusted publishing needs npm 11.5.1 or later, which comes with Node 24.5.0 and later.
+          node-version: 24
+
+      - name: Download the tarball
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: tarball
+          path: tarball
+
+      - name: Publish ${{ needs.tag.outputs.name }}@${{ needs.tag.outputs.version }}
+        env:
+          TARBALL: ${{ needs.pack.outputs.tarball }}
+          DIST_TAG: ${{ needs.tag.outputs.dist_tag }}
+        run: npm publish "tarball/$TARBALL" --tag "$DIST_TAG" --verbose
