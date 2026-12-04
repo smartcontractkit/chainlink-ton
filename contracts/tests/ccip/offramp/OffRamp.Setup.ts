@@ -1,12 +1,4 @@
-import {
-  Cell,
-  Address,
-  toNano,
-  beginCell,
-  StateInit,
-  contractAddress,
-  AccountState,
-} from '@ton/core'
+import { Cell, Address, toNano, beginCell, contractAddress } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { createCursePolicy, createEmptyCursePolicy } from '../../../testing/helpers/ccip/Router'
 import { KeyPair } from '@ton/crypto'
@@ -21,7 +13,6 @@ import { contractCode } from '../../../testing/helpers/common/codeLoader'
 
 import * as ocr from '../../../testing/helpers/lib/ocr/MultiOCR3Base'
 import * as OCR3Logs from '../../../testing/helpers/lib/ocr/Logs'
-import * as deployable from '../../../testing/helpers/lib/Deployable'
 import { ChainSelectors } from '../../utils/Selectors'
 import { setupTestFeeQuoter } from '../helpers/SetUp'
 import { buildJettonLockBox, grantLockBoxOperatorRole, initJettonLockBox } from '../helpers/lockbox'
@@ -36,7 +27,6 @@ import * as tp from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
 import * as trg from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistryEntry'
 import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
 import { Costs } from '../../../testing/helpers/ccip/TokenAdminRegistry'
-import * as da from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
 import * as cct from '@chainlink/ton-ccip-contracts/bindings/cct/JettonMinter'
 import { JettonWallet } from '@chainlink/ton-ccip-contracts/bindings/cct/JettonWallet'
 
@@ -714,23 +704,11 @@ export class OffRampTestSetup {
   }
 
   merkleRootAddress(root: of.MerkleRoot) {
-    const data = deployable.builder.data.contractData
-      .encode({
-        owner: this.offRamp.address,
-        id: deployable.builder.data.namespaced.encode({
-          namespace: Namespaces.MerkleRoot,
-          id: getMerkleRootID(root.merkleRoot),
-        }),
-      })
-      .endCell()
-
-    const init: StateInit = {
-      code: this.code.deployable,
-      data,
-    }
-
-    const workchain = 0
-    return contractAddress(workchain, init)
+    return deployableLib.deriveAddress(
+      this.offRamp.address,
+      Namespaces.MerkleRoot,
+      getMerkleRootID(root.merkleRoot),
+    )
   }
 }
 
@@ -845,22 +823,11 @@ export class OffRampWithTokenPoolTestSetup extends OffRampTestSetup {
       .beginParse()
       .loadUintBig(192)
 
-    const data = deployable.builder.data.contractData
-      .encode({
-        owner: this.offRamp.address,
-        id: deployable.builder.data.namespaced.encode({
-          namespace: Namespaces.ReceiveExecutor,
-          id: beginCell().storeUint(execId, 192),
-        }),
-      })
-      .endCell()
-
-    const init: StateInit = {
-      code: this.code.deployable,
-      data,
-    }
-
-    return contractAddress(0, init)
+    return deployableLib.deriveAddress(
+      this.offRamp.address,
+      Namespaces.ReceiveExecutor,
+      beginCell().storeUint(execId, 192),
+    )
   }
 
   // ---------------------------------------------------------------------------

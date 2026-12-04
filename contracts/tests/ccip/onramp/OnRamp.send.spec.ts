@@ -1,4 +1,4 @@
-import { Cell, toNano } from '@ton/core'
+import { beginCell, Cell, toNano } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { randomAddress } from '@ton/test-utils'
 
@@ -8,6 +8,8 @@ import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
 import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import * as sx from '@chainlink/ton-ccip-contracts/bindings/CCIPSendExecutor'
 import * as deployable from '../../../testing/helpers/lib/Deployable'
+import { deployable as deployableLib } from '@chainlink/ton-contracts'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
 import { setup } from './OnRamp.Setup'
 import { NATIVE_GRAM } from '../../../testing/helpers/common/utils'
 import { FeeQuoterSetup } from '../feequoter/FeeQuoterSetup'
@@ -110,8 +112,8 @@ describe('OnRamp - Send', () => {
       throw new Error('Deploy transaction not found')
     }
 
-    if (!deployTX.inMessage) {
-      throw new Error('Deploy transaction has no input message')
+    if (deployTX.inMessage?.info.type !== 'internal') {
+      throw new Error('Deploy transaction has no internal input message')
     }
 
     expect(deployTX.inMessage?.body.beginParse().loadUint(32)).toBe(
@@ -138,6 +140,14 @@ describe('OnRamp - Send', () => {
       msg.stateInit.data.beginParse(),
     )
     expect(executableData.onramp).toEqual(onramp.address)
+
+    // The OnRamp deploys the executor at the address derived from its own address and the ID
+    const derivedAddress = deployableLib.deriveAddress(
+      onramp.address,
+      Namespaces.CCIPSendExecutor,
+      beginCell().storeUint(executableData.id, 224),
+    )
+    expect(deployTX.inMessage.info.dest.equals(derivedAddress)).toBe(true)
   })
 
   it('should reject the send when the executor deployment bounces', async () => {
