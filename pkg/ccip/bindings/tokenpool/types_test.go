@@ -3,6 +3,7 @@ package tokenpool
 import (
 	"bytes"
 	"math/big"
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -377,4 +378,46 @@ func TestPreparedFastFinalityConsumed_WireFormat(t *testing.T) {
 		require.Zero(t, slice.BitsLeft())
 		require.Zero(t, slice.RefsNum())
 	}
+}
+
+func TestReleaseOrMintDeliveryIsRequiredRef(t *testing.T) {
+	field, ok := reflect.TypeOf(ReleaseOrMint{}).FieldByName("Delivery")
+	require.True(t, ok)
+	require.Equal(t, "^", field.Tag.Get("tlb"),
+		"the on-chain ReleaseOrMint carries delivery as a required ref, with no presence bit")
+}
+
+func TestReleaseOrMintRoundTripWithDelivery(t *testing.T) {
+	addr := address.MustParseAddr("EQDtFpEwcFAEcRe5mLVh2N6C0x-_hJEM7W61_JLnSF74p4q2")
+
+	msg := ReleaseOrMint{
+		QueryID: 7,
+		Request: ReleaseOrMintInV1{
+			Transfer: ReleaseOrMintTransfer{
+				Details: &ReleaseOrMintTransferDetails{
+					Receiver:            addr,
+					RemoteChainSelector: 1,
+					OriginalSender:      cell.BeginCell().EndCell(),
+					Amount:              tlbe.BigUint256{Int: big.NewInt(1_000)},
+					LocalToken:          addr,
+				},
+			},
+			SourcePoolAddress: common.CrossChainAddress("pool"),
+		},
+		RequestedFinalityConfig: 1,
+		ReplyTo:                 addr,
+		Delivery: &ReleaseOrMintDelivery{
+			Recipient:        addr,
+			ForwardTonAmount: tlb.MustFromTON("0.1"),
+		},
+		SendExcessesTo: addr,
+	}
+
+	c, err := tlb.ToCell(msg)
+	require.NoError(t, err)
+
+	var decoded ReleaseOrMint
+	require.NoError(t, tlb.Parse(&decoded, c))
+	require.NotNil(t, decoded.Delivery)
+	require.Equal(t, addr, decoded.Delivery.Recipient)
 }

@@ -433,7 +433,7 @@ type ReleaseOrMint struct {
 	Request                 ReleaseOrMintInV1      `tlb:"^"`
 	RequestedFinalityConfig uint32                 `tlb:"## 32"`
 	ReplyTo                 *address.Address       `tlb:"addr required"`
-	Delivery                *ReleaseOrMintDelivery `tlb:"maybe ^"`
+	Delivery                *ReleaseOrMintDelivery `tlb:"^"`
 	// SendExcessesTo is where jetton wallets return unused TON; nil keeps the pool default.
 	SendExcessesTo *address.Address `tlb:"addr"`
 }
