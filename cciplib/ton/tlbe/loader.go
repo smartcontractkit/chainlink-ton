@@ -1,6 +1,7 @@
 package tlbe // tlb extras
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 
@@ -11,25 +12,30 @@ import (
 // ToCell is a helper that encodes basic types directly,
 // and falls back to tlb.ToCell for others.
 func ToCell(v any) (*cell.Cell, error) {
-	switch reflect.TypeOf(v).Kind() {
+	if v == nil {
+		return nil, errors.New("cannot encode nil value")
+	}
+
+	rv := reflect.ValueOf(v)
+	switch rv.Kind() {
 	case reflect.Bool:
-		return cell.BeginCell().MustStoreBoolBit(v.(bool)).EndCell(), nil
+		return cell.BeginCell().MustStoreBoolBit(rv.Bool()).EndCell(), nil
 	case reflect.Uint8:
-		return cell.BeginCell().MustStoreUInt(uint64(v.(uint8)), 8).EndCell(), nil
+		return cell.BeginCell().MustStoreUInt(rv.Uint(), 8).EndCell(), nil
 	case reflect.Uint16:
-		return cell.BeginCell().MustStoreUInt(uint64(v.(uint16)), 16).EndCell(), nil
+		return cell.BeginCell().MustStoreUInt(rv.Uint(), 16).EndCell(), nil
 	case reflect.Uint32:
-		return cell.BeginCell().MustStoreUInt(uint64(v.(uint32)), 32).EndCell(), nil
+		return cell.BeginCell().MustStoreUInt(rv.Uint(), 32).EndCell(), nil
 	case reflect.Uint64, reflect.Uint:
-		return cell.BeginCell().MustStoreUInt(v.(uint64), 64).EndCell(), nil
+		return cell.BeginCell().MustStoreUInt(rv.Uint(), 64).EndCell(), nil
 	case reflect.Int8:
-		return cell.BeginCell().MustStoreInt(int64(v.(int8)), 8).EndCell(), nil
+		return cell.BeginCell().MustStoreInt(rv.Int(), 8).EndCell(), nil
 	case reflect.Int16:
-		return cell.BeginCell().MustStoreInt(int64(v.(int16)), 16).EndCell(), nil
+		return cell.BeginCell().MustStoreInt(rv.Int(), 16).EndCell(), nil
 	case reflect.Int32:
-		return cell.BeginCell().MustStoreInt(int64(v.(int32)), 32).EndCell(), nil
+		return cell.BeginCell().MustStoreInt(rv.Int(), 32).EndCell(), nil
 	case reflect.Int64, reflect.Int:
-		return cell.BeginCell().MustStoreInt(v.(int64), 64).EndCell(), nil
+		return cell.BeginCell().MustStoreInt(rv.Int(), 64).EndCell(), nil
 	default:
 		return tlb.ToCell(v)
 	}
