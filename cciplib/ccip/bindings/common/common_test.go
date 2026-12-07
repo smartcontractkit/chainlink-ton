@@ -877,3 +877,33 @@ func TestCheckDecodableTreeRejectsDeepChain(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "depth")
 }
+
+func TestSnakeRefRejectsNonOrdinaryCells(t *testing.T) {
+	root := cell.BeginCell().MustStoreRef(makeLibraryRefCell(t)).EndCell()
+
+	var s SnakeRef[UInt32]
+	err := s.LoadFromCell(root.MustBeginParse())
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "library-reference")
+}
+
+func TestLispListRejectsNonOrdinaryCells(t *testing.T) {
+	t.Run("element", func(t *testing.T) {
+		root := cell.BeginCell().
+			MustStoreRef(cell.BeginCell().EndCell()).
+			MustStoreRef(makeLibraryRefCell(t)).
+			EndCell()
+
+		var l LispList[UInt32]
+		err := l.LoadFromCell(root.MustBeginParse())
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "library-reference")
+	})
+
+	t.Run("root", func(t *testing.T) {
+		var l LispList[UInt32]
+		err := l.LoadFromCell(makeLibraryRefCell(t).MustBeginParse())
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "library-reference")
+	})
+}
