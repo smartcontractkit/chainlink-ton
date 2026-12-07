@@ -395,7 +395,7 @@ var (
 // to visit every reference on every path a decoder may take — fields a schema
 // never reads included.
 func CheckOrdinaryTree(c *cell.Cell) error {
-	_, err := walkCells(c, 0, 0, make(map[*cell.Cell]struct{}),
+	_, _, err := walkCells(c, 0, 0, make(map[*cell.Cell]treeEntry[struct{}]),
 		func(c *cell.Cell, _ int, _ []struct{}) (struct{}, error) {
 			return struct{}{}, checkOrdinaryCell(c)
 		})
@@ -414,7 +414,7 @@ func CheckDecodableTree(c *cell.Cell) error {
 // CheckDecodableTreeWithLimits is CheckDecodableTree with explicit limits. A
 // zero field in limits disables that bound.
 func CheckDecodableTreeWithLimits(c *cell.Cell, limits DecodeLimits) error {
-	_, err := walkCells(c, 0, limits.MaxDepth, make(map[*cell.Cell]treeSize),
+	_, _, err := walkCells(c, 0, limits.MaxDepth, make(map[*cell.Cell]treeEntry[treeSize]),
 		func(c *cell.Cell, _ int, children []treeSize) (treeSize, error) {
 			if err := checkOrdinaryCell(c); err != nil {
 				return treeSize{}, err
@@ -440,47 +440,65 @@ type treeSize struct {
 	bytes int
 }
 
+type treeEntry[T any] struct {
+	value  T
+	height int
+}
+
 // walkCells traverses the DAG rooted at c in post-order, visiting each distinct
 // cell once. visit receives the per-reference results of the cell's children, so
 // a shared child contributes once per reference to the parent while its subtree
-// is walked only once. A maxDepth above zero rejects paths deeper than that.
+// is walked only once. It returns the visited value and the subtree height (the
+// longest number of edges to a descendant); the height is re-checked when a
+// cached subtree is reached through a longer path, so reference order cannot
+// bypass the depth bound. A maxDepth above zero rejects paths deeper than that.
 func walkCells[T any](
 	c *cell.Cell,
 	depth int,
 	maxDepth int,
-	memo map[*cell.Cell]T,
+	memo map[*cell.Cell]treeEntry[T],
 	visit func(c *cell.Cell, depth int, children []T) (T, error),
-) (T, error) {
+) (T, int, error) {
 	var zero T
 	if c == nil {
-		return zero, nil
+		return zero, 0, nil
 	}
 	if maxDepth > 0 && depth > maxDepth {
-		return zero, fmt.Errorf("%w: depth %d (max %d)", ErrDecodeDepth, depth, maxDepth)
+		return zero, 0, fmt.Errorf("%w: depth %d (max %d)", ErrDecodeDepth, depth, maxDepth)
 	}
-	if v, ok := memo[c]; ok {
-		return v, nil
+	if entry, ok := memo[c]; ok {
+		if maxDepth > 0 && depth+entry.height > maxDepth {
+			return zero, 0, fmt.Errorf("%w: depth %d (max %d)", ErrDecodeDepth, depth+entry.height, maxDepth)
+		}
+		return entry.value, entry.height, nil
 	}
 
 	children := make([]T, 0, c.RefsNum())
+	height := 0
 	for i := uint(0); i < c.RefsNum(); i++ {
 		ref, err := c.PeekRef(int(i))
 		if err != nil {
-			return zero, fmt.Errorf("failed to peek ref %d: %w", i, err)
+			return zero, 0, fmt.Errorf("failed to peek ref %d: %w", i, err)
 		}
-		child, err := walkCells(ref, depth+1, maxDepth, memo, visit)
+		child, childHeight, err := walkCells(ref, depth+1, maxDepth, memo, visit)
 		if err != nil {
-			return zero, err
+			return zero, 0, err
 		}
 		children = append(children, child)
+		if childHeight+1 > height {
+			height = childHeight + 1
+		}
 	}
 
 	v, err := visit(c, depth, children)
 	if err != nil {
-		return zero, err
+		return zero, 0, err
 	}
-	memo[c] = v
-	return v, nil
+	if maxDepth > 0 && depth+height > maxDepth {
+		return zero, 0, fmt.Errorf("%w: depth %d (max %d)", ErrDecodeDepth, depth+height, maxDepth)
+	}
+	memo[c] = treeEntry[T]{value: v, height: height}
+	return v, height, nil
 }
 
 // CellTypeName renders a [cell.Type] for error messages
