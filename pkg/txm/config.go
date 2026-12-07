@@ -32,7 +32,7 @@ type Config struct {
 	CleanupInterval    *config.Duration // Interval to clean up finalized and expired transactions
 	SendTimeout        *config.Duration // Timeout for each SendWaitTransaction call to prevent hanging
 	TraceTimeout       *config.Duration // Timeout for each WaitForTrace call to prevent hanging
-	EnableTraceLogging *bool            // Whether to gather and log full transaction traces for debugging
+	EnableTraceLogging *bool            // Whether to gather and log full transaction traces for debugging; disabled by default
 }
 
 var DefaultConfigSet = Config{
@@ -49,7 +49,7 @@ var DefaultConfigSet = Config{
 	CleanupInterval:    config.MustNewDuration(60 * time.Minute),
 	SendTimeout:        config.MustNewDuration(30 * time.Second),
 	TraceTimeout:       config.MustNewDuration(60 * time.Second),
-	EnableTraceLogging: new(true),
+	EnableTraceLogging: new(false),
 }
 
 func (c *Config) ApplyDefaults() {
