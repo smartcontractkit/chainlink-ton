@@ -214,12 +214,15 @@ func (e *executePluginCodecV1) Decode(ctx context.Context, data []byte) (ccipocr
 			destTokenAddr := destTokenRaw[:]
 
 			// big endian encoding for dest gas amount
-			destGasAmount := make([]byte, 4)
-			destGasAmountNano := tokenAmount.DestGasAmount.Nano().Uint64()
-			if destGasAmountNano > 0xFFFFFFFF {
-				return executeReport, fmt.Errorf("dest gas amount exceeds uint32 limit: %d", destGasAmountNano)
+			if tokenAmount.DestGasAmount == nil {
+				return executeReport, errors.New("dest gas amount is missing")
 			}
-			binary.BigEndian.PutUint32(destGasAmount, uint32(destGasAmountNano))
+			destGasAmountNano := tokenAmount.DestGasAmount.Nano()
+			if !destGasAmountNano.IsUint64() || destGasAmountNano.Uint64() > math.MaxUint32 {
+				return executeReport, fmt.Errorf("dest gas amount exceeds uint32 limit: %s", destGasAmountNano)
+			}
+			destGasAmount := make([]byte, 4)
+			binary.BigEndian.PutUint32(destGasAmount, uint32(destGasAmountNano.Uint64())) //nolint:gosec // bounded by the check above
 
 			tokenAmounts = append(tokenAmounts, ccipocr3.RampTokenAmount{
 				SourcePoolAddress: ccipocr3.UnknownAddress(tokenAmount.SourcePoolAddress),

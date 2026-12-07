@@ -302,5 +302,22 @@ func TestExecutePluginCodecV1_TON(t *testing.T) {
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), "failed to convert dest token address to raw format")
 		})
+
+		t.Run("decode fails with dest gas amount above uint32", func(t *testing.T) {
+			modified := onChainReport
+			tokenAmounts := make(common.SnakedCell[ocr.Any2TVMTokenTransfer], len(onChainReport.Message.TokenAmounts))
+			copy(tokenAmounts, onChainReport.Message.TokenAmounts)
+
+			// 2^64 + 5 does not fit uint32; narrowing before the check would wrap to 5.
+			nano := new(big.Int).Add(new(big.Int).Lsh(big.NewInt(1), 64), big.NewInt(5))
+			coins, err := tlb.FromNano(nano, 0)
+			require.NoError(t, err)
+			tokenAmounts[0].DestGasAmount = &coins
+			modified.Message.TokenAmounts = tokenAmounts
+
+			_, err = codec.Decode(ctx, serializeBOC(t, modified))
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "dest gas amount exceeds uint32 limit")
+		})
 	})
 }
