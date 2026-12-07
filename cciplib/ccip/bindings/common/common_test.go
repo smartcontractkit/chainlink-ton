@@ -866,3 +866,14 @@ func TestCheckDecodableTree(t *testing.T) {
 		require.Contains(t, err.Error(), "library-reference")
 	})
 }
+
+func TestCheckDecodableTreeRejectsDeepChain(t *testing.T) {
+	c := cell.BeginCell().EndCell()
+	for i := 0; i < 3; i++ {
+		c = cell.BeginCell().MustStoreRef(c).EndCell()
+	}
+
+	err := CheckDecodableTreeWithLimits(c, DecodeLimits{MaxDepth: 2})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "depth")
+}
