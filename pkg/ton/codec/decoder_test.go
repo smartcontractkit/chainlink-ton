@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math/big"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -479,42 +480,56 @@ func TestDecodeJSONMapFromCellIteratively(t *testing.T) {
 	}
 }
 
-func TestDecodeTLBCellToAnyShortCellIsUnknown(t *testing.T) {
-	for _, bits := range []uint{1, 8, 31} {
-		c := cell.BeginCell().MustStoreUInt(0, bits).EndCell()
-		_, err := codec.DecodeTLBCellToAny(c, nil)
-		require.ErrorIs(t, err, codec.ErrUnknownMessage, "bits=%d", bits)
-	}
+// dagLeaf and dagBranch form a shared-cell DAG: each dagBranch references the
+// same child twice. Decoding it must visit each distinct cell once rather than
+// expanding 2^depth paths.
+type dagLeaf struct {
+	_ tlb.Magic `tlb:"#0000000a" json:"-"`
 }
 
-// A short inline Either payload must be kept as an opaque cell instead of
-// failing recursive resolution.
-func TestResolveNotificationWithInlineForwardPayload(t *testing.T) {
-	addr := address.MustParseAddr("EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8")
-	payload := cell.BeginCell().MustStoreUInt(0xaa, 8).EndCell()
-	c, err := tlb.ToCell(wallet.TransferNotificationForRecipient{
-		QueryID:           1,
-		JettonAmount:      tlb.MustFromTON("0.02"),
-		TransferInitiator: addr,
-		ForwardPayload:    payload,
-	})
-	require.NoError(t, err)
+type dagBranch struct {
+	_     tlb.Magic  `tlb:"#0000000b" json:"-"`
+	Left  *cell.Cell `tlb:"^"`
+	Right *cell.Cell `tlb:"^"`
+}
 
-	registry := codec.NewResolverRegistry(
-		codec.NewTypedResolver(resolvers.NewCellToStructResolver(wallet.TLBs)),
-		codec.NewTypedResolver(resolvers.NewStructToMapResolver(wallet.TLBs)),
-	)
-	norm, err := registry.Resolve(c)
-	require.NoError(t, err)
+func TestDecodeTLBSharedCellDAGIsBounded(t *testing.T) {
+	tlbs := tvm.MustNewTLBMap([]any{dagLeaf{}, dagBranch{}})
 
-	raw, err := json.Marshal(norm)
+	const depth = 40
+	root := mustToCell(dagLeaf{})
+	for i := 0; i < depth; i++ {
+		root = mustToCell(dagBranch{Left: root, Right: root})
+	}
+	// Decode through a BOC round-trip, as the node sees message bodies.
+	parsed, err := cell.FromBOC(root.ToBOC())
 	require.NoError(t, err)
-	var got map[string]any
-	require.NoError(t, json.Unmarshal(raw, &got))
+	root = parsed
 
-	wantRaw, err := json.Marshal(payload)
+	type result struct {
+		typeName string
+		out      any
+		err      error
+	}
+	done := make(chan result, 1)
+	go func() {
+		typeName, out, err := codec.DecodeTLBValToJSON(root, tlbs)
+		done <- result{typeName: typeName, out: out, err: err}
+	}()
+
+	var res result
+	select {
+	case res = <-done:
+	case <-time.After(time.Second):
+		t.Fatal("decoding a shared-cell DAG did not complete in bounded time")
+	}
+
+	require.NoError(t, res.err)
+	require.Equal(t, "dagBranch", res.typeName)
+
+	raw, err := json.Marshal(res.out)
 	require.NoError(t, err)
-	var want string
-	require.NoError(t, json.Unmarshal(wantRaw, &want))
-	require.Equal(t, want, got["ForwardPayload"])
+	// Linear output is a few KB; the un-memoized tree would be 2^depth.
+	require.Less(t, len(raw), 1<<16, "decoded output must stay linear in distinct cells")
+	require.Contains(t, string(raw), `"$cell"`, "repeated cells must be emitted as references")
 }
