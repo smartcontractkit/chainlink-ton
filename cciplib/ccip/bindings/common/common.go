@@ -52,6 +52,11 @@ const (
 	// DAGs that would otherwise expand to orders of magnitude more nodes.
 	maxExpandedTreeCells = 4 * maxMsgCells
 	maxExpandedTreeBytes = 4 * (maxMsgBits / 8)
+
+	// maxCellDepth bounds the recursion depth of the tree walk. TON BOCs are at
+	// most ~1024 cells deep; deeper input is rejected before the walk can exhaust
+	// the stack.
+	maxCellDepth = 1024
 )
 
 // AddressWrap is a simple wrapper around address.Address for TLB serialization. Needed for common.SnakedCell[] of addresses.
@@ -359,6 +364,7 @@ func checkOrdinaryCell(c *cell.Cell) error {
 type DecodeLimits struct {
 	MaxCells int
 	MaxBytes int
+	MaxDepth int
 }
 
 // DefaultDecodeLimits leaves headroom above the TVM per-message limits for
@@ -367,12 +373,15 @@ type DecodeLimits struct {
 var DefaultDecodeLimits = DecodeLimits{
 	MaxCells: maxExpandedTreeCells,
 	MaxBytes: maxExpandedTreeBytes,
+	MaxDepth: maxCellDepth,
 }
 
 var (
 	// ErrDecodeBudget reports that expanding the tree would exceed the cell or
 	// byte budget. The input is a valid TVM cell; its decoded value is too large.
 	ErrDecodeBudget = errors.New("decoded tree exceeds budget")
+	// ErrDecodeDepth reports that a path is deeper than the configured limit.
+	ErrDecodeDepth = errors.New("cell depth exceeds maximum")
 )
 
 // CheckOrdinaryTree reports the first non-ordinary cell in the tree rooted at c.
@@ -386,7 +395,7 @@ var (
 // to visit every reference on every path a decoder may take — fields a schema
 // never reads included.
 func CheckOrdinaryTree(c *cell.Cell) error {
-	_, err := walkCells(c, 0, make(map[*cell.Cell]struct{}),
+	_, err := walkCells(c, 0, 0, make(map[*cell.Cell]struct{}),
 		func(c *cell.Cell, _ int, _ []struct{}) (struct{}, error) {
 			return struct{}{}, checkOrdinaryCell(c)
 		})
@@ -405,7 +414,7 @@ func CheckDecodableTree(c *cell.Cell) error {
 // CheckDecodableTreeWithLimits is CheckDecodableTree with explicit limits. A
 // zero field in limits disables that bound.
 func CheckDecodableTreeWithLimits(c *cell.Cell, limits DecodeLimits) error {
-	_, err := walkCells(c, 0, make(map[*cell.Cell]treeSize),
+	_, err := walkCells(c, 0, limits.MaxDepth, make(map[*cell.Cell]treeSize),
 		func(c *cell.Cell, _ int, children []treeSize) (treeSize, error) {
 			if err := checkOrdinaryCell(c); err != nil {
 				return treeSize{}, err
@@ -434,16 +443,20 @@ type treeSize struct {
 // walkCells traverses the DAG rooted at c in post-order, visiting each distinct
 // cell once. visit receives the per-reference results of the cell's children, so
 // a shared child contributes once per reference to the parent while its subtree
-// is walked only once.
+// is walked only once. A maxDepth above zero rejects paths deeper than that.
 func walkCells[T any](
 	c *cell.Cell,
 	depth int,
+	maxDepth int,
 	memo map[*cell.Cell]T,
 	visit func(c *cell.Cell, depth int, children []T) (T, error),
 ) (T, error) {
 	var zero T
 	if c == nil {
 		return zero, nil
+	}
+	if maxDepth > 0 && depth > maxDepth {
+		return zero, fmt.Errorf("%w: depth %d (max %d)", ErrDecodeDepth, depth, maxDepth)
 	}
 	if v, ok := memo[c]; ok {
 		return v, nil
@@ -455,7 +468,7 @@ func walkCells[T any](
 		if err != nil {
 			return zero, fmt.Errorf("failed to peek ref %d: %w", i, err)
 		}
-		child, err := walkCells(ref, depth+1, memo, visit)
+		child, err := walkCells(ref, depth+1, maxDepth, memo, visit)
 		if err != nil {
 			return zero, err
 		}
