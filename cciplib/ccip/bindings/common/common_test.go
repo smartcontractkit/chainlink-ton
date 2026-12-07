@@ -839,3 +839,30 @@ func TestMaxArrayLength_Validation(t *testing.T) {
 		require.NotNil(t, c)
 	})
 }
+
+func TestCheckDecodableTree(t *testing.T) {
+	t.Run("accepts canonical snake", func(t *testing.T) {
+		c, err := SnakeBytes(make([]byte, 1024)).ToCell()
+		require.NoError(t, err)
+		require.NoError(t, CheckDecodableTree(c))
+	})
+
+	t.Run("rejects shared-cell DAG", func(t *testing.T) {
+		// Each level references the previous cell twice, so 21 unique cells encode
+		// 2^21-1 reference paths. This is valid on TVM, but expanding every path
+		// would materialize millions of nodes; the decode budget rejects it.
+		c := cell.BeginCell().EndCell()
+		for i := 0; i < 20; i++ {
+			c = cell.BeginCell().MustStoreRef(c).MustStoreRef(c).EndCell()
+		}
+		err := CheckDecodableTree(c)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "exceeds budget")
+	})
+
+	t.Run("rejects non-ordinary cell", func(t *testing.T) {
+		err := CheckDecodableTree(makeLibraryRefCell(t))
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "library-reference")
+	})
+}

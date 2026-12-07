@@ -41,6 +41,19 @@ const (
 	MaxCellChainBytes = MaxCellChainDepth * MaxCellDataBytes // 65,024 bytes
 )
 
+// TVM per-message limits, used to bound the expanded (non-deduplicated) tree a
+// decoder may materialize from a BOC.
+const (
+	maxMsgCells = 1 << 13 // 8192 cells
+	maxMsgBits  = 1 << 21 // 2,097,152 bits (256 KiB)
+
+	// maxExpandedTreeCells and maxExpandedTreeBytes leave headroom above the TVM
+	// limits for legitimate hash-deduplicated cells, while rejecting shared-cell
+	// DAGs that would otherwise expand to orders of magnitude more nodes.
+	maxExpandedTreeCells = 4 * maxMsgCells
+	maxExpandedTreeBytes = 4 * (maxMsgBits / 8)
+)
+
 // AddressWrap is a simple wrapper around address.Address for TLB serialization. Needed for common.SnakedCell[] of addresses.
 type AddressWrap struct {
 	Val *address.Address `tlb:"addr"`
@@ -221,6 +234,9 @@ func unpackArrayWithRefChaining[T any](root *cell.Cell) ([]T, error) {
 		if cellCount > MaxCellChainDepth {
 			return nil, fmt.Errorf("cell chain depth %d exceeds maximum of %d cells", cellCount, MaxCellChainDepth)
 		}
+		if err := checkOrdinaryCell(curr); err != nil {
+			return nil, fmt.Errorf("failed to unpack array: %w", err)
+		}
 
 		length := curr.RefsNum()
 
@@ -232,6 +248,9 @@ func unpackArrayWithRefChaining[T any](root *cell.Cell) ([]T, error) {
 		for i := 0; i < int(length); i++ {
 			ref, err := curr.PeekRef(i)
 			if err != nil {
+				return nil, fmt.Errorf("failed to unpack array, at ref index %d: %w", i, err)
+			}
+			if err = checkOrdinaryCell(ref); err != nil {
 				return nil, fmt.Errorf("failed to unpack array, at ref index %d: %w", i, err)
 			}
 			if length == 4 && i == 3 { // chaining happens only when there are 4 refs, at index 3
@@ -335,6 +354,27 @@ func checkOrdinaryCell(c *cell.Cell) error {
 	return nil
 }
 
+// DecodeLimits bounds the expanded tree a decoder may materialize. A zero field
+// disables that bound.
+type DecodeLimits struct {
+	MaxCells int
+	MaxBytes int
+}
+
+// DefaultDecodeLimits leaves headroom above the TVM per-message limits for
+// legitimate hash-deduplicated cells, while rejecting shared-cell DAGs that
+// would otherwise expand to orders of magnitude more nodes.
+var DefaultDecodeLimits = DecodeLimits{
+	MaxCells: maxExpandedTreeCells,
+	MaxBytes: maxExpandedTreeBytes,
+}
+
+var (
+	// ErrDecodeBudget reports that expanding the tree would exceed the cell or
+	// byte budget. The input is a valid TVM cell; its decoded value is too large.
+	ErrDecodeBudget = errors.New("decoded tree exceeds budget")
+)
+
 // CheckOrdinaryTree reports the first non-ordinary cell in the tree rooted at c.
 //
 // Special cells are rejected at the BOC root too, but that check alone is not
@@ -346,31 +386,88 @@ func checkOrdinaryCell(c *cell.Cell) error {
 // to visit every reference on every path a decoder may take — fields a schema
 // never reads included.
 func CheckOrdinaryTree(c *cell.Cell) error {
-	return walkOrdinary(c, make(map[*cell.Cell]struct{}))
+	_, err := walkCells(c, 0, make(map[*cell.Cell]struct{}),
+		func(c *cell.Cell, _ int, _ []struct{}) (struct{}, error) {
+			return struct{}{}, checkOrdinaryCell(c)
+		})
+	return err
 }
 
-func walkOrdinary(c *cell.Cell, seen map[*cell.Cell]struct{}) error {
-	if c == nil {
-		return nil
-	}
-	if _, ok := seen[c]; ok {
-		return nil
-	}
-	seen[c] = struct{}{}
+// CheckDecodableTree reports whether a schema-aware decoder may safely expand
+// the tree rooted at c: every cell must be ordinary and the expanded tree —
+// counting a shared cell once per reference path — must fit DefaultDecodeLimits.
+// A BOC is a DAG, so a small input can otherwise materialize an arbitrarily
+// large tree.
+func CheckDecodableTree(c *cell.Cell) error {
+	return CheckDecodableTreeWithLimits(c, DefaultDecodeLimits)
+}
 
-	if err := checkOrdinaryCell(c); err != nil {
-		return err
+// CheckDecodableTreeWithLimits is CheckDecodableTree with explicit limits. A
+// zero field in limits disables that bound.
+func CheckDecodableTreeWithLimits(c *cell.Cell, limits DecodeLimits) error {
+	_, err := walkCells(c, 0, make(map[*cell.Cell]treeSize),
+		func(c *cell.Cell, _ int, children []treeSize) (treeSize, error) {
+			if err := checkOrdinaryCell(c); err != nil {
+				return treeSize{}, err
+			}
+			size := treeSize{cells: 1, bytes: (int(c.BitsSize()) + 7) / 8}
+			for _, child := range children {
+				size.cells += child.cells
+				size.bytes += child.bytes
+			}
+			if limits.MaxCells > 0 && size.cells > limits.MaxCells {
+				return treeSize{}, fmt.Errorf("%w: cells %d (max %d)", ErrDecodeBudget, size.cells, limits.MaxCells)
+			}
+			if limits.MaxBytes > 0 && size.bytes > limits.MaxBytes {
+				return treeSize{}, fmt.Errorf("%w: bytes %d (max %d)", ErrDecodeBudget, size.bytes, limits.MaxBytes)
+			}
+			return size, nil
+		})
+	return err
+}
+
+type treeSize struct {
+	cells int
+	bytes int
+}
+
+// walkCells traverses the DAG rooted at c in post-order, visiting each distinct
+// cell once. visit receives the per-reference results of the cell's children, so
+// a shared child contributes once per reference to the parent while its subtree
+// is walked only once.
+func walkCells[T any](
+	c *cell.Cell,
+	depth int,
+	memo map[*cell.Cell]T,
+	visit func(c *cell.Cell, depth int, children []T) (T, error),
+) (T, error) {
+	var zero T
+	if c == nil {
+		return zero, nil
 	}
+	if v, ok := memo[c]; ok {
+		return v, nil
+	}
+
+	children := make([]T, 0, c.RefsNum())
 	for i := uint(0); i < c.RefsNum(); i++ {
 		ref, err := c.PeekRef(int(i))
 		if err != nil {
-			return fmt.Errorf("failed to peek ref %d: %w", i, err)
+			return zero, fmt.Errorf("failed to peek ref %d: %w", i, err)
 		}
-		if err := walkOrdinary(ref, seen); err != nil {
-			return err
+		child, err := walkCells(ref, depth+1, memo, visit)
+		if err != nil {
+			return zero, err
 		}
+		children = append(children, child)
 	}
-	return nil
+
+	v, err := visit(c, depth, children)
+	if err != nil {
+		return zero, err
+	}
+	memo[c] = v
+	return v, nil
 }
 
 // CellTypeName renders a [cell.Type] for error messages
@@ -731,6 +828,14 @@ func (l *LispList[T]) LoadFromCell(s *cell.Slice) error {
 	curr := s
 	cellCount := 0
 
+	rootCell, rootErr := s.ToCell()
+	if rootErr != nil {
+		return fmt.Errorf("failed to get lisp_list root cell: %w", rootErr)
+	}
+	if err := checkOrdinaryCell(rootCell); err != nil {
+		return fmt.Errorf("failed to decode lisp_list: %w", err)
+	}
+
 	for curr.BitsLeft() != 0 || curr.RefsNum() != 0 {
 		cellCount++
 		if cellCount > MaxCellChainDepth {
@@ -749,6 +854,12 @@ func (l *LispList[T]) LoadFromCell(s *cell.Slice) error {
 		elemCell, err := curr.LoadRefCell()
 		if err != nil {
 			return fmt.Errorf("failed to load lisp_list element ref: %w", err)
+		}
+		if err = checkOrdinaryCell(next); err != nil {
+			return fmt.Errorf("invalid lisp_list chain cell: %w", err)
+		}
+		if err = checkOrdinaryCell(elemCell); err != nil {
+			return fmt.Errorf("invalid lisp_list element cell: %w", err)
 		}
 
 		var elem T
