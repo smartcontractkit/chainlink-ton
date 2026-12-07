@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math/big"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -477,4 +478,58 @@ func TestDecodeJSONMapFromCellIteratively(t *testing.T) {
 			require.Equal(t, tt.wantMap, gotMap, "Resolve() gotMap = %v, want %v", gotMap, tt.wantMap)
 		})
 	}
+}
+
+// dagLeaf and dagBranch form a shared-cell DAG: each dagBranch references the
+// same child twice. Decoding it must visit each distinct cell once rather than
+// expanding 2^depth paths.
+type dagLeaf struct {
+	_ tlb.Magic `tlb:"#0000000a" json:"-"`
+}
+
+type dagBranch struct {
+	_     tlb.Magic  `tlb:"#0000000b" json:"-"`
+	Left  *cell.Cell `tlb:"^"`
+	Right *cell.Cell `tlb:"^"`
+}
+
+func TestDecodeTLBSharedCellDAGIsBounded(t *testing.T) {
+	tlbs := tvm.MustNewTLBMap([]any{dagLeaf{}, dagBranch{}})
+
+	const depth = 40
+	root := mustToCell(dagLeaf{})
+	for i := 0; i < depth; i++ {
+		root = mustToCell(dagBranch{Left: root, Right: root})
+	}
+	// Decode through a BOC round-trip, as the node sees message bodies.
+	parsed, err := cell.FromBOC(root.ToBOC())
+	require.NoError(t, err)
+	root = parsed
+
+	type result struct {
+		typeName string
+		out      any
+		err      error
+	}
+	done := make(chan result, 1)
+	go func() {
+		typeName, out, err := codec.DecodeTLBValToJSON(root, tlbs)
+		done <- result{typeName: typeName, out: out, err: err}
+	}()
+
+	var res result
+	select {
+	case res = <-done:
+	case <-time.After(time.Second):
+		t.Fatal("decoding a shared-cell DAG did not complete in bounded time")
+	}
+
+	require.NoError(t, res.err)
+	require.Equal(t, "dagBranch", res.typeName)
+
+	raw, err := json.Marshal(res.out)
+	require.NoError(t, err)
+	// Linear output is a few KB; the un-memoized tree would be 2^depth.
+	require.Less(t, len(raw), 1<<16, "decoded output must stay linear in distinct cells")
+	require.Contains(t, string(raw), `"$cell"`, "repeated cells must be emitted as references")
 }
