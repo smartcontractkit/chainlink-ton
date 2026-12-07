@@ -907,3 +907,25 @@ func TestLispListRejectsNonOrdinaryCells(t *testing.T) {
 		require.Contains(t, err.Error(), "library-reference")
 	})
 }
+
+func TestCheckDecodableTreeDepthIndependentOfReferenceOrder(t *testing.T) {
+	leaf := cell.BeginCell().EndCell()
+	shared := cell.BeginCell().MustStoreRef(leaf).EndCell()    // height 1
+	wrapper := cell.BeginCell().MustStoreRef(shared).EndCell() // height 2
+
+	// Both roots have a root -> wrapper -> shared -> leaf path of depth 3.
+	// A memoized `shared` reached first under the root must not let the later
+	// wrapper path bypass the bound.
+	for _, order := range [][]*cell.Cell{
+		{shared, wrapper},
+		{wrapper, shared},
+	} {
+		root := cell.BeginCell().MustStoreRef(order[0]).MustStoreRef(order[1]).EndCell()
+
+		err := CheckDecodableTreeWithLimits(root, DecodeLimits{MaxDepth: 2})
+		require.Error(t, err)
+		require.ErrorIs(t, err, ErrDecodeDepth)
+
+		require.NoError(t, CheckDecodableTreeWithLimits(root, DecodeLimits{MaxDepth: 3}))
+	}
+}
