@@ -484,11 +484,11 @@ func TestDecodeJSONMapFromCellIteratively(t *testing.T) {
 // same child twice. Decoding it must visit each distinct cell once rather than
 // expanding 2^depth paths.
 type dagLeaf struct {
-	_ tlb.Magic `tlb:"#0000000a" json:"-"`
+	_ tlb.Magic `tlb:"#0000000a" json:"-"` //nolint:revive // magic opcode field
 }
 
 type dagBranch struct {
-	_     tlb.Magic  `tlb:"#0000000b" json:"-"`
+	_     tlb.Magic  `tlb:"#0000000b" json:"-"` //nolint:revive // magic opcode field
 	Left  *cell.Cell `tlb:"^"`
 	Right *cell.Cell `tlb:"^"`
 }
@@ -527,8 +527,8 @@ func TestDecodeTLBSharedCellDAGIsBounded(t *testing.T) {
 	require.NoError(t, res.err)
 	require.Equal(t, "dagBranch", res.typeName)
 
-	raw, err := json.Marshal(res.out)
-	require.NoError(t, err)
+	raw, marshalErr := json.Marshal(res.out)
+	require.NoError(t, marshalErr)
 	// Linear output is a few KB; the un-memoized tree would be 2^depth.
 	require.Less(t, len(raw), 1<<16, "decoded output must stay linear in distinct cells")
 	require.Contains(t, string(raw), `"$cell"`, "repeated cells must be emitted as references")
