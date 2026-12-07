@@ -43,22 +43,26 @@ func ParseLispTuple[T lispTupleItem](tuple []any) ([]T, error) {
 	}
 
 	var result []T
-	var val T
-	var next []any
-	for len(lispList) == 2 {
-		if val, ok = lispList[0].(T); !ok {
+	for {
+		// Each node is exactly [value, tail]; a shorter or longer node is
+		// malformed rather than a truncated list.
+		if len(lispList) != 2 {
+			return nil, ErrMalformedLispTuple
+		}
+		val, ok := lispList[0].(T)
+		if !ok {
 			return nil, ErrMalformedLispTuple
 		}
 		result = append(result, val)
 
 		// nil tail means end of list (valid)
 		if lispList[1] == nil {
-			break
+			return result, nil
 		}
-		if next, ok = lispList[1].([]any); !ok {
+		next, ok := lispList[1].([]any)
+		if !ok {
 			return nil, ErrMalformedLispTuple
 		}
 		lispList = next
 	}
-	return result, nil
 }
