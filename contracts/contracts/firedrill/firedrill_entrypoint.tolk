@@ -137,7 +137,7 @@ fun drillPendingCommitPendingQueueTxSpike(mutate st: FiredrillEntrypoint_Storage
 			dest: firedrillContracts.firedrillOnRamp,
 			body: emitMsg,
 		});
-		emitCCIPMessageSent.send(SEND_MODE_REGULAR | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+		emitCCIPMessageSent.send(SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 		
 		i += 1;
 	}
