@@ -14,13 +14,16 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"github.com/xssnick/tonutils-go/address"
+	"github.com/xssnick/tonutils-go/tlb"
 
 	chainsel "github.com/smartcontractkit/chain-selectors"
 
 	"github.com/smartcontractkit/chainlink-common/pkg/logger"
 	"github.com/smartcontractkit/chainlink-common/pkg/types/ccipocr3"
 
+	"github.com/smartcontractkit/chainlink-ton/cciplib/ccip/bindings/onramp"
 	mocks "github.com/smartcontractkit/chainlink-ton/cciplib/mocks/ccipocr3"
+	"github.com/smartcontractkit/chainlink-ton/cciplib/ton/tlbe"
 )
 
 // any2TVMMessageIDGoldenPath points at the single source of truth for the expected
@@ -479,6 +482,77 @@ func TestMessageHasherV1_ExecuteCodecConsistency(t *testing.T) {
 			"TokenAmounts should be nil after decode, not an empty slice. "+
 				"This is critical for hash consistency: nil→Maybe 0, empty slice→Maybe 1+ref")
 	})
+}
+
+func TestMessageHasherV1_ExecuteCodecLossyExtraArgsHashEquivalence(t *testing.T) {
+	ctx := context.Background()
+	edc := ccipocr3.ExtraDataCodecMap(map[string]ccipocr3.SourceChainExtraDataCodec{
+		chainsel.FamilyEVM: NewExtraDataDecoder(),
+	})
+	hasher := NewMessageHasherV1(logger.Test(t), edc)
+	executeCodec := NewExecutePluginCodecV1(edc)
+
+	const gasLimit = int64(750_000)
+	extraArgsCell, err := tlb.ToCell(onramp.GenericExtraArgsV2{
+		GasLimit:                 &tlbe.BigUint256{Int: big.NewInt(gasLimit)},
+		AllowOutOfOrderExecution: false,
+	})
+	require.NoError(t, err)
+
+	addr, err := address.ParseAddr("EQDtFpEwcFAEcRe5mLVh2N6C0x-_hJEM7W61_JLnSF74p4q2")
+	require.NoError(t, err)
+	rawAddr, err := ToRawAddr(addr)
+	require.NoError(t, err)
+
+	msg := ccipocr3.Message{
+		Header: ccipocr3.RampMessageHeader{
+			MessageID:           [32]byte{0x01, 0x02, 0x03},
+			SourceChainSelector: 5009297550715157269, // Ethereum mainnet (EVM)
+			DestChainSelector:   ccipocr3.ChainSelector(chainsel.TON_MAINNET.Selector),
+			SequenceNumber:      7,
+			Nonce:               11,
+			OnRamp:              []byte{0x01, 0x02, 0x03},
+		},
+		Sender:    ccipocr3.UnknownAddress([]byte{0x04, 0x05}),
+		Data:      []byte("payload"),
+		Receiver:  rawAddr[:],
+		ExtraArgs: extraArgsCell.ToBOC(),
+		TokenAmounts: []ccipocr3.RampTokenAmount{{
+			SourcePoolAddress: ccipocr3.UnknownAddress(addr.String()),
+			DestTokenAddress:  rawAddr[:],
+			ExtraData:         []byte{0xAA, 0xBB},
+			Amount:            ccipocr3.NewBigInt(big.NewInt(42)),
+			DestExecData:      []byte{0x00, 0x00, 0x03, 0xE8},
+		}},
+	}
+	report := ccipocr3.ExecutePluginReport{ChainReports: []ccipocr3.ExecutePluginReportSingleChain{{
+		SourceChainSelector: msg.Header.SourceChainSelector,
+		Messages:            []ccipocr3.Message{msg},
+		OffchainTokenData:   [][][]byte{{{0x01}}},
+		Proofs:              []ccipocr3.Bytes32{},
+		ProofFlagBits:       ccipocr3.BigInt{Int: big.NewInt(0)},
+	}}}
+
+	wantHash, err := hasher.Hash(ctx, msg)
+	require.NoError(t, err)
+
+	encoded, err := executeCodec.Encode(ctx, report)
+	require.NoError(t, err)
+	decoded, err := executeCodec.Decode(ctx, encoded)
+	require.NoError(t, err)
+	require.Len(t, decoded.ChainReports, 1)
+	require.Len(t, decoded.ChainReports[0].Messages, 1)
+	decodedMsg := decoded.ChainReports[0].Messages[0]
+	// OnRamp is commit-plugin source metadata, not part of the execute report.
+	decodedMsg.Header.OnRamp = msg.Header.OnRamp
+
+	// Decode cannot recover the TON message's source-chain extra args, so it
+	// synthesizes EVM-shaped args from the gas limit. The synthesized args are
+	// intentionally lossy; only GasLimit feeds the hash, so the leaf is stable.
+	require.NotEqual(t, msg.ExtraArgs, decodedMsg.ExtraArgs)
+	gotHash, err := hasher.Hash(ctx, decodedMsg)
+	require.NoError(t, err)
+	require.Equal(t, wantHash, gotHash)
 }
 
 func TestMessageHasherV1_CrossLanguageCompatibility(t *testing.T) {
