@@ -207,7 +207,7 @@ func (e *executePluginCodecV1) Decode(ctx context.Context, data []byte) (ccipocr
 				}
 			}
 
-			destTokenRaw, err := ToRawAddr(tokenAmount.DestPoolAddress)
+			destTokenRaw, err := ToRawAddr(tokenAmount.DestTokenAddress)
 			if err != nil {
 				return executeReport, fmt.Errorf("failed to convert dest token address to raw format: %w", err)
 			}

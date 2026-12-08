@@ -44,7 +44,7 @@ type RampMessageHeader struct {
 // Any2TVMTokenTransfer represents a token transfer within a ramp message.
 type Any2TVMTokenTransfer struct {
 	SourcePoolAddress common.CrossChainAddress `tlb:"^"`
-	DestPoolAddress   *address.Address         `tlb:"addr"`
+	DestTokenAddress  *address.Address         `tlb:"addr"`
 	DestGasAmount     *tlb.Coins               `tlb:"."`
 	ExtraData         *cell.Cell               `tlb:"maybe ^"`
 	Amount            tlbe.BigUint256          `tlb:"."`

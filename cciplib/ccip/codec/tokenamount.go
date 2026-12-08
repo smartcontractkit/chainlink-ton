@@ -62,7 +62,7 @@ func buildAny2TVMTokenTransfer(
 	return ocr.Any2TVMTokenTransfer{
 		SourcePoolAddress: poolAddrCell,
 		ExtraData:         extraData,
-		DestPoolAddress:   destPoolTonAddr,
+		DestTokenAddress:  destPoolTonAddr,
 		Amount:            tlbe.BigUint256{Int: tokenAmount.Amount.Int},
 		DestGasAmount:     destGasAmount,
 	}, nil
