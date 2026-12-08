@@ -459,7 +459,7 @@ var ExitCodeCodec tvm.ExitCodeCodecInt[ExitCode] = ExitCode(tvm.ExitCode(-1))
 func (ExitCode) NewFrom(ec tvm.ExitCode) (ExitCode, error) {
 	const (
 		ecMin = int32(ErrorSelectorIsBlocked)
-		ecMax = int32(ErrorUnauthorizedInitializer)
+		ecMax = int32(ErrorOperationNotPending)
 	)
 	return tvm.NewExitCodeInRange(ExitCode(ec), ecMin, ecMax)
 }
@@ -491,4 +491,6 @@ const (
 	InsufficientFee
 	// Thrown when the caller is not the configured initializer.
 	ErrorUnauthorizedInitializer
+	// Thrown when trying to report an error for an operation that is not the current pending operation.
+	ErrorOperationNotPending
 )

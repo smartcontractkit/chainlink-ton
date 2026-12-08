@@ -61,10 +61,10 @@ contract Timelock {
  *    by the timelock and the list of blocked functions to immediately execute
  *    operations, e.g. in case of emergencies.
  *
- * 6) Oracle: The oracle can submit an error report, for an executed non-final opration
- *    which marks an operation in error state. The error report is used for a category of
- *    errors which might occur during execution of an operation, but can't be caught
- *    on-chain (OOG errors, and downstream tx-trace errors).
+ * 6) Oracle: The oracle can submit an error report for the current pending operation
+ *    (the last executed operation awaiting finalization), which marks it in error state.
+ *    The error report is used for a category of errors which might occur during execution
+ *    of an operation, but can't be caught on-chain (OOG errors, and downstream tx-trace errors).
  *
  * @dev This contract is a modified version of OpenZeppelin's
  * contracts/governance/TimelockController.sol contract from v4.7.0, accessed in
@@ -632,6 +632,9 @@ enum Timelock_Error {
 
     /// Thrown when the caller is not the configured initializer.
     UnauthorizedInitializer
+
+    /// Thrown when trying to report an error for an operation that is not the current pending operation.
+    OperationNotPending
 }
 
 // --- Methods ---
@@ -1266,16 +1269,18 @@ fun Timelock<T>.submitErrorReport(
     rbac.requireRole(ORACLE_ROLE, sender);
 
     val id = self.hashOperationBatch(opBatch);
+
+    // Only the current pending operation can be errored. This matches the bounce
+    // handler's scope and prevents the oracle from retroactively invalidating
+    // historical operations.
+    val matchesPendingOp = self.data.opPendingInfo.opPendingId == id;
+    assert(matchesPendingOp) throw (Timelock_Error.OperationNotPending);
+
     assert(self.isOperationDone(id)) throw (Timelock_Error.OperationNotDone);
 
     // Mark op in error state (recover with new op + bypass)
     self.data.timestamps.set(id, ERROR_TIMESTAMP); // Mark the operation as error
-
-    // Check the reported error against the stored pending operation
-    val matchesPendingOp = self.data.opPendingInfo.opPendingId == id;
-    if (matchesPendingOp) {
-        self.data.opPendingInfo.validAfter = blockchain.now(); // finalize immediately
-    }
+    self.data.opPendingInfo.validAfter = blockchain.now(); // finalize immediately
 
     val reply = createMessage({
         bounce: BounceMode.NoBounce,

@@ -812,6 +812,8 @@ export enum Error {
   InsufficientFee,
   // Thrown when the caller is not the configured initializer.
   UnauthorizedInitializer,
+  // Thrown when trying to report an error for an operation that is not the current pending operation.
+  OperationNotPending,
 }
 
 export class ContractClient implements Contract {

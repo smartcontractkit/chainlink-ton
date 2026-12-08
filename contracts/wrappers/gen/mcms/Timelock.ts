@@ -1885,6 +1885,7 @@ export class Timelock implements c.Contract {
         'Timelock_Error.ContractNotInitialized': 60610,
         'Timelock_Error.InsufficientFee': 60611,
         'Timelock_Error.UnauthorizedInitializer': 60612,
+        'Timelock_Error.OperationNotPending': 60613,
     }
 
     readonly address: c.Address

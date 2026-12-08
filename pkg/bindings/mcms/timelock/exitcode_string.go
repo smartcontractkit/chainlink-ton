@@ -21,11 +21,12 @@ func _() {
 	_ = x[ErrorContractNotInitialized-60610]
 	_ = x[InsufficientFee-60611]
 	_ = x[ErrorUnauthorizedInitializer-60612]
+	_ = x[ErrorOperationNotPending-60613]
 }
 
-const _ExitCode_name = "ErrorSelectorIsBlockedErrorOperationNotReadyErrorOperationMissingDependencyErrorOperationCannotBeCancelledErrorOperationAlreadyScheduledErrorInsufficientDelayErrorPendingOperationNotFinalErrorInsufficientValueErrorOperationNotDoneErrorContractAlreadyInitializedErrorContractNotInitializedInsufficientFeeErrorUnauthorizedInitializer"
+const _ExitCode_name = "ErrorSelectorIsBlockedErrorOperationNotReadyErrorOperationMissingDependencyErrorOperationCannotBeCancelledErrorOperationAlreadyScheduledErrorInsufficientDelayErrorPendingOperationNotFinalErrorInsufficientValueErrorOperationNotDoneErrorContractAlreadyInitializedErrorContractNotInitializedInsufficientFeeErrorUnauthorizedInitializerErrorOperationNotPending"
 
-var _ExitCode_index = [...]uint16{0, 22, 44, 75, 106, 136, 158, 187, 209, 230, 261, 288, 303, 331}
+var _ExitCode_index = [...]uint16{0, 22, 44, 75, 106, 136, 158, 187, 209, 230, 261, 288, 303, 331, 355}
 
 func (i ExitCode) String() string {
 	idx := int(i) - 60600
