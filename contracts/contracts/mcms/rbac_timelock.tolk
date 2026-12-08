@@ -200,9 +200,10 @@ struct (0x94278d4f) Timelock_UpdateOpFinalizationTimeout {
 /// Blocks a function selector from being used, i.e. schedule
 /// operations with this function selector will revert.
 ///
-/// Note that blocked selectors are only checked when an operation is being
-/// scheduled, not when it is executed. You may want to check any pending
-/// operations for whether they contain the blocked selector and cancel them.
+/// Blocked selectors are only checked at schedule time, and only the root-cell
+/// opcode (first 32 bits of the call body) is compared. Shorter bodies and calls
+/// relayed by a target (proxy/forwarder) are not inspected. Already-scheduled
+/// operations are not affected; cancel them manually.
 ///
 /// Requirements:
 ///
@@ -1086,9 +1087,10 @@ fun Timelock<T>.updateOpFinalizationTimeout(
 /// Blocks a function selector from being used, i.e. schedule
 /// operations with this function selector will revert.
 ///
-/// @dev Note that blocked selectors are only checked when an operation is being
-/// scheduled, not when it is executed. You may want to check any pending
-/// operations for whether they contain the blocked selector and cancel them.
+/// @dev Blocked selectors are only checked at schedule time, and only the
+/// root-cell opcode (first 32 bits of the call body) is compared. Shorter bodies
+/// and calls relayed by a target (proxy/forwarder) are not inspected.
+/// Already-scheduled operations are not affected; cancel them manually.
 ///
 /// Requirements:
 ///
@@ -1369,11 +1371,15 @@ fun Timelock<T>.getBlockedFunctionSelectorNext(self, pivot: uint32): uint32 {
     return selector.getKey();
 }
 
-/// Checks to see if the function being scheduled is blocked.
+/// Checks whether the root-cell opcode of `data` is blocked.
+///
+/// @dev This only inspects the first 32 bits of `data`, at schedule time. Bodies
+/// shorter than 32 bits have no opcode and are not checked, and calls relayed by
+/// a target (e.g. through a proxy/forwarder) are not inspected.
 @inline
 fun Timelock<T>.checkFunctionSelectorNotBlocked(self, data: slice): void {
     if (data.isEndOfBits() || data.remainingBitsCount() < 32) {
-        return; // Note: doesn NOT support blocking msg bodies (data) < 32 bit (e.g., empty msg)
+        return; // no root-cell opcode to check
     }
 
     // Load the function selector from the message body
