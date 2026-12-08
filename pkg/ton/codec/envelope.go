@@ -78,17 +78,27 @@ func NewMessageMeta(contract tvm.FullyQualifiedName, typ reflect.Type) (MessageM
 		return MessageMeta{}, fmt.Errorf("failed to parse opcode for %s: %w", typ, err)
 	}
 
-	typeName := typ.Name()
-	if typeName == "" {
-		typeName = typ.String()
-	}
-
 	return MessageMeta{
 		Contract: contract,
-		TypeName: typeName,
+		TypeName: messageTypeName(typ),
 		GoType:   typ,
 		Opcode:   opcode,
 	}, nil
+}
+
+// messageTypeName returns the registry name for a TL-B message type.
+func messageTypeName(typ reflect.Type) string {
+	for typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
+	name := typ.Name()
+	if i := strings.IndexByte(name, '['); i >= 0 {
+		name = name[:i]
+	}
+	if name != "" {
+		return name
+	}
+	return typ.String()
 }
 
 func (m MessageMeta) QualifiedKey() string {
@@ -101,6 +111,9 @@ type messageJSON struct {
 	Type     string                 `json:"type"`
 	Opcode   string                 `json:"opcode"`
 	Payload  json.RawMessage        `json:"payload"`
+	// Cell carries the BOC for envelopes that only have a raw cell and no
+	// decoded value, so a JSON round-trip does not lose the message body.
+	Cell *cell.Cell `json:"cell,omitempty"`
 }
 
 // MessageEnvelope is the JSON-friendly representation of a TL-B message.
@@ -155,6 +168,10 @@ func (e MessageEnvelope[T]) MarshalJSON() ([]byte, error) {
 		Opcode:   fmt.Sprintf("0x%08x", e.Metadata.Opcode),
 		Payload:  payload,
 	}
+	// Persist the raw cell only when there is no decoded value to reproduce it.
+	if lo.IsNil(e.Value) && e.Cell != nil {
+		out.Cell = e.Cell
+	}
 
 	return json.Marshal(out)
 }
@@ -180,7 +197,11 @@ func (e *MessageEnvelope[T]) UnmarshalJSON(data []byte) error {
 	}
 
 	payload := raw.Payload
-	if payload == nil {
+	switch {
+	case raw.Cell != nil && (payload == nil || bytes.Equal(bytes.TrimSpace(payload), []byte("null"))):
+		// A cell-only envelope has no decoded payload to keep.
+		payload = nil
+	case payload == nil:
 		payload = json.RawMessage("null")
 	}
 
@@ -198,7 +219,7 @@ func (e *MessageEnvelope[T]) UnmarshalJSON(data []byte) error {
 		Opcode:   opcode,
 	}
 	e.Payload = payload
-	e.Cell = nil
+	e.Cell = raw.Cell
 
 	return nil
 }
@@ -237,6 +258,7 @@ func (e *MessageEnvelope[T]) LoadDecoded(r tvm.ContractTLBRegistry) error {
 		return fmt.Errorf("failed to load nested message envelopes: %w", err)
 	}
 
+	e.Metadata.TypeName = messageTypeName(reflect.TypeOf(val))
 	e.Metadata.GoType = reflect.TypeOf(val)
 	e.Cell, err = tlb.ToCell(val)
 	if err != nil {
@@ -303,6 +325,9 @@ func (e MessageEnvelope[T]) decode(r tvm.ContractTLBRegistry) (T, error) {
 		rt := reflect.TypeOf(typ)
 		if rt.Kind() == reflect.Pointer {
 			rt = rt.Elem()
+		}
+		if want, got := e.Metadata.TypeName, messageTypeName(rt); want != "" && want != got {
+			return zero, fmt.Errorf("message type mismatch: envelope has %q, registry has %q for contract=%s opcode=0x%08x", want, got, e.Metadata.Contract, e.Metadata.Opcode)
 		}
 		inst := reflect.New(rt).Interface()
 
