@@ -239,6 +239,10 @@ func (e *executePluginCodecV1) Decode(ctx context.Context, data []byte) (ccipocr
 		}
 		receiverAddr := receiverRaw[:]
 
+		// The TON execute report does not carry the source-chain extra-args cell,
+		// only the destination gas limit. Reconstruct the EVM-shaped args the
+		// plugin expects from that gas limit; only GasLimit is hash-relevant, so
+		// the remaining fields are representational and not round-tripped.
 		extraArgs := onramp.GenericExtraArgsV2{
 			GasLimit:                 &tlbe.BigUint256{Int: msg.GasLimit.Nano()},
 			AllowOutOfOrderExecution: true,
