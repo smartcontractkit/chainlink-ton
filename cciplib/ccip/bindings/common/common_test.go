@@ -583,17 +583,13 @@ func makeLibraryRefCell(t *testing.T) *cell.Cell {
 // Test validation for unloadCellToByteArray
 func TestUnloadCellToByteArray_Validation(t *testing.T) {
 	t.Run("exceeds maximum cell chain depth", func(t *testing.T) {
-		// Create a cell chain that exceeds MaxCellChainDepth
-		builder := cell.BeginCell()
-		_ = builder.StoreSlice([]byte{0x01}, 8)
-		root := builder.EndCell()
-
-		// Build a chain longer than MaxCellChainDepth
+		// Build a canonical chain (full non-terminal cells) longer than the limit.
+		root := cell.BeginCell().MustStoreSlice([]byte{0x01}, 8).EndCell()
 		for range MaxCellChainDepth + 1 {
-			builder = cell.BeginCell()
-			_ = builder.StoreSlice([]byte{0x01}, 8)
-			_ = builder.StoreRef(root)
-			root = builder.EndCell()
+			root = cell.BeginCell().
+				MustStoreSlice(make([]byte, MaxCellDataBytes), MaxCellDataBytes*8).
+				MustStoreRef(root).
+				EndCell()
 		}
 
 		_, err := unloadCellToByteArray(root)
@@ -664,11 +660,11 @@ func TestUnloadCellToByteArray_Validation(t *testing.T) {
 	})
 
 	t.Run("rejects a library-reference continuation cell", func(t *testing.T) {
-		// Same class one level down: a valid first cell whose continuation is a
-		// library reference. The first cell is byte-aligned and single-ref, so
+		// Same class one level down: a canonical first cell whose continuation is
+		// a library reference. The first cell is byte-full and single-ref, so
 		// only the continuation check can catch it.
 		root := cell.BeginCell().
-			MustStoreSlice([]byte("abc"), 24).
+			MustStoreSlice(make([]byte, MaxCellDataBytes), MaxCellDataBytes*8).
 			MustStoreRef(makeLibraryRefCell(t)).
 			EndCell()
 
@@ -945,4 +941,74 @@ func TestLispListRejectsNonOrdinaryCells(t *testing.T) {
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "library-reference")
 	})
+}
+
+func TestSnakeBytesRejectsNonCanonicalEncoding(t *testing.T) {
+	t.Run("non-terminal cell is not full", func(t *testing.T) {
+		// Byte-aligned, but a canonical non-terminal cell always holds 127 bytes.
+		c := cell.BeginCell().
+			MustStoreSlice([]byte{0x01}, 8).
+			MustStoreRef(cell.BeginCell().MustStoreSlice([]byte{0x02}, 8).EndCell()).
+			EndCell()
+
+		var snake SnakeBytes
+		err := snake.LoadFromCell(c.MustBeginParse())
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "non-terminal cell")
+	})
+
+	t.Run("canonical multi-cell snake is accepted", func(t *testing.T) {
+		want := SnakeBytes(make([]byte, MaxCellDataBytes+1))
+		c, err := want.ToCell()
+		require.NoError(t, err)
+
+		var got SnakeBytes
+		require.NoError(t, got.LoadFromCell(c.MustBeginParse()))
+		require.Equal(t, want, got)
+	})
+}
+
+func TestSnakeRefRejectsChainCellDataBits(t *testing.T) {
+	element := cell.BeginCell().MustStoreSlice([]byte{0x01}, 8).EndCell()
+	root := cell.BeginCell().
+		MustStoreSlice([]byte{0x00}, 8).
+		MustStoreRef(element).
+		MustStoreRef(element).
+		MustStoreRef(element).
+		MustStoreRef(element).
+		EndCell()
+
+	var s SnakeRef[SnakeBytes]
+	err := s.LoadFromCell(root.MustBeginParse())
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "chain cell has 8 data bits")
+}
+
+func TestSnakeRefRejectsTrailingEmptyChainCell(t *testing.T) {
+	element := cell.BeginCell().MustStoreSlice([]byte{0x01}, 8).EndCell()
+	root := cell.BeginCell().
+		MustStoreRef(element).
+		MustStoreRef(element).
+		MustStoreRef(element).
+		MustStoreRef(cell.BeginCell().EndCell()).
+		EndCell()
+
+	var s SnakeRef[SnakeBytes]
+	err := s.LoadFromCell(root.MustBeginParse())
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "empty chain continuation cell")
+}
+
+func TestLispListRejectsChainCellDataBits(t *testing.T) {
+	element := cell.BeginCell().MustStoreUInt(7, 32).EndCell()
+	root := cell.BeginCell().
+		MustStoreUInt(0, 1).
+		MustStoreRef(cell.BeginCell().EndCell()).
+		MustStoreRef(element).
+		EndCell()
+
+	var l LispList[UInt32]
+	err := l.LoadFromCell(root.MustBeginParse())
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "expected 0 data bits")
 }

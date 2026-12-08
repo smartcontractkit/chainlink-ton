@@ -60,15 +60,13 @@ func TestSnakePayloadBytes(t *testing.T) {
 		require.Equal(t, payload, []byte(got))
 	})
 
-	t.Run("non byte aligned cell is padded by the shared decoder", func(t *testing.T) {
-		// common.SnakeBytes pads partial trailing bytes; the OnRamp rejects such
-		// payloads via snakedBytesLen before emitting the event, so this is only
-		// documenting the shared decoder's behavior.
+	t.Run("non byte aligned cell is rejected", func(t *testing.T) {
+		// The OnRamp rejects such payloads via snakedBytesLen before emitting the
+		// event; the shared decoder must reject them too rather than pad.
 		c := cell.BeginCell().MustStoreUInt(0xAB, 12).EndCell()
 
-		got, err := snakePayloadBytes(c)
-		require.NoError(t, err)
-		require.Equal(t, []byte{0x0A, 0xB0}, []byte(got))
+		_, err := snakePayloadBytes(c)
+		require.ErrorContains(t, err, "not a whole number of bytes")
 	})
 
 	t.Run("branching cell is rejected", func(t *testing.T) {
@@ -83,10 +81,14 @@ func TestSnakePayloadBytes(t *testing.T) {
 	})
 
 	t.Run("chain deeper than the TVM limit is rejected", func(t *testing.T) {
-		// Build a strict snake chain by hand: the packer refuses to create one this deep.
+		// Build a canonical strict snake chain by hand: the packer refuses to
+		// create one this deep.
 		curr := cell.BeginCell().MustStoreSlice([]byte{0x01}, 8).EndCell()
 		for range common.MaxCellChainDepth {
-			curr = cell.BeginCell().MustStoreSlice([]byte{0x01}, 8).MustStoreRef(curr).EndCell()
+			curr = cell.BeginCell().
+				MustStoreSlice(make([]byte, common.MaxCellDataBytes), common.MaxCellDataBytes*8).
+				MustStoreRef(curr).
+				EndCell()
 		}
 
 		_, err := snakePayloadBytes(curr)

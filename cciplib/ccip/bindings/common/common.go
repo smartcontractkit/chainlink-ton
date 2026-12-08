@@ -224,8 +224,18 @@ func unpackArrayWithRefChaining[T any](root *cell.Cell) ([]T, error) {
 		if err := checkOrdinaryCell(curr); err != nil {
 			return nil, fmt.Errorf("failed to unpack array: %w", err)
 		}
+		// Canonical ref-chains are pure ref cells: all data lives in the element
+		// cells, so any data bits on a chain cell are an alternative encoding.
+		if bits := curr.BitsSize(); bits != 0 {
+			return nil, fmt.Errorf("failed to unpack array: chain cell has %d data bits, expected 0", bits)
+		}
 
 		length := curr.RefsNum()
+		// Only an empty root is a valid empty chain; a trailing empty continuation
+		// cell is an alternative encoding the packer never emits.
+		if cellCount > 1 && length == 0 {
+			return nil, errors.New("failed to unpack array: empty chain continuation cell")
+		}
 
 		// defensive sanity check for length, in real scenarios this should never happen since cell refs are limited to 4
 		if length > uint(math.MaxInt) {
@@ -548,6 +558,17 @@ func unloadCellToByteArray(c *cell.Cell) ([]byte, error) {
 		if err := checkOrdinaryCell(curr); err != nil {
 			return nil, fmt.Errorf("failed to unload byte array: %w", err)
 		}
+		// Match the shape rules of the on-chain canonical byte-snake check
+		// (contracts/lib/utils.tolk, assertCanonicalByteSnake): every cell is
+		// byte-aligned and only the terminal cell may be partial; a non-terminal
+		// cell must be full. The Go chain-depth bound remains MaxCellChainDepth.
+		bits := curr.BitsSize()
+		if bits%8 != 0 {
+			return nil, fmt.Errorf("failed to unload byte array: cell has %d data bits, not a whole number of bytes", bits)
+		}
+		if curr.RefsNum() == 1 && bits != MaxCellDataBytes*8 {
+			return nil, fmt.Errorf("failed to unload byte array: non-terminal cell has %d data bits, expected %d", bits, MaxCellDataBytes*8)
+		}
 
 		s, err := curr.BeginParse()
 		if err != nil {
@@ -733,6 +754,12 @@ func (l *LispList[T]) LoadFromCell(s *cell.Slice) error {
 		cellCount++
 		if cellCount > MaxCellChainDepth {
 			return fmt.Errorf("lisp_list chain depth %d exceeds maximum of %d", cellCount, MaxCellChainDepth)
+		}
+
+		// Canonical lisp_list chain cells carry no data: the element lives in
+		// ref[1], so any data bits here are an alternative encoding.
+		if bits := curr.BitsLeft(); bits != 0 {
+			return fmt.Errorf("invalid lisp_list cell: expected 0 data bits, got %d", bits)
 		}
 
 		// Each non-terminator cell has exactly 2 refs: ref[0]=chain, ref[1]=element
