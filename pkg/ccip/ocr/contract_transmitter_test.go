@@ -143,7 +143,7 @@ func TestGetReportTxInfo(t *testing.T) {
 				TokenAmounts: common.SnakedCell[ocr.Any2TVMTokenTransfer]{
 					{
 						SourcePoolAddress: onrampAddr,
-						DestPoolAddress:   destAddr,
+						DestTokenAddress:  destAddr,
 						DestGasAmount:     &destGasAmount,
 						Amount:            tlbe.BigUint256{Int: big.NewInt(1000)},
 					},
@@ -198,13 +198,13 @@ func TestGetReportTxInfo(t *testing.T) {
 				TokenAmounts: common.SnakedCell[ocr.Any2TVMTokenTransfer]{
 					{
 						SourcePoolAddress: onrampAddr,
-						DestPoolAddress:   destAddr,
+						DestTokenAddress:  destAddr,
 						DestGasAmount:     &destGasAmount1,
 						Amount:            tlbe.BigUint256{Int: big.NewInt(1000)},
 					},
 					{
 						SourcePoolAddress: onrampAddr,
-						DestPoolAddress:   destAddr,
+						DestTokenAddress:  destAddr,
 						DestGasAmount:     &destGasAmount2,
 						Amount:            tlbe.BigUint256{Int: big.NewInt(2000)},
 					},
@@ -497,7 +497,7 @@ func executeReportBOC(t *testing.T, gasLimit tlb.Coins, destGasAmounts ...tlb.Co
 	for i := range destGasAmounts {
 		tokens = append(tokens, ocr.Any2TVMTokenTransfer{
 			SourcePoolAddress: onrampAddr,
-			DestPoolAddress:   destAddr,
+			DestTokenAddress:  destAddr,
 			DestGasAmount:     &destGasAmounts[i],
 			Amount:            tlbe.BigUint256{Int: big.NewInt(1000)},
 		})
