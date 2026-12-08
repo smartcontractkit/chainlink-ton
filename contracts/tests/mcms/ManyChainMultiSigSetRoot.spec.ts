@@ -1,5 +1,6 @@
 import '@ton/test-utils'
 import { toNano, beginCell, Cell } from '@ton/core'
+import { computeAddress } from 'ethers'
 
 import { merkleProof } from '../../src/mcms'
 import * as mcms from '../../wrappers/mcms/MCMS'
@@ -1010,6 +1011,50 @@ describe('MCMS - ManyChainMultiSigSetRootTest', () => {
         from: baseTest.bind.mcms.address,
         op: mcms.opcodes.out.ExpiredRootsCleaned,
       })
+    })
+  })
+
+  describe('SetRootMerkleShape', () => {
+    it('should set and execute a root with a non-power-of-two op count and unsorted signers', async () => {
+      // 5 ops + metadata => 6 leaves, which used to drop an intermediate level.
+      const opCount = 5
+      const ops = baseTest.createTestOps(opCount)
+      const metadata = baseTest.createTestRootMetadata(0n, BigInt(opCount), false)
+
+      // Pass signers in descending address order; the helper must sort them for setRoot.
+      const signers = baseTest.testSigners
+        .map((s) => s.keyPair)
+        .sort((a, b) => {
+          const aAddress = BigInt(computeAddress(a.publicKey))
+          const bAddress = BigInt(computeAddress(b.publicKey))
+          return aAddress < bAddress ? 1 : aAddress > bAddress ? -1 : 0
+        })
+
+      const [setRoot, opProofs] = merkleProof.build(
+        signers,
+        MCMSBaseSetRootAndExecuteTestSetup.TEST_VALID_UNTIL,
+        metadata,
+        ops,
+      )
+      expect(opProofs).toHaveLength(opCount)
+
+      const result = await baseTest.bind.mcms.sendInternal(
+        baseTest.acc.deployer.getSender(),
+        toNano('0.05'),
+        mcms.builder.message.in.setRoot.encode(setRoot).asCell(),
+      )
+
+      expect(result.transactions).toHaveTransaction({
+        from: baseTest.acc.deployer.address,
+        to: baseTest.bind.mcms.address,
+        success: true,
+      })
+
+      // Every op must be provable against the computed root.
+      baseTest.testOps = ops
+      baseTest.opProofs = opProofs
+      await baseTest.executeOperationsUpTo(opCount)
+      expect(await baseTest.bind.mcms.getOpCount()).toEqual(BigInt(opCount))
     })
   })
 
