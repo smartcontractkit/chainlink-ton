@@ -1939,8 +1939,10 @@ fun onBouncedMessage(in: InMessageBounced) {
     val root = rootInfo.expiringRootAndOpCount.root;
     val nonce = rootInfo.expiringRootAndOpCount.opCount;
 
+    // A bounce belongs to the pending op iff it comes from that op's receiver and was
+    // sent after it executed. This is independent of `validAfter`, so a late bounce is
+    // still retryable (the failed op's nonce is not consumed).
     val matchesPendingOp = true
-        && blockchain.now() <= opPendingInfo.validAfter
         && opPendingInfo.opPendingReceiver != null
         && opPendingInfo.opPendingReceiver == in.senderAddress
         && opPendingInfo.opPendingExecutionLt < bouncedCreatedLt;

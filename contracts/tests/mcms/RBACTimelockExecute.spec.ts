@@ -524,6 +524,52 @@ describe('MCMS - RBACTimelockExecuteTest', () => {
       expect(await baseTest.bind.timelock.getTimestamp(idTwo)).toEqual(rbactl.DONE_TIMESTAMP)
     })
 
+    it('marks the pending op as error on a late bounce from the current op', async () => {
+      const call: rbactl.Call = {
+        target: baseTest.bind.counter.address,
+        value: toNano('0.05'),
+        data: counter.builder.message.in.increaseCount.encode({ queryId: 1n }).asCell(),
+      }
+      const calls = BaseTestSetup.singletonCalls(call)
+
+      const batch: rbactl.OperationBatch = {
+        calls,
+        predecessor: BaseTestSetup.NO_PREDECESSOR,
+        salt: 1n,
+      }
+
+      await scheduleBatch(batch, 1n)
+      baseTest.warpTime(BaseTestSetup.MIN_DELAY + 1)
+      await executeBatch(batch, 2n)
+
+      const id = await baseTest.bind.timelock.getHashOperationBatch(batch)
+      const pending = await baseTest.bind.timelock.getOpPendingInfo()
+      expect(pending.opPendingId).toEqual(id)
+      expect(pending.opPendingExecutionLt).toBeGreaterThan(0n)
+
+      // Move past the finalization window before the current op's bounce arrives.
+      baseTest.warpTime(1)
+
+      const result = await baseTest.blockchain.sendMessage(
+        internal({
+          from: baseTest.bind.counter.address,
+          to: baseTest.bind.timelock.address,
+          value: toNano('0.1'),
+          bounced: true,
+          body: buildRichBounce(call.data, pending.opPendingExecutionLt + 1n),
+        }),
+      )
+
+      expect(result.transactions).toHaveTransaction({
+        from: baseTest.bind.counter.address,
+        to: baseTest.bind.timelock.address,
+        success: true,
+      })
+
+      // The late bounce belongs to the current op and must not be ignored.
+      expect(await baseTest.bind.timelock.getTimestamp(id)).toEqual(rbactl.ERROR_TIMESTAMP)
+    })
+
     it('ignores an unexpected non-rich bounce', async () => {
       const call: rbactl.Call = {
         target: baseTest.bind.counter.address,
