@@ -1664,8 +1664,10 @@ fun MCMS<T>.submitErrorReport(
         throw MCMS_Error.ProofCannotBeVerified;
     }
 
-    // Mark root in error state (recover with new root + bypass)
-    if (blockchain.now() < rootInfo.expiringRootAndOpCount.validUntil) {
+    // Mark root in error state (recover with new root + bypass).
+    // `execute` still accepts ops while now == validUntil, so an error report landing
+    // in that second must expire the root too.
+    if (blockchain.now() <= rootInfo.expiringRootAndOpCount.validUntil) {
         // expire root immediately, if not already expired
         rootInfo.expiringRootAndOpCount.validUntil = blockchain.now() - 1;
         self.data.rootInfo = rootInfo.toCell();
