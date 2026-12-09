@@ -13,4 +13,10 @@ type TestResult struct {
 	Receiver         string `json:"receiver"`
 	Data             string `json:"data"`
 	Error            string `json:"error,omitempty"`
+
+	// Token transfer cases only
+	Token              string `json:"token,omitempty"` // Source token
+	DestToken          string `json:"dest_token,omitempty"`
+	TokenAmount        string `json:"token_amount,omitempty"` // Whole tokens sent
+	SenderTokenBalance string `json:"sender_token_balance,omitempty"`
 }

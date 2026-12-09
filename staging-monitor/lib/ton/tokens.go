@@ -266,15 +266,7 @@ func (c *Client) GetReceivedTokenBalance(ctx context.Context, routerStr string, 
 // the receiver account balance to have grown by amount. Tokens land in the Router's receiver
 // account for (receiver, token), not in the receiver's wallet.
 func (c *Client) WaitForTokenReceived(ctx context.Context, lggr logger.Logger, r lib.TokenReceipt) error {
-	routerAddr, err := address.ParseAddr(r.Router)
-	if err != nil {
-		return fmt.Errorf("failed to parse router address: %w", err)
-	}
-	offRampAddr, err := tvm.CallGetterLatest(ctx, c.client, routerAddr, router.GetOffRamp, r.SourceChainSelector)
-	if err != nil {
-		return fmt.Errorf("failed to get offRamp for source %d: %w", r.SourceChainSelector, err)
-	}
-	if err = c.waitForExecutionSuccess(ctx, lggr, offRampAddr, r.SourceChainSelector, r.MessageID); err != nil {
+	if err := c.WaitForExecutionSuccess(ctx, lggr, r.Router, r.SourceChainSelector, r.MessageID, r.StartBlock); err != nil {
 		return err
 	}
 
@@ -298,6 +290,18 @@ func (c *Client) WaitForTokenReceived(ctx context.Context, lggr logger.Logger, r
 		case <-ticker.C:
 		}
 	}
+}
+
+func (c *Client) WaitForExecutionSuccess(ctx context.Context, lggr logger.Logger, routerStr string, sourceChainSel uint64, messageID string, _ uint64) error {
+	routerAddr, err := address.ParseAddr(routerStr)
+	if err != nil {
+		return fmt.Errorf("failed to parse router address: %w", err)
+	}
+	offRampAddr, err := tvm.CallGetterLatest(ctx, c.client, routerAddr, router.GetOffRamp, sourceChainSel)
+	if err != nil {
+		return fmt.Errorf("failed to get offRamp for source %d: %w", sourceChainSel, err)
+	}
+	return c.waitForExecutionSuccess(ctx, lggr, offRampAddr, sourceChainSel, messageID)
 }
 
 // waitForExecutionSuccess returns once the OffRamp reports messageID executed, or errors on Failure.

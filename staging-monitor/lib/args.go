@@ -38,6 +38,9 @@ type Client interface {
 	// GetReceivedTokenBalance returns the balance where CCIP delivers token for receiver.
 	// On TON this is the router's receiver account for (receiver, token), not the receiver's wallet.
 	GetReceivedTokenBalance(ctx context.Context, router string, token string, receiver string) (*big.Int, error)
+	// WaitForExecutionSuccess waits for the OffRamp that router uses for sourceChainSel to report
+	// messageID executed successfully, and returns an error as soon as it reports Failure.
+	WaitForExecutionSuccess(ctx context.Context, lggr logger.Logger, router string, sourceChainSel uint64, messageID string, startBlock uint64) error
 	// WaitForTokenReceived waits for the destination OffRamp to report the message executed
 	// successfully, failing fast on a Failure state, then checks the tokens reached the receiver.
 	WaitForTokenReceived(ctx context.Context, lggr logger.Logger, receipt TokenReceipt) error
@@ -169,6 +172,9 @@ func (tc *TestContext) WaitForTokenReceived(ctx context.Context, lggr logger.Log
 
 // Captures starting block BEFORE message is processed, then waits for it
 func (tc *TestContext) WaitForMessageReceived(ctx context.Context, lggr logger.Logger, messageID string, expectedData string, startBlock uint64) error {
+	if err := tc.Dest.WaitForExecutionSuccess(ctx, lggr, tc.Args.DestRouter, tc.Args.SrcChainSel, messageID, startBlock); err != nil {
+		return err
+	}
 	return tc.Dest.WaitForMessageReceived(ctx, lggr, tc.Args.DestReceiver, messageID, expectedData, startBlock)
 }
 
@@ -219,6 +225,7 @@ func LoadArgs(srcChainSel, destChainSel uint64) (TestArgs, error) {
 		SrcFeeQuoter: srcFeeQuoter,
 		SrcWalletKey: mustGetEnv(srcPrefix + "_WALLET_KEY"),
 		SrcEndpoint:  mustGetEnv(srcPrefix + "_ENDPOINT"),
+		DestRouter:   mustGetEnv(destPrefix + "_ROUTER"),
 		DestReceiver: mustGetEnv(destPrefix + "_RECEIVER"),
 		DestEndpoint: mustGetEnv(destPrefix + "_ENDPOINT"),
 		MessageData:  getEnvOrDefault("MESSAGE", "CCIP staging test "+time.Now().UTC().Format("15:04")),
@@ -243,7 +250,6 @@ func LoadTokenArgs(srcChainSel, destChainSel uint64) (TestArgs, error) {
 	destPrefix := normalizeChainName(destChainName)
 
 	args.SrcToken = mustGetEnv(srcPrefix + "_TOKEN")
-	args.DestRouter = mustGetEnv(destPrefix + "_ROUTER")
 	args.DestToken = mustGetEnv(destPrefix + "_TOKEN")
 	args.DestTokenReceiver = mustGetEnv(destPrefix + "_TOKEN_RECEIVER")
 	args.TokenAmount = getEnvOrDefault("TOKEN_AMOUNT", "1")
@@ -326,8 +332,9 @@ func SetupContext(ctx context.Context, lggr logger.Logger, args TestArgs) (*Test
 	return tc, nil
 }
 
+// mustGetEnv trims whitespace, which pasted CI secrets often carry.
 func mustGetEnv(key string) string {
-	v := os.Getenv(key)
+	v := strings.TrimSpace(os.Getenv(key))
 	if v == "" {
 		panic(fmt.Errorf("%s not set", key))
 	}

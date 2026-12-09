@@ -16,12 +16,16 @@ go run ./cmd/run-test -case ton2evm-token      # TON → EVM token transfer test
 go run ./cmd/run-test -case evm2ton-token      # EVM → TON token transfer test
 ```
 
+Every case first waits for the destination OffRamp's `ExecutionStateChanged` for the sent
+message ID and fails immediately if it reports `Failure` (for example, a receiver that rejects
+`CCIPReceive`). Messaging cases then wait for the receiver's message-received event with the
+expected data.
+
 ### Token transfer cases
 
 Each case sends `TOKEN_AMOUNT` whole tokens (default 1) in a token-only message (no data,
-gas limit 0). A token-only message has no receiver call, so instead of a receiver event the case
-waits for the destination OffRamp's `ExecutionStateChanged` for the sent message ID. It fails
-immediately on a `Failure` state, and on `Success` checks the decimal-adjusted amount arrived:
+gas limit 0). A token-only message has no receiver call, so after `Success` the case checks the
+decimal-adjusted amount arrived instead of waiting for a receiver event:
 
 - `ton2evm-token`: the TON wallet tops up its Router sender account for the token (deploying it
   on first use), then sends. On success, the execution tx must contain a `Transfer` of the
@@ -104,6 +108,13 @@ Uses matrix strategy to run tests in parallel. Each test sends its own Slack not
 - `STAGING_ETHEREUM_TESTNET_SEPOLIA_TOKEN_RECEIVER`
 - `STAGING_TEST_SLACK_WEBHOOK`
 
+The Slack webhook is a Workflow Builder webhook trigger. Its variables must match the keys
+`cmd/send-slack` sends; every key is always sent, with `N/A` when it does not apply:
+`status`, `test_case`, `environment`, `trigger`, `when`, `run_url`, `src_router`,
+`dest_receiver`, `data`, `message_id`, `sender_address`, `sender_balance` (native gas token),
+`latency`, `error`, and for token cases `token`, `dest_token`, `token_amount`,
+`sender_token_balance`.
+
 ## Architecture
 
 ### Client Interface
@@ -115,6 +126,7 @@ type Client interface {
     ChainSelector() uint64
     SendMessage(ctx, lggr, msg) (*SendResult, error)
     WaitForMessageReceived(ctx, lggr, receiver, messageID, data, startBlock) error
+    WaitForExecutionSuccess(ctx, lggr, router, sourceChainSel, messageID, startBlock) error
     GetCurrentBlock(ctx) (uint64, error)
     GetBalance(ctx, address) (string, error)
     GetWalletAddress() (string, error)

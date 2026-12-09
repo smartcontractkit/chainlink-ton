@@ -423,6 +423,15 @@ func (c *Client) WaitForTokenReceived(ctx context.Context, lggr logger.Logger, r
 	return fmt.Errorf("execution tx %s has no Transfer of %s %s to %s", execTx.Hex(), r.Amount, tokenAddr.Hex(), r.Receiver)
 }
 
+func (c *Client) WaitForExecutionSuccess(ctx context.Context, lggr logger.Logger, routerAddr string, sourceChainSel uint64, messageID string, startBlock uint64) error {
+	offRampAddr, err := c.offRampFor(ctx, common.HexToAddress(routerAddr), sourceChainSel)
+	if err != nil {
+		return err
+	}
+	_, err = c.waitForExecutionSuccess(ctx, lggr, offRampAddr, sourceChainSel, messageID, startBlock)
+	return err
+}
+
 func (c *Client) offRampFor(ctx context.Context, routerAddr common.Address, sourceChainSel uint64) (common.Address, error) {
 	r, err := router.NewRouterCaller(routerAddr, c.client)
 	if err != nil {

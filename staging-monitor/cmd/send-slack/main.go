@@ -90,6 +90,11 @@ func sendSlackNoti(ctx context.Context, resultFile, webhookURL string, environme
 		"when":           when,
 		"error":          result.Error,
 		"environment":    environment,
+		// Token transfer cases; N/A for messaging so the webhook always gets every variable
+		"token":                lib.StringOrDefault(result.Token, "N/A"),
+		"dest_token":           lib.StringOrDefault(result.DestToken, "N/A"),
+		"token_amount":         lib.StringOrDefault(result.TokenAmount, "N/A"),
+		"sender_token_balance": lib.StringOrDefault(result.SenderTokenBalance, "N/A"),
 	}
 
 	jsonPayload, err := json.Marshal(payload)

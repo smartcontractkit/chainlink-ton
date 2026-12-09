@@ -56,6 +56,9 @@ func runTokenTransfer(ctx context.Context, lggr logger.Logger, caseName, srcSele
 	result.Router = args.SrcRouter
 	result.Receiver = args.DestTokenReceiver
 	result.Data = fmt.Sprintf("%s of token %s", args.TokenAmount, args.SrcToken)
+	result.Token = args.SrcToken
+	result.DestToken = args.DestToken
+	result.TokenAmount = args.TokenAmount
 
 	testCtx, err := lib.SetupContext(ctx, lggr, args)
 	if err != nil {
@@ -87,16 +90,20 @@ func runTokenTransfer(ctx context.Context, lggr logger.Logger, caseName, srcSele
 		return result, err
 	}
 
-	// Sender token balance is optional, for reporting
+	// Sender balances are optional, for reporting
 	senderAddr, err := testCtx.Source.GetWalletAddress()
 	if err != nil {
 		lggr.Warnw("Failed to get sender address", "error", err)
 	} else {
-		balance, balanceErr := testCtx.Source.GetTokenBalance(ctx, args.SrcToken, senderAddr)
-		if balanceErr != nil {
+		if balance, balanceErr := testCtx.Source.GetBalance(ctx, senderAddr); balanceErr != nil {
+			lggr.Warnw("Failed to get sender balance", "error", balanceErr)
+		} else {
+			result.SenderBalance = balance
+		}
+		if tokenBalance, balanceErr := testCtx.Source.GetTokenBalance(ctx, args.SrcToken, senderAddr); balanceErr != nil {
 			lggr.Warnw("Failed to get sender token balance", "error", balanceErr)
 		} else {
-			result.SenderBalance = lib.FormatUnits(balance, srcDecimals)
+			result.SenderTokenBalance = lib.FormatUnits(tokenBalance, srcDecimals)
 		}
 	}
 	result.SenderAddress = senderAddr
