@@ -1,16 +1,10 @@
 import type { Config } from 'jest'
+import moduleNameMapper from './jest.moduleNameMapper.js'
 
 const config: Config = {
   preset: 'ts-jest',
   testEnvironment: '@ton/sandbox/jest-environment',
-  // Published packages are consumed from source inside this workspace (see tsconfig `paths`).
-  moduleNameMapper: {
-    // The packages write the extension Node ESM needs on their relative imports (`./x.js`), and the
-    // file is `x.ts`.
-    '^(\\.{1,2}/.*)\\.js$': '$1',
-    '^@chainlink/(ton(?:-[a-z]+)*-contracts)$': '<rootDir>/../packages/$1/src/index',
-    '^@chainlink/(ton(?:-[a-z]+)*-contracts)/(.*)$': '<rootDir>/../packages/$1/src/$2',
-  },
+  moduleNameMapper,
   modulePathIgnorePatterns: ['/node_modules/', '/dist/', '/vendor/'],
   testPathIgnorePatterns: ['/node_modules/', '/tests/gas-report/'], // exclude gas report tests (run separately with yarn gas-report-ccip)
   reporters: [

@@ -1,9 +1,11 @@
 import type { Config } from 'jest'
+import moduleNameMapper from '../../jest.moduleNameMapper.js'
 
 // CCT token: mint / transfer / burn calibration.
 const config: Config = {
   rootDir: '../..',
   preset: 'ts-jest',
+  moduleNameMapper,
   testEnvironment: '@ton/sandbox/jest-environment',
   testMatch: ['**/tests/gas-report/token/cct.spec.ts'],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
