@@ -384,10 +384,6 @@ func (c *Client) GetTokenBalance(ctx context.Context, token string, owner string
 	return c.callUint(ctx, erc20, "balanceOf", common.HexToAddress(owner))
 }
 
-func (c *Client) GetReceivedTokenBalance(ctx context.Context, _ string, token string, receiver string) (*big.Int, error) {
-	return c.GetTokenBalance(ctx, token, receiver)
-}
-
 // WaitForTokenReceived waits for this message's ExecutionStateChanged on the OffRamp, then requires
 // the execution tx to transfer exactly amount of token to the receiver.
 func (c *Client) WaitForTokenReceived(ctx context.Context, lggr logger.Logger, r lib.TokenReceipt) error {

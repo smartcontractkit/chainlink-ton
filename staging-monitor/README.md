@@ -27,16 +27,20 @@ Each case sends `TOKEN_AMOUNT` whole tokens (default 1) in a token-only message 
 gas limit 0). A token-only message has no receiver call, so after `Success` the case checks the
 decimal-adjusted amount arrived instead of waiting for a receiver event:
 
-- `ton2evm-token`: the TON wallet tops up its Router sender account for the token (deploying it
-  on first use), then sends. On success, the execution tx must contain a `Transfer` of the
-  expected amount to the EVM receiver.
+- `ton2evm-token`: the TON wallet moves whatever CCIP delivered to its Router receiver account
+  into its Router sender account (`DepositAccount_Withdraw`), tops the sender account up from its
+  own jetton wallet only if that is not enough (deploying the sender account on first use), then
+  sends. On success, the execution tx must contain a `Transfer` of the expected amount to the EVM
+  receiver.
 - `evm2ton-token`: the EVM wallet approves the Router, then sends. On success, the Router's
-  receiver account for (receiver, token) must have grown by the expected amount. Tokens stay in
-  that account; the receiver can withdraw them with `DepositAccount_Withdraw`.
+  receiver account for (receiver, token) must have received an incoming jetton transfer of the
+  expected amount since the send. Incoming transfers are matched instead of the balance because
+  `ton2evm-token` may empty the account at the same time.
 
-The EVM wallet must hold the token for `evm2ton-token`. With a burn/mint EVM pool and a
-lock/release TON pool, use the EVM wallet as the `ton2evm-token` receiver so the two cases keep
-each other funded.
+Set each chain's token receiver to that chain's sending wallet so tokens circulate instead of
+draining: `ETHEREUM_TESTNET_SEPOLIA_TOKEN_RECEIVER` to the EVM wallet, and
+`TON_TESTNET_TOKEN_RECEIVER` to the TON wallet, which is the only address that can withdraw from
+its receiver account. Only gas (ETH, TON) is consumed.
 
 ## Structure
 
@@ -132,7 +136,6 @@ type Client interface {
     GetWalletAddress() (string, error)
     TokenDecimals(ctx, token) (uint8, error)
     GetTokenBalance(ctx, token, owner) (*big.Int, error)
-    GetReceivedTokenBalance(ctx, router, token, receiver) (*big.Int, error)
     WaitForTokenReceived(ctx, lggr, receipt TokenReceipt) error
 }
 ```

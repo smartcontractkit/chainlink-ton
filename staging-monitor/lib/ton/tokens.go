@@ -24,6 +24,7 @@ import (
 	"github.com/smartcontractkit/chainlink-ton/cciplib/ton/tvm"
 	"github.com/smartcontractkit/chainlink-ton/pkg/bindings/jetton/minter"
 	jettonwallet "github.com/smartcontractkit/chainlink-ton/pkg/bindings/jetton/wallet"
+	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/deposit"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/offramp"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/router"
 	tonlogpoller "github.com/smartcontractkit/chainlink-ton/pkg/logpoller"
@@ -59,6 +60,10 @@ func (c *Client) fundSenderAccount(ctx context.Context, lggr logger.Logger, rout
 		if err = c.deploySenderAccount(ctx, routerAddr, tokenAddr, senderAccount); err != nil {
 			return fmt.Errorf("failed to deploy sender account: %w", err)
 		}
+	}
+
+	if err = c.sweepReceiverAccount(ctx, lggr, routerAddr, tokenAddr, senderAccount); err != nil {
+		lggr.Warnw("Failed to sweep receiver account, funding from wallet", "error", err)
 	}
 
 	held, err := c.jettonBalance(ctx, tokenAddr, senderAccount)
@@ -107,6 +112,48 @@ func (c *Client) fundSenderAccount(ctx context.Context, lggr logger.Logger, rout
 	}
 	if held.Cmp(amount) < 0 {
 		return fmt.Errorf("sender account holds %s after deposit, needs %s", held, amount)
+	}
+	return nil
+}
+
+// sweepReceiverAccount moves what CCIP delivered to the wallet's Router receiver account into its
+// sender account, so tokens received from EVM fund the next send instead of accumulating. The
+// receiver account only accepts the withdraw from its beneficiary, i.e. when this wallet is the
+// configured TON token receiver.
+func (c *Client) sweepReceiverAccount(ctx context.Context, lggr logger.Logger, routerAddr, tokenAddr, senderAccount *address.Address) error {
+	walletAddr := c.wallet.WalletAddress()
+	receiverAccount, err := c.receiverAccount(ctx, routerAddr, tokenAddr, walletAddr)
+	if err != nil {
+		return err
+	}
+	balance, err := c.jettonBalance(ctx, tokenAddr, receiverAccount)
+	if err != nil {
+		return err
+	}
+	if balance.Sign() == 0 {
+		return nil
+	}
+
+	queryID, err := tvm.RandomQueryID()
+	if err != nil {
+		return fmt.Errorf("failed to generate query id: %w", err)
+	}
+	body, err := tlb.ToCell(deposit.Withdraw{
+		QueryID: queryID,
+		Ask: jettonwallet.AskToTransfer{
+			QueryID:           queryID,
+			JettonAmount:      tlb.MustFromNano(balance, 9),
+			TransferRecipient: senderAccount,
+			SendExcessesTo:    walletAddr,
+			ForwardTonAmount:  tlb.ZeroCoins,
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("failed to build withdraw: %w", err)
+	}
+	lggr.Infow("Sweeping receiver account into sender account", "from", receiverAccount.String(), "to", senderAccount.String(), "amount", balance)
+	if err = c.sendAndWaitForTrace(ctx, receiverAccount, tlb.MustFromTON("0.1"), body); err != nil {
+		return fmt.Errorf("withdraw from receiver account failed: %w", err)
 	}
 	return nil
 }
@@ -241,48 +288,59 @@ func (c *Client) GetTokenBalance(ctx context.Context, token string, owner string
 	return c.jettonBalance(ctx, tokenAddr, ownerAddr)
 }
 
-func (c *Client) GetReceivedTokenBalance(ctx context.Context, routerStr string, token string, receiver string) (*big.Int, error) {
-	tokenAddr, err := address.ParseAddr(token)
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse token address: %w", err)
-	}
-	receiverAddr, err := address.ParseAddr(receiver)
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse receiver address: %w", err)
-	}
-	routerAddr, err := address.ParseAddr(routerStr)
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse router address: %w", err)
-	}
+func (c *Client) receiverAccount(ctx context.Context, routerAddr, tokenAddr, receiver *address.Address) (*address.Address, error) {
 	account, err := tvm.CallGetterLatest(ctx, c.client, routerAddr, router.GetReceiverAccountAddress,
-		router.AccountAddressArgs{User: receiverAddr, Token: tokenAddr})
+		router.AccountAddressArgs{User: receiver, Token: tokenAddr})
 	if err != nil {
 		return nil, fmt.Errorf("failed to derive receiver account: %w", err)
 	}
-	return c.jettonBalance(ctx, tokenAddr, account)
+	return account, nil
 }
 
 // WaitForTokenReceived waits for this message's ExecutionStateChanged on the OffRamp, then requires
-// the receiver account balance to have grown by amount. Tokens land in the Router's receiver
-// account for (receiver, token), not in the receiver's wallet.
+// an incoming transfer of amount to the receiver account's jetton wallet since the send. Tokens land
+// in the Router's receiver account for (receiver, token), not in the receiver's wallet. Incoming
+// transfers are matched rather than the balance, because a concurrent ton2evm-token run may sweep
+// the account.
 func (c *Client) WaitForTokenReceived(ctx context.Context, lggr logger.Logger, r lib.TokenReceipt) error {
 	if err := c.WaitForExecutionSuccess(ctx, lggr, r.Router, r.SourceChainSelector, r.MessageID, r.StartBlock); err != nil {
 		return err
 	}
 
-	target := new(big.Int).Add(r.StartBalance, r.Amount)
+	routerAddr, err := address.ParseAddr(r.Router)
+	if err != nil {
+		return fmt.Errorf("failed to parse router address: %w", err)
+	}
+	tokenAddr, err := address.ParseAddr(r.Token)
+	if err != nil {
+		return fmt.Errorf("failed to parse token address: %w", err)
+	}
+	receiverAddr, err := address.ParseAddr(r.Receiver)
+	if err != nil {
+		return fmt.Errorf("failed to parse receiver address: %w", err)
+	}
+	account, err := c.receiverAccount(ctx, routerAddr, tokenAddr, receiverAddr)
+	if err != nil {
+		return err
+	}
+	jettonWalletAddr, err := tvm.CallGetterLatest(ctx, c.client, tokenAddr, minter.GetWalletAddress, account)
+	if err != nil {
+		return fmt.Errorf("failed to derive receiver account jetton wallet: %w", err)
+	}
+
+	since := r.SentAt.Add(-lib.TONClockSkew)
 	ticker := time.NewTicker(lib.PollInterval)
 	defer ticker.Stop()
 	for {
-		balance, err := c.GetReceivedTokenBalance(ctx, r.Router, r.Token, r.Receiver)
+		found, err := c.findIncomingJettonTransfer(ctx, jettonWalletAddr, r.Amount, since)
 		switch {
 		case err != nil:
-			lggr.Warnw("Failed to read receiver account balance", "error", err)
-		case balance.Cmp(target) >= 0:
-			lggr.Infow("Tokens delivered to receiver account", "balance", balance)
+			lggr.Warnw("Failed to scan receiver account jetton wallet", "error", err)
+		case found != nil:
+			lggr.Infow("Tokens delivered to receiver account", "account", account.String(), "txHash", hex.EncodeToString(found.Hash), "lt", found.LT)
 			return nil
 		default:
-			lggr.Infow("Message executed, waiting for receiver account balance", "balance", balance, "target", target)
+			lggr.Infow("Message executed, waiting for incoming jetton transfer", "jettonWallet", jettonWalletAddr.String())
 		}
 		select {
 		case <-ctx.Done():
@@ -290,6 +348,61 @@ func (c *Client) WaitForTokenReceived(ctx context.Context, lggr logger.Logger, r
 		case <-ticker.C:
 		}
 	}
+}
+
+// findIncomingJettonTransfer returns the newest transaction of jettonWallet at or after since that
+// received an internal_transfer of exactly amount, or nil if there is none.
+func (c *Client) findIncomingJettonTransfer(ctx context.Context, jettonWallet *address.Address, amount *big.Int, since time.Time) (*tlb.Transaction, error) {
+	mc, err := c.client.CurrentMasterchainInfo(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get masterchain info: %w", err)
+	}
+	acc, err := c.client.WaitForBlock(mc.SeqNo).GetAccount(ctx, mc, jettonWallet)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get account %s: %w", jettonWallet.String(), err)
+	}
+	if !acc.IsActive {
+		return nil, nil
+	}
+
+	lt, hash := acc.LastTxLT, acc.LastTxHash
+	for lt != 0 {
+		txs, err := c.client.ListTransactions(ctx, jettonWallet, lib.TONTxBatchSize, lt, hash)
+		if err != nil {
+			return nil, fmt.Errorf("failed to list transactions: %w", err)
+		}
+		if len(txs) == 0 {
+			return nil, nil
+		}
+		// ListTransactions returns oldest first.
+		for i := len(txs) - 1; i >= 0; i-- {
+			tx := txs[i]
+			if int64(tx.Now) < since.Unix() {
+				return nil, nil
+			}
+			in := tx.IO.In
+			if in == nil || in.MsgType != tlb.MsgTypeInternal {
+				continue
+			}
+			body := in.AsInternal().Body
+			if body == nil {
+				continue
+			}
+			slice, err := body.BeginParse()
+			if err != nil {
+				continue
+			}
+			var transfer jettonwallet.InternalTransferStep
+			if err := tlb.LoadFromCell(&transfer, slice); err != nil {
+				continue
+			}
+			if transfer.JettonAmount.Nano().Cmp(amount) == 0 {
+				return tx, nil
+			}
+		}
+		lt, hash = txs[0].PrevTxLT, txs[0].PrevTxHash
+	}
+	return nil, nil
 }
 
 func (c *Client) WaitForExecutionSuccess(ctx context.Context, lggr logger.Logger, routerStr string, sourceChainSel uint64, messageID string, _ uint64) error {

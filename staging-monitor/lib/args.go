@@ -35,9 +35,6 @@ type Client interface {
 	TokenDecimals(ctx context.Context, token string) (uint8, error)
 	// GetTokenBalance returns the token balance held by owner's wallet
 	GetTokenBalance(ctx context.Context, token string, owner string) (*big.Int, error)
-	// GetReceivedTokenBalance returns the balance where CCIP delivers token for receiver.
-	// On TON this is the router's receiver account for (receiver, token), not the receiver's wallet.
-	GetReceivedTokenBalance(ctx context.Context, router string, token string, receiver string) (*big.Int, error)
 	// WaitForExecutionSuccess waits for the OffRamp that router uses for sourceChainSel to report
 	// messageID executed successfully, and returns an error as soon as it reports Failure.
 	WaitForExecutionSuccess(ctx context.Context, lggr logger.Logger, router string, sourceChainSel uint64, messageID string, startBlock uint64) error
@@ -113,7 +110,7 @@ type TokenReceipt struct {
 	MessageID           string // hex, no 0x prefix
 	Amount              *big.Int
 	StartBlock          uint64
-	StartBalance        *big.Int
+	SentAt              time.Time
 }
 
 // TestContext holds args and clients - PROVIDES ORCHESTRATION
@@ -153,11 +150,7 @@ func (tc *TestContext) SendTokens(ctx context.Context, lggr logger.Logger, amoun
 	return tc.Source.SendMessage(ctx, lggr, msg)
 }
 
-func (tc *TestContext) GetReceivedTokenBalance(ctx context.Context) (*big.Int, error) {
-	return tc.Dest.GetReceivedTokenBalance(ctx, tc.Args.DestRouter, tc.Args.DestToken, tc.Args.DestTokenReceiver)
-}
-
-func (tc *TestContext) WaitForTokenReceived(ctx context.Context, lggr logger.Logger, messageID string, amount *big.Int, startBlock uint64, startBalance *big.Int) error {
+func (tc *TestContext) WaitForTokenReceived(ctx context.Context, lggr logger.Logger, messageID string, amount *big.Int, startBlock uint64, sentAt time.Time) error {
 	return tc.Dest.WaitForTokenReceived(ctx, lggr, TokenReceipt{
 		Router:              tc.Args.DestRouter,
 		Token:               tc.Args.DestToken,
@@ -166,7 +159,7 @@ func (tc *TestContext) WaitForTokenReceived(ctx context.Context, lggr logger.Log
 		MessageID:           messageID,
 		Amount:              amount,
 		StartBlock:          startBlock,
-		StartBalance:        startBalance,
+		SentAt:              sentAt,
 	})
 }
 

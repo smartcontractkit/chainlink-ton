@@ -114,12 +114,6 @@ func runTokenTransfer(ctx context.Context, lggr logger.Logger, caseName, srcSele
 		lggr.Errorw("Failed to get current block", "error", err)
 		return result, err
 	}
-	startBalance, err := testCtx.GetReceivedTokenBalance(ctx)
-	if err != nil {
-		result.Error = fmt.Sprintf("Failed to get receiver token balance: %v", err)
-		lggr.Errorw("Failed to get receiver token balance", "error", err)
-		return result, err
-	}
 
 	lggr.Infow("Sending CCIP token transfer", "case", caseName, "amount", srcAmount, "expectedDestAmount", destAmount)
 	startTime := time.Now()
@@ -134,7 +128,7 @@ func runTokenTransfer(ctx context.Context, lggr logger.Logger, caseName, srcSele
 	lggr.Infow("Message sent", "seqNum", sendResult.SeqNum, "messageID", sendResult.MessageID, "txHash", sendResult.TxHash)
 	result.MessageID = sendResult.MessageID
 
-	err = testCtx.WaitForTokenReceived(ctx, lggr, sendResult.MessageID, destAmount, startBlock, startBalance)
+	err = testCtx.WaitForTokenReceived(ctx, lggr, sendResult.MessageID, destAmount, startBlock, startTime)
 	if err != nil {
 		result.Error = fmt.Sprintf("Failed waiting for tokens: %v", err)
 		lggr.Errorw("Failed waiting for tokens", "error", err)

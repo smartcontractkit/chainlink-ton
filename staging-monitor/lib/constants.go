@@ -18,6 +18,9 @@ const (
 // TON logpoller lookback when watching the OffRamp. The wait starts right after the send.
 const TONOffRampLookback = 15 * time.Minute
 
+// Allowed difference between the local clock and TON block time when matching deliveries since a send.
+const TONClockSkew = time.Minute
+
 // EVM configuration
 const (
 	EVMLogQuerySpan        uint64 = 20          // Query blocks in chunks of 20
