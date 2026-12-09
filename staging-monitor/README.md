@@ -12,7 +12,24 @@ cp env.example .env
 # Run tests using unified runner
 go run ./cmd/run-test -case ton2evm-messaging  # TON → EVM messaging test
 go run ./cmd/run-test -case evm2ton-messaging  # EVM → TON messaging test
+go run ./cmd/run-test -case ton2evm-token      # TON → EVM token transfer test
+go run ./cmd/run-test -case evm2ton-token      # EVM → TON token transfer test
 ```
+
+### Token transfer cases
+
+Each case sends `TOKEN_AMOUNT` whole tokens (default 1) in a token-only message (no data,
+gas limit 0) and passes once the destination delivers the decimal-adjusted amount:
+
+- `ton2evm-token`: the TON wallet tops up its Router sender account for the token (deploying it
+  on first use), then sends. Passes on a `Transfer` of the expected amount to the EVM receiver.
+- `evm2ton-token`: the EVM wallet approves the Router, then sends. Passes when the Router's
+  receiver account for (receiver, token) grows by the expected amount. Tokens stay in that
+  account; the receiver can withdraw them with `DepositAccount_Withdraw`.
+
+The EVM wallet must hold the token for `evm2ton-token`. With a burn/mint EVM pool and a
+lock/release TON pool, use the EVM wallet as the `ton2evm-token` receiver so the two cases keep
+each other funded.
 
 ## Structure
 
@@ -20,7 +37,8 @@ go run ./cmd/run-test -case evm2ton-messaging  # EVM → TON messaging test
 staging-monitor/
 ├── cases/                # Test case implementations
 │   ├── ton2evm_messaging.go  # TON→EVM messaging test logic
-│   └── evm2ton_messaging.go  # EVM→TON messaging test logic
+│   ├── evm2ton_messaging.go  # EVM→TON messaging test logic
+│   └── token_transfer.go     # TON↔EVM token transfer test logic
 ├── cmd/
 │   ├── run-test/        # Unified test runner (use -case flag)
 │   └── send-slack/      # Slack notification sender
@@ -48,6 +66,13 @@ ETHEREUM_TESTNET_SEPOLIA_ROUTER=0xabc...
 ETHEREUM_TESTNET_SEPOLIA_RECEIVER=0xdef...
 ETHEREUM_TESTNET_SEPOLIA_WALLET_KEY=0123456789abcdef...
 ETHEREUM_TESTNET_SEPOLIA_ENDPOINT=https://ethereum-sepolia-rpc.publicnode.com
+
+# Token transfer cases
+TON_TESTNET_TOKEN=EQ...
+TON_TESTNET_TOKEN_RECEIVER=UQ...
+ETHEREUM_TESTNET_SEPOLIA_TOKEN=0x...
+ETHEREUM_TESTNET_SEPOLIA_TOKEN_RECEIVER=0x...
+TOKEN_AMOUNT=1
 ```
 
 ## GitHub Actions
@@ -70,6 +95,10 @@ Uses matrix strategy to run tests in parallel. Each test sends its own Slack not
 - `STAGING_ETHEREUM_TESTNET_SEPOLIA_RECEIVER`
 - `STAGING_ETHEREUM_TESTNET_SEPOLIA_WALLET_KEY`
 - `STAGING_ETHEREUM_TESTNET_SEPOLIA_ENDPOINT`
+- `STAGING_TON_TESTNET_TOKEN`
+- `STAGING_TON_TESTNET_TOKEN_RECEIVER`
+- `STAGING_ETHEREUM_TESTNET_SEPOLIA_TOKEN`
+- `STAGING_ETHEREUM_TESTNET_SEPOLIA_TOKEN_RECEIVER`
 - `STAGING_TEST_SLACK_WEBHOOK`
 
 ## Architecture
@@ -85,6 +114,11 @@ type Client interface {
     WaitForMessageReceived(ctx, lggr, receiver, messageID, data, startBlock) error
     GetCurrentBlock(ctx) (uint64, error)
     GetBalance(ctx, address) (string, error)
+    GetWalletAddress() (string, error)
+    TokenDecimals(ctx, token) (uint8, error)
+    GetTokenBalance(ctx, token, owner) (*big.Int, error)
+    GetReceivedTokenBalance(ctx, router, token, receiver) (*big.Int, error)
+    WaitForTokenReceived(ctx, lggr, router, token, receiver, amount, startBlock, startBalance) error
 }
 ```
 

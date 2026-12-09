@@ -2,6 +2,11 @@ name: CCIP TON Staging Monitor
 permissions:
   contents: read
 
+# Runs share the same TON and Sepolia wallets; overlapping runs would race on seqno/nonce.
+concurrency:
+  group: ccip-staging-monitor
+  cancel-in-progress: false
+
 on:
   schedule:
     # Runs at minute 0, 15, 30, and 45 of every hour
@@ -28,11 +33,16 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      # Cases in the same direction send from the same wallet. Starting jobs in pairs (one per
+      # direction) keeps their sends from racing on the wallet seqno/nonce.
+      max-parallel: 2
       matrix:
         test:
           # Note: add more tests here, see staging-monitor/cmd/run-test/main.go and staging-monitor/README.md
           - ton2evm-messaging
           - evm2ton-messaging
+          - ton2evm-token
+          - evm2ton-token
     env:
       TON_TESTNET_SELECTOR: ${{ vars.TON_TESTNET_SELECTOR }}
       ETHEREUM_TESTNET_SEPOLIA_SELECTOR: ${{ vars.ETHEREUM_TESTNET_SEPOLIA_SELECTOR }}
@@ -45,6 +55,10 @@ jobs:
       ETHEREUM_TESTNET_SEPOLIA_RECEIVER: ${{ secrets.STAGING_ETHEREUM_TESTNET_SEPOLIA_RECEIVER }}
       ETHEREUM_TESTNET_SEPOLIA_WALLET_KEY: ${{ secrets.STAGING_ETHEREUM_TESTNET_SEPOLIA_WALLET_KEY }}
       ETHEREUM_TESTNET_SEPOLIA_ENDPOINT: ${{ secrets.STAGING_ETHEREUM_TESTNET_SEPOLIA_ENDPOINT }}
+      TON_TESTNET_TOKEN: ${{ secrets.STAGING_TON_TESTNET_TOKEN }}
+      TON_TESTNET_TOKEN_RECEIVER: ${{ secrets.STAGING_TON_TESTNET_TOKEN_RECEIVER }}
+      ETHEREUM_TESTNET_SEPOLIA_TOKEN: ${{ secrets.STAGING_ETHEREUM_TESTNET_SEPOLIA_TOKEN }}
+      ETHEREUM_TESTNET_SEPOLIA_TOKEN_RECEIVER: ${{ secrets.STAGING_ETHEREUM_TESTNET_SEPOLIA_TOKEN_RECEIVER }}
       MESSAGE: "ccip-staging-${{ github.run_id }}"
       RUN_URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
       TRIGGER: "${{ github.event_name }}"

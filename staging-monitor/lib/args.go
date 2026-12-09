@@ -3,6 +3,7 @@ package lib
 import (
 	"context"
 	"fmt"
+	"math/big"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,6 +31,21 @@ type Client interface {
 	GetBalance(ctx context.Context, address string) (string, error)
 	// GetWalletAddress returns the wallet address if initialized, or error
 	GetWalletAddress() (string, error)
+	// TokenDecimals returns the decimals of the given token
+	TokenDecimals(ctx context.Context, token string) (uint8, error)
+	// GetTokenBalance returns the token balance held by owner's wallet
+	GetTokenBalance(ctx context.Context, token string, owner string) (*big.Int, error)
+	// GetReceivedTokenBalance returns the balance where CCIP delivers token for receiver.
+	// On TON this is the router's receiver account for (receiver, token), not the receiver's wallet.
+	GetReceivedTokenBalance(ctx context.Context, router string, token string, receiver string) (*big.Int, error)
+	// WaitForTokenReceived waits until amount of token is delivered to receiver. EVM matches
+	// Transfer logs from startBlock; TON waits for the received balance to reach startBalance+amount.
+	WaitForTokenReceived(ctx context.Context, lggr logger.Logger, router string, token string, receiver string, amount *big.Int, startBlock uint64, startBalance *big.Int) error
+}
+
+type TokenAmount struct {
+	Token  string
+	Amount *big.Int
 }
 
 // MessageToSend contains all params needed to send a CCIP message
@@ -39,6 +55,8 @@ type MessageToSend struct {
 	Receiver     string
 	DestChainSel uint64
 	Data         []byte
+	// Token-only messages (empty Data with TokenAmounts) are sent with a zero destination gas limit.
+	TokenAmounts []TokenAmount
 }
 
 // ClientFactory creates a Client
@@ -75,6 +93,12 @@ type TestArgs struct {
 	DestEndpoint string
 
 	MessageData string
+
+	SrcToken          string
+	DestRouter        string
+	DestToken         string
+	DestTokenReceiver string
+	TokenAmount       string // whole tokens, e.g. "1" or "0.5"
 }
 
 // TestContext holds args and clients - PROVIDES ORCHESTRATION
@@ -101,6 +125,25 @@ func (tc *TestContext) SendMessage(ctx context.Context, lggr logger.Logger, data
 		Data:         data,
 	}
 	return tc.Source.SendMessage(ctx, lggr, msg)
+}
+
+func (tc *TestContext) SendTokens(ctx context.Context, lggr logger.Logger, amount *big.Int) (*SendResult, error) {
+	msg := MessageToSend{
+		Router:       tc.Args.SrcRouter,
+		FeeQuoter:    tc.Args.SrcFeeQuoter,
+		Receiver:     tc.Args.DestTokenReceiver,
+		DestChainSel: tc.Args.DestChainSel,
+		TokenAmounts: []TokenAmount{{Token: tc.Args.SrcToken, Amount: amount}},
+	}
+	return tc.Source.SendMessage(ctx, lggr, msg)
+}
+
+func (tc *TestContext) GetReceivedTokenBalance(ctx context.Context) (*big.Int, error) {
+	return tc.Dest.GetReceivedTokenBalance(ctx, tc.Args.DestRouter, tc.Args.DestToken, tc.Args.DestTokenReceiver)
+}
+
+func (tc *TestContext) WaitForTokenReceived(ctx context.Context, lggr logger.Logger, amount *big.Int, startBlock uint64, startBalance *big.Int) error {
+	return tc.Dest.WaitForTokenReceived(ctx, lggr, tc.Args.DestRouter, tc.Args.DestToken, tc.Args.DestTokenReceiver, amount, startBlock, startBalance)
 }
 
 // Captures starting block BEFORE message is processed, then waits for it
@@ -159,6 +202,45 @@ func LoadArgs(srcChainSel, destChainSel uint64) (TestArgs, error) {
 		DestEndpoint: mustGetEnv(destPrefix + "_ENDPOINT"),
 		MessageData:  getEnvOrDefault("MESSAGE", "CCIP staging test "+time.Now().UTC().Format("15:04")),
 	}, nil
+}
+
+// LoadTokenArgs loads the token transfer configuration on top of LoadArgs
+func LoadTokenArgs(srcChainSel, destChainSel uint64) (TestArgs, error) {
+	args, err := LoadArgs(srcChainSel, destChainSel)
+	if err != nil {
+		return TestArgs{}, err
+	}
+	srcChainName, err := GetChainName(srcChainSel)
+	if err != nil {
+		return TestArgs{}, fmt.Errorf("failed to get source chain name: %w", err)
+	}
+	destChainName, err := GetChainName(destChainSel)
+	if err != nil {
+		return TestArgs{}, fmt.Errorf("failed to get destination chain name: %w", err)
+	}
+	srcPrefix := normalizeChainName(srcChainName)
+	destPrefix := normalizeChainName(destChainName)
+
+	args.SrcToken = mustGetEnv(srcPrefix + "_TOKEN")
+	args.DestRouter = mustGetEnv(destPrefix + "_ROUTER")
+	args.DestToken = mustGetEnv(destPrefix + "_TOKEN")
+	args.DestTokenReceiver = mustGetEnv(destPrefix + "_TOKEN_RECEIVER")
+	args.TokenAmount = getEnvOrDefault("TOKEN_AMOUNT", "1")
+	return args, nil
+}
+
+// ToBaseUnits converts a decimal token amount to base units, failing if it has more
+// fractional digits than decimals allows.
+func ToBaseUnits(amount string, decimals uint8) (*big.Int, error) {
+	r, ok := new(big.Rat).SetString(amount)
+	if !ok || r.Sign() <= 0 {
+		return nil, fmt.Errorf("invalid token amount %q", amount)
+	}
+	r.Mul(r, new(big.Rat).SetInt(new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(decimals)), nil)))
+	if !r.IsInt() {
+		return nil, fmt.Errorf("token amount %q has more than %d decimals", amount, decimals)
+	}
+	return r.Num(), nil
 }
 
 func GetChainName(chainSel uint64) (string, error) {

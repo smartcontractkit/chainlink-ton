@@ -25,6 +25,7 @@ import (
 	tonhash "github.com/smartcontractkit/chainlink-ton/cciplib/ton/hash"
 	"github.com/smartcontractkit/chainlink-ton/deployment/testadapter"
 	"github.com/smartcontractkit/chainlink-ton/deployment/utils"
+	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/common"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/onramp"
 	ccip_receiver "github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/receiver"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/router"
@@ -104,9 +105,12 @@ func (c *Client) SendMessage(ctx context.Context, lggr logger.Logger, msg lib.Me
 		return nil, fmt.Errorf("failed to parse FeeQuoter address: %w", err)
 	}
 
-	// Build extra args
+	gasLimit := big.NewInt(lib.TONDefaultGasLimit)
+	if len(msg.Data) == 0 && len(msg.TokenAmounts) > 0 {
+		gasLimit = big.NewInt(0)
+	}
 	extraArgs := onramp.GenericExtraArgsV2{
-		GasLimit:                 &tlbe.BigUint256{Int: big.NewInt(lib.TONDefaultGasLimit)},
+		GasLimit:                 &tlbe.BigUint256{Int: gasLimit},
 		AllowOutOfOrderExecution: true,
 	}
 
@@ -127,13 +131,25 @@ func (c *Client) SendMessage(ctx context.Context, lggr logger.Logger, msg lib.Me
 		receiverBytes = leftPadTo32(receiverBytes)
 	}
 
+	var tokenAmounts common.SnakedCell[router.TokenAmount]
+	for _, ta := range msg.TokenAmounts {
+		tokenAddr, parseErr := address.ParseAddr(ta.Token)
+		if parseErr != nil {
+			return nil, fmt.Errorf("failed to parse token address %q: %w", ta.Token, parseErr)
+		}
+		if err = c.fundSenderAccount(ctx, lggr, routerAddr, tokenAddr, ta.Amount); err != nil {
+			return nil, err
+		}
+		tokenAmounts = append(tokenAmounts, router.TokenAmount{Amount: tlb.MustFromNano(ta.Amount, 9), Token: tokenAddr})
+	}
+
 	// Build CCIPSend request
 	ccipSend := router.CCIPSend{
 		QueryID:           0,
 		DestChainSelector: msg.DestChainSel,
 		Receiver:          receiverBytes,
 		Data:              msg.Data,
-		TokenAmounts:      nil,
+		TokenAmounts:      tokenAmounts,
 		FeeToken:          tvm.NativeGRAMAddr,
 		ExtraArgs:         extraArgsCell,
 	}

@@ -15,13 +15,13 @@ import (
 )
 
 func main() {
-	testCase := flag.String("case", "", "Test case to run: ton2evm-messaging, evm2ton-messaging")
+	testCase := flag.String("case", "", "Test case to run: ton2evm-messaging, evm2ton-messaging, ton2evm-token, evm2ton-token")
 	resultFile := flag.String("result-file", "result.json", "Path to write test result JSON")
 	flag.Parse()
 
 	if *testCase == "" {
 		fmt.Fprintln(os.Stderr, "Error: -case flag is required")
-		fmt.Fprintln(os.Stderr, "Available test cases: ton2evm-messaging, evm2ton-messaging")
+		fmt.Fprintln(os.Stderr, "Available test cases: ton2evm-messaging, evm2ton-messaging, ton2evm-token, evm2ton-token")
 		flag.Usage()
 		os.Exit(1)
 	}
@@ -54,6 +54,10 @@ func main() {
 			result, err = cases.TON2EVMMessaging(ctx, lggr)
 		case "evm2ton-messaging":
 			result, err = cases.EVM2TONMessaging(ctx, lggr)
+		case "ton2evm-token":
+			result, err = cases.TON2EVMTokenTransfer(ctx, lggr)
+		case "evm2ton-token":
+			result, err = cases.EVM2TONTokenTransfer(ctx, lggr)
 		default:
 			result = &lib.TestResult{
 				Case:   *testCase,

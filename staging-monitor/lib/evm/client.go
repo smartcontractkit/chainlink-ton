@@ -99,20 +99,32 @@ func (c *Client) SendMessage(ctx context.Context, lggr logger.Logger, msg lib.Me
 		return nil, fmt.Errorf("failed to parse router ABI: %w", err)
 	}
 
-	// Build extra args manually
+	gasLimit := big.NewInt(lib.EVMDefaultGasLimit)
+	if len(msg.Data) == 0 && len(msg.TokenAmounts) > 0 {
+		gasLimit = big.NewInt(0)
+	}
 	extraArgsBytes, err := buildEVMExtraArgsV2(message_hasher.ClientGenericExtraArgsV2{
-		GasLimit:                 big.NewInt(lib.EVMDefaultGasLimit),
+		GasLimit:                 gasLimit,
 		AllowOutOfOrderExecution: true,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to build extra args: %w", err)
 	}
 
+	tokenAmounts := make([]router.ClientEVMTokenAmount, 0, len(msg.TokenAmounts))
+	for _, ta := range msg.TokenAmounts {
+		token := common.HexToAddress(ta.Token)
+		if err = c.ensureAllowance(ctx, lggr, token, routerAddr, ta.Amount); err != nil {
+			return nil, err
+		}
+		tokenAmounts = append(tokenAmounts, router.ClientEVMTokenAmount{Token: token, Amount: ta.Amount})
+	}
+
 	// Construct EVM2AnyMessage
 	message := router.ClientEVM2AnyMessage{
 		Receiver:     receiverBytes,
 		Data:         msg.Data,
-		TokenAmounts: []router.ClientEVMTokenAmount{},
+		TokenAmounts: tokenAmounts,
 		FeeToken:     common.Address{},
 		ExtraArgs:    extraArgsBytes,
 	}
@@ -293,6 +305,146 @@ func (c *Client) GetBalance(ctx context.Context, address string) (string, error)
 		return "", fmt.Errorf("failed to get balance: %w", err)
 	}
 	return formatETH(balance), nil
+}
+
+func (c *Client) ensureAllowance(ctx context.Context, lggr logger.Logger, token, spender common.Address, amount *big.Int) error {
+	erc20, _, err := c.erc20(token.Hex())
+	if err != nil {
+		return err
+	}
+
+	balance, err := c.callUint(ctx, erc20, "balanceOf", c.wallet.From)
+	if err != nil {
+		return err
+	}
+	if balance.Cmp(amount) < 0 {
+		return fmt.Errorf("insufficient token balance: %s holds %s of %s, needs %s", c.wallet.From.Hex(), balance, token.Hex(), amount)
+	}
+
+	allowance, err := c.callUint(ctx, erc20, "allowance", c.wallet.From, spender)
+	if err != nil {
+		return err
+	}
+	if allowance.Cmp(amount) >= 0 {
+		return nil
+	}
+
+	c.wallet.Context = ctx
+	c.wallet.GasLimit = 0
+	tx, err := erc20.Transact(c.wallet, "approve", spender, amount)
+	if err != nil {
+		return fmt.Errorf("failed to approve router: %w", err)
+	}
+	lggr.Infow("Approve sent", "token", token.Hex(), "amount", amount, "txHash", tx.Hash().Hex())
+	receipt, err := bind.WaitMined(ctx, c.client, tx)
+	if err != nil {
+		return fmt.Errorf("failed to wait for approve: %w", err)
+	}
+	if receipt.Status != types.ReceiptStatusSuccessful {
+		return fmt.Errorf("approve failed with status %d", receipt.Status)
+	}
+	return nil
+}
+
+func (c *Client) callUint(ctx context.Context, contract *bind.BoundContract, method string, args ...any) (*big.Int, error) {
+	var out []any
+	if err := contract.Call(&bind.CallOpts{Context: ctx}, &out, method, args...); err != nil {
+		return nil, fmt.Errorf("failed to call %s: %w", method, err)
+	}
+	return abi.ConvertType(out[0], new(big.Int)).(*big.Int), nil
+}
+
+func (c *Client) erc20(token string) (*bind.BoundContract, abi.ABI, error) {
+	parsedABI, err := abi.JSON(strings.NewReader(ERC20ABI))
+	if err != nil {
+		return nil, abi.ABI{}, fmt.Errorf("failed to parse ERC20 ABI: %w", err)
+	}
+	addr := common.HexToAddress(token)
+	return bind.NewBoundContract(addr, parsedABI, c.client, c.client, c.client), parsedABI, nil
+}
+
+func (c *Client) TokenDecimals(ctx context.Context, token string) (uint8, error) {
+	erc20, _, err := c.erc20(token)
+	if err != nil {
+		return 0, err
+	}
+	var out []any
+	if err := erc20.Call(&bind.CallOpts{Context: ctx}, &out, "decimals"); err != nil {
+		return 0, fmt.Errorf("failed to call decimals: %w", err)
+	}
+	return *abi.ConvertType(out[0], new(uint8)).(*uint8), nil
+}
+
+func (c *Client) GetTokenBalance(ctx context.Context, token string, owner string) (*big.Int, error) {
+	erc20, _, err := c.erc20(token)
+	if err != nil {
+		return nil, err
+	}
+	return c.callUint(ctx, erc20, "balanceOf", common.HexToAddress(owner))
+}
+
+func (c *Client) GetReceivedTokenBalance(ctx context.Context, _ string, token string, receiver string) (*big.Int, error) {
+	return c.GetTokenBalance(ctx, token, receiver)
+}
+
+// WaitForTokenReceived matches the pool's mint/release as a Transfer of exactly amount to receiver.
+func (c *Client) WaitForTokenReceived(ctx context.Context, lggr logger.Logger, _ string, token string, receiver string, amount *big.Int, startBlock uint64, _ *big.Int) error {
+	_, parsedABI, err := c.erc20(token)
+	if err != nil {
+		return err
+	}
+	tokenAddr := common.HexToAddress(token)
+	receiverAddr := common.HexToAddress(receiver)
+	transferTopic := parsedABI.Events["Transfer"].ID
+
+	lggr.Infow("Waiting for token Transfer", "token", tokenAddr.Hex(), "receiver", lib.RedactAddress(receiverAddr.Hex()), "amount", amount)
+
+	ticker := time.NewTicker(lib.PollInterval)
+	defer ticker.Stop()
+	lastProgressLog := time.Now()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+
+		case <-ticker.C:
+			head, err := c.client.BlockNumber(ctx)
+			if err != nil {
+				lggr.Warnw("BlockNumber error", "error", err)
+				continue
+			}
+			if startBlock > head {
+				continue
+			}
+			toBlock := min(startBlock+lib.EVMLogQuerySpan-1, head)
+
+			logs, err := c.client.FilterLogs(ctx, ethereum.FilterQuery{
+				FromBlock: new(big.Int).SetUint64(startBlock),
+				ToBlock:   new(big.Int).SetUint64(toBlock),
+				Addresses: []common.Address{tokenAddr},
+				Topics:    [][]common.Hash{{transferTopic}, nil, {common.BytesToHash(receiverAddr.Bytes())}},
+			})
+			if err != nil {
+				lggr.Warnw("FilterLogs error", "error", err)
+				continue
+			}
+
+			if time.Since(lastProgressLog) > lib.ProgressLogInterval {
+				lggr.Infow("Still waiting for token Transfer", "currentBlock", head, "searchingFrom", startBlock)
+				lastProgressLog = time.Now()
+			}
+
+			for _, lg := range logs {
+				if new(big.Int).SetBytes(lg.Data).Cmp(amount) != 0 {
+					continue
+				}
+				lggr.Infow("Token Transfer found", "txHash", lg.TxHash.Hex(), "block", lg.BlockNumber)
+				return nil
+			}
+			startBlock = toBlock + 1
+		}
+	}
 }
 
 func (c *Client) GetWalletAddress() (string, error) {

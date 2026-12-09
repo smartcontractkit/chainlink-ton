@@ -3,6 +3,7 @@ package lib
 import (
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"os"
 	"time"
 )
@@ -67,4 +68,9 @@ func RedactAddress(addr string) string {
 	prefix := addr[:6]
 	suffix := addr[len(addr)-4:]
 	return prefix + "..." + suffix
+}
+
+func FormatUnits(amount *big.Int, decimals uint8) string {
+	f := new(big.Float).Quo(new(big.Float).SetInt(amount), new(big.Float).SetInt(new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(decimals)), nil)))
+	return f.Text('f', int(decimals))
 }
