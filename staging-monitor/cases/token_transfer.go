@@ -127,7 +127,7 @@ func runTokenTransfer(ctx context.Context, lggr logger.Logger, caseName, srcSele
 	lggr.Infow("Message sent", "seqNum", sendResult.SeqNum, "messageID", sendResult.MessageID, "txHash", sendResult.TxHash)
 	result.MessageID = sendResult.MessageID
 
-	err = testCtx.WaitForTokenReceived(ctx, lggr, destAmount, startBlock, startBalance)
+	err = testCtx.WaitForTokenReceived(ctx, lggr, sendResult.MessageID, destAmount, startBlock, startBalance)
 	if err != nil {
 		result.Error = fmt.Sprintf("Failed waiting for tokens: %v", err)
 		lggr.Errorw("Failed waiting for tokens", "error", err)

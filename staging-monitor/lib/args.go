@@ -38,9 +38,9 @@ type Client interface {
 	// GetReceivedTokenBalance returns the balance where CCIP delivers token for receiver.
 	// On TON this is the router's receiver account for (receiver, token), not the receiver's wallet.
 	GetReceivedTokenBalance(ctx context.Context, router string, token string, receiver string) (*big.Int, error)
-	// WaitForTokenReceived waits until amount of token is delivered to receiver. EVM matches
-	// Transfer logs from startBlock; TON waits for the received balance to reach startBalance+amount.
-	WaitForTokenReceived(ctx context.Context, lggr logger.Logger, router string, token string, receiver string, amount *big.Int, startBlock uint64, startBalance *big.Int) error
+	// WaitForTokenReceived waits for the destination OffRamp to report the message executed
+	// successfully, failing fast on a Failure state, then checks the tokens reached the receiver.
+	WaitForTokenReceived(ctx context.Context, lggr logger.Logger, receipt TokenReceipt) error
 }
 
 type TokenAmount struct {
@@ -101,6 +101,18 @@ type TestArgs struct {
 	TokenAmount       string // whole tokens, e.g. "1" or "0.5"
 }
 
+// TokenReceipt identifies the delivery WaitForTokenReceived confirms.
+type TokenReceipt struct {
+	Router              string
+	Token               string
+	Receiver            string
+	SourceChainSelector uint64
+	MessageID           string // hex, no 0x prefix
+	Amount              *big.Int
+	StartBlock          uint64
+	StartBalance        *big.Int
+}
+
 // TestContext holds args and clients - PROVIDES ORCHESTRATION
 type TestContext struct {
 	Args   TestArgs
@@ -142,8 +154,17 @@ func (tc *TestContext) GetReceivedTokenBalance(ctx context.Context) (*big.Int, e
 	return tc.Dest.GetReceivedTokenBalance(ctx, tc.Args.DestRouter, tc.Args.DestToken, tc.Args.DestTokenReceiver)
 }
 
-func (tc *TestContext) WaitForTokenReceived(ctx context.Context, lggr logger.Logger, amount *big.Int, startBlock uint64, startBalance *big.Int) error {
-	return tc.Dest.WaitForTokenReceived(ctx, lggr, tc.Args.DestRouter, tc.Args.DestToken, tc.Args.DestTokenReceiver, amount, startBlock, startBalance)
+func (tc *TestContext) WaitForTokenReceived(ctx context.Context, lggr logger.Logger, messageID string, amount *big.Int, startBlock uint64, startBalance *big.Int) error {
+	return tc.Dest.WaitForTokenReceived(ctx, lggr, TokenReceipt{
+		Router:              tc.Args.DestRouter,
+		Token:               tc.Args.DestToken,
+		Receiver:            tc.Args.DestTokenReceiver,
+		SourceChainSelector: tc.Args.SrcChainSel,
+		MessageID:           messageID,
+		Amount:              amount,
+		StartBlock:          startBlock,
+		StartBalance:        startBalance,
+	})
 }
 
 // Captures starting block BEFORE message is processed, then waits for it

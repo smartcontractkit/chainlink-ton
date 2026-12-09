@@ -20,6 +20,7 @@ import (
 
 	"github.com/smartcontractkit/chainlink-ccip/chains/evm/gobindings/generated/v1_2_0/router"
 	"github.com/smartcontractkit/chainlink-ccip/chains/evm/gobindings/generated/v1_6_0/message_hasher"
+	"github.com/smartcontractkit/chainlink-ccip/chains/evm/gobindings/generated/v1_6_0/offramp"
 	"github.com/smartcontractkit/chainlink-common/pkg/logger"
 
 	"github.com/smartcontractkit/chainlink-ton/cciplib/ccip/codec"
@@ -387,17 +388,70 @@ func (c *Client) GetReceivedTokenBalance(ctx context.Context, _ string, token st
 	return c.GetTokenBalance(ctx, token, receiver)
 }
 
-// WaitForTokenReceived matches the pool's mint/release as a Transfer of exactly amount to receiver.
-func (c *Client) WaitForTokenReceived(ctx context.Context, lggr logger.Logger, _ string, token string, receiver string, amount *big.Int, startBlock uint64, _ *big.Int) error {
-	_, parsedABI, err := c.erc20(token)
+// WaitForTokenReceived waits for this message's ExecutionStateChanged on the OffRamp, then requires
+// the execution tx to transfer exactly amount of token to the receiver.
+func (c *Client) WaitForTokenReceived(ctx context.Context, lggr logger.Logger, r lib.TokenReceipt) error {
+	offRampAddr, err := c.offRampFor(ctx, common.HexToAddress(r.Router), r.SourceChainSelector)
 	if err != nil {
 		return err
 	}
-	tokenAddr := common.HexToAddress(token)
-	receiverAddr := common.HexToAddress(receiver)
-	transferTopic := parsedABI.Events["Transfer"].ID
+	execTx, err := c.waitForExecutionSuccess(ctx, lggr, offRampAddr, r.SourceChainSelector, r.MessageID, r.StartBlock)
+	if err != nil {
+		return err
+	}
 
-	lggr.Infow("Waiting for token Transfer", "token", tokenAddr.Hex(), "receiver", lib.RedactAddress(receiverAddr.Hex()), "amount", amount)
+	receipt, err := c.client.TransactionReceipt(ctx, execTx)
+	if err != nil {
+		return fmt.Errorf("failed to get execution receipt: %w", err)
+	}
+	_, parsedABI, err := c.erc20(r.Token)
+	if err != nil {
+		return err
+	}
+	tokenAddr := common.HexToAddress(r.Token)
+	receiverTopic := common.BytesToHash(common.HexToAddress(r.Receiver).Bytes())
+	transferTopic := parsedABI.Events["Transfer"].ID
+	for _, lg := range receipt.Logs {
+		if lg.Address != tokenAddr || len(lg.Topics) != 3 || lg.Topics[0] != transferTopic || lg.Topics[2] != receiverTopic {
+			continue
+		}
+		if new(big.Int).SetBytes(lg.Data).Cmp(r.Amount) == 0 {
+			lggr.Infow("Token Transfer found in execution tx", "txHash", execTx.Hex())
+			return nil
+		}
+	}
+	return fmt.Errorf("execution tx %s has no Transfer of %s %s to %s", execTx.Hex(), r.Amount, tokenAddr.Hex(), r.Receiver)
+}
+
+func (c *Client) offRampFor(ctx context.Context, routerAddr common.Address, sourceChainSel uint64) (common.Address, error) {
+	r, err := router.NewRouterCaller(routerAddr, c.client)
+	if err != nil {
+		return common.Address{}, fmt.Errorf("failed to bind router: %w", err)
+	}
+	offRamps, err := r.GetOffRamps(&bind.CallOpts{Context: ctx})
+	if err != nil {
+		return common.Address{}, fmt.Errorf("failed to get offRamps: %w", err)
+	}
+	for _, o := range offRamps {
+		if o.SourceChainSelector == sourceChainSel {
+			return o.OffRamp, nil
+		}
+	}
+	return common.Address{}, fmt.Errorf("router %s has no offRamp for source %d", routerAddr.Hex(), sourceChainSel)
+}
+
+// waitForExecutionSuccess returns the tx that executed messageID, or an error once it reaches Failure.
+func (c *Client) waitForExecutionSuccess(ctx context.Context, lggr logger.Logger, offRampAddr common.Address, sourceChainSel uint64, messageID string, startBlock uint64) (common.Hash, error) {
+	id, err := hex.DecodeString(messageID)
+	if err != nil || len(id) != 32 {
+		return common.Hash{}, fmt.Errorf("invalid message ID %q", messageID)
+	}
+	filterer, err := offramp.NewOffRampFilterer(offRampAddr, c.client)
+	if err != nil {
+		return common.Hash{}, fmt.Errorf("failed to bind offRamp: %w", err)
+	}
+
+	lggr.Infow("Waiting for ExecutionStateChanged", "offRamp", offRampAddr.Hex(), "messageID", messageID, "startBlock", startBlock)
 
 	ticker := time.NewTicker(lib.PollInterval)
 	defer ticker.Stop()
@@ -406,7 +460,7 @@ func (c *Client) WaitForTokenReceived(ctx context.Context, lggr logger.Logger, _
 	for {
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return common.Hash{}, ctx.Err()
 
 		case <-ticker.C:
 			head, err := c.client.BlockNumber(ctx)
@@ -419,28 +473,33 @@ func (c *Client) WaitForTokenReceived(ctx context.Context, lggr logger.Logger, _
 			}
 			toBlock := min(startBlock+lib.EVMLogQuerySpan-1, head)
 
-			logs, err := c.client.FilterLogs(ctx, ethereum.FilterQuery{
-				FromBlock: new(big.Int).SetUint64(startBlock),
-				ToBlock:   new(big.Int).SetUint64(toBlock),
-				Addresses: []common.Address{tokenAddr},
-				Topics:    [][]common.Hash{{transferTopic}, nil, {common.BytesToHash(receiverAddr.Bytes())}},
-			})
+			it, err := filterer.FilterExecutionStateChanged(
+				&bind.FilterOpts{Start: startBlock, End: &toBlock, Context: ctx},
+				[]uint64{sourceChainSel}, nil, [][32]byte{[32]byte(id)})
 			if err != nil {
 				lggr.Warnw("FilterLogs error", "error", err)
 				continue
 			}
+			for it.Next() {
+				ev := it.Event
+				switch ev.State {
+				case lib.ExecutionStateSuccess:
+					lggr.Infow("Message executed", "seqNum", ev.SequenceNumber, "txHash", ev.Raw.TxHash.Hex(), "block", ev.Raw.BlockNumber)
+					_ = it.Close()
+					return ev.Raw.TxHash, nil
+				case lib.ExecutionStateFailure:
+					_ = it.Close()
+					return common.Hash{}, fmt.Errorf("message %s execution failed in tx %s: returnData 0x%x", messageID, ev.Raw.TxHash.Hex(), ev.ReturnData)
+				}
+			}
+			if err := it.Error(); err != nil {
+				lggr.Warnw("ExecutionStateChanged iterator error", "error", err)
+			}
+			_ = it.Close()
 
 			if time.Since(lastProgressLog) > lib.ProgressLogInterval {
-				lggr.Infow("Still waiting for token Transfer", "currentBlock", head, "searchingFrom", startBlock)
+				lggr.Infow("Still waiting for ExecutionStateChanged", "currentBlock", head, "searchingFrom", startBlock)
 				lastProgressLog = time.Now()
-			}
-
-			for _, lg := range logs {
-				if new(big.Int).SetBytes(lg.Data).Cmp(amount) != 0 {
-					continue
-				}
-				lggr.Infow("Token Transfer found", "txHash", lg.TxHash.Hex(), "block", lg.BlockNumber)
-				return nil
 			}
 			startBlock = toBlock + 1
 		}

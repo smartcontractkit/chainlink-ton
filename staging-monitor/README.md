@@ -19,13 +19,16 @@ go run ./cmd/run-test -case evm2ton-token      # EVM → TON token transfer test
 ### Token transfer cases
 
 Each case sends `TOKEN_AMOUNT` whole tokens (default 1) in a token-only message (no data,
-gas limit 0) and passes once the destination delivers the decimal-adjusted amount:
+gas limit 0). A token-only message has no receiver call, so instead of a receiver event the case
+waits for the destination OffRamp's `ExecutionStateChanged` for the sent message ID. It fails
+immediately on a `Failure` state, and on `Success` checks the decimal-adjusted amount arrived:
 
 - `ton2evm-token`: the TON wallet tops up its Router sender account for the token (deploying it
-  on first use), then sends. Passes on a `Transfer` of the expected amount to the EVM receiver.
-- `evm2ton-token`: the EVM wallet approves the Router, then sends. Passes when the Router's
-  receiver account for (receiver, token) grows by the expected amount. Tokens stay in that
-  account; the receiver can withdraw them with `DepositAccount_Withdraw`.
+  on first use), then sends. On success, the execution tx must contain a `Transfer` of the
+  expected amount to the EVM receiver.
+- `evm2ton-token`: the EVM wallet approves the Router, then sends. On success, the Router's
+  receiver account for (receiver, token) must have grown by the expected amount. Tokens stay in
+  that account; the receiver can withdraw them with `DepositAccount_Withdraw`.
 
 The EVM wallet must hold the token for `evm2ton-token`. With a burn/mint EVM pool and a
 lock/release TON pool, use the EVM wallet as the `ton2evm-token` receiver so the two cases keep
@@ -118,7 +121,7 @@ type Client interface {
     TokenDecimals(ctx, token) (uint8, error)
     GetTokenBalance(ctx, token, owner) (*big.Int, error)
     GetReceivedTokenBalance(ctx, router, token, receiver) (*big.Int, error)
-    WaitForTokenReceived(ctx, lggr, router, token, receiver, amount, startBlock, startBalance) error
+    WaitForTokenReceived(ctx, lggr, receipt TokenReceipt) error
 }
 ```
 

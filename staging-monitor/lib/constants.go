@@ -9,6 +9,15 @@ const (
 	ProgressLogInterval = 15 * time.Second
 )
 
+// OffRamp ExecutionStateChanged states
+const (
+	ExecutionStateSuccess uint8 = 2
+	ExecutionStateFailure uint8 = 3
+)
+
+// TON logpoller lookback when watching the OffRamp. The wait starts right after the send.
+const TONOffRampLookback = 15 * time.Minute
+
 // EVM configuration
 const (
 	EVMLogQuerySpan        uint64 = 20          // Query blocks in chunks of 20

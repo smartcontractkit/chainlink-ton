@@ -2,6 +2,7 @@ package ton
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"math/big"
@@ -15,12 +16,18 @@ import (
 	"github.com/xssnick/tonutils-go/ton/wallet"
 	"github.com/xssnick/tonutils-go/tvm/cell"
 
+	commonconfig "github.com/smartcontractkit/chainlink-common/pkg/config"
 	"github.com/smartcontractkit/chainlink-common/pkg/logger"
+	"github.com/smartcontractkit/chainlink-common/pkg/types/ccip/consts"
 
+	tonhash "github.com/smartcontractkit/chainlink-ton/cciplib/ton/hash"
 	"github.com/smartcontractkit/chainlink-ton/cciplib/ton/tvm"
 	"github.com/smartcontractkit/chainlink-ton/pkg/bindings/jetton/minter"
 	jettonwallet "github.com/smartcontractkit/chainlink-ton/pkg/bindings/jetton/wallet"
+	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/offramp"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/router"
+	tonlogpoller "github.com/smartcontractkit/chainlink-ton/pkg/logpoller"
+	tonlpquery "github.com/smartcontractkit/chainlink-ton/pkg/logpoller/query"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ton/tracetracking"
 
 	"github.com/smartcontractkit/chainlink-ton/staging-monitor/lib"
@@ -255,31 +262,95 @@ func (c *Client) GetReceivedTokenBalance(ctx context.Context, routerStr string, 
 	return c.jettonBalance(ctx, tokenAddr, account)
 }
 
-func (c *Client) WaitForTokenReceived(ctx context.Context, lggr logger.Logger, routerStr string, token string, receiver string, amount *big.Int, _ uint64, startBalance *big.Int) error {
-	target := new(big.Int).Add(startBalance, amount)
-	lggr.Infow("Waiting for receiver account balance", "receiver", lib.RedactAddress(receiver), "startBalance", startBalance, "target", target)
+// WaitForTokenReceived waits for this message's ExecutionStateChanged on the OffRamp, then requires
+// the receiver account balance to have grown by amount. Tokens land in the Router's receiver
+// account for (receiver, token), not in the receiver's wallet.
+func (c *Client) WaitForTokenReceived(ctx context.Context, lggr logger.Logger, r lib.TokenReceipt) error {
+	routerAddr, err := address.ParseAddr(r.Router)
+	if err != nil {
+		return fmt.Errorf("failed to parse router address: %w", err)
+	}
+	offRampAddr, err := tvm.CallGetterLatest(ctx, c.client, routerAddr, router.GetOffRamp, r.SourceChainSelector)
+	if err != nil {
+		return fmt.Errorf("failed to get offRamp for source %d: %w", r.SourceChainSelector, err)
+	}
+	if err = c.waitForExecutionSuccess(ctx, lggr, offRampAddr, r.SourceChainSelector, r.MessageID); err != nil {
+		return err
+	}
 
+	target := new(big.Int).Add(r.StartBalance, r.Amount)
 	ticker := time.NewTicker(lib.PollInterval)
 	defer ticker.Stop()
-	lastProgressLog := time.Now()
+	for {
+		balance, err := c.GetReceivedTokenBalance(ctx, r.Router, r.Token, r.Receiver)
+		switch {
+		case err != nil:
+			lggr.Warnw("Failed to read receiver account balance", "error", err)
+		case balance.Cmp(target) >= 0:
+			lggr.Infow("Tokens delivered to receiver account", "balance", balance)
+			return nil
+		default:
+			lggr.Infow("Message executed, waiting for receiver account balance", "balance", balance, "target", target)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+		}
+	}
+}
+
+// waitForExecutionSuccess returns once the OffRamp reports messageID executed, or errors on Failure.
+func (c *Client) waitForExecutionSuccess(ctx context.Context, lggr logger.Logger, offRampAddr *address.Address, sourceChainSel uint64, messageID string) error {
+	cfg := tonlogpoller.DefaultConfigSet
+	cfg.LogPollerStartingLookback = commonconfig.MustNewDuration(lib.TONOffRampLookback)
+	lp, err := c.startEventPoller(ctx, lggr, offRampAddr, consts.EventNameExecutionStateChanged, cfg)
+	if err != nil {
+		return err
+	}
+	defer lp.Close()
+
+	lggr.Infow("Waiting for ExecutionStateChanged", "offRamp", offRampAddr.String(), "messageID", messageID)
+
+	eventSig := tonhash.CRC32(consts.EventNameExecutionStateChanged)
+	ticker := time.NewTicker(lib.TONPollInterval)
+	defer ticker.Stop()
+	progressTicker := time.NewTicker(lib.ProgressLogInterval)
+	defer progressTicker.Stop()
 
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
+
+		case <-progressTicker.C:
+			lggr.Infow("Still waiting for ExecutionStateChanged", "messageID", messageID)
+
 		case <-ticker.C:
-			balance, err := c.GetReceivedTokenBalance(ctx, routerStr, token, receiver)
+			logs, _, _, err := lp.NewQuery().
+				WithSource(offRampAddr).
+				WithEventSig(eventSig).
+				Execute(ctx)
 			if err != nil {
-				lggr.Warnw("Failed to read receiver account balance", "error", err)
+				lggr.Warnw("Failed to query logs", "error", err)
 				continue
 			}
-			if balance.Cmp(target) >= 0 {
-				lggr.Infow("Tokens delivered to receiver account", "balance", balance)
-				return nil
+			events, err := tonlpquery.DecodedLogs[offramp.ExecutionStateChanged](logs)
+			if err != nil {
+				lggr.Warnw("Failed to decode logs", "error", err)
+				continue
 			}
-			if time.Since(lastProgressLog) > lib.ProgressLogInterval {
-				lggr.Infow("Still waiting for tokens", "balance", balance, "target", target)
-				lastProgressLog = time.Now()
+			for _, ev := range events {
+				if ev.TypedData.SourceChainSelector != sourceChainSel || hex.EncodeToString(ev.TypedData.MessageID) != messageID {
+					continue
+				}
+				switch ev.TypedData.State {
+				case lib.ExecutionStateSuccess:
+					lggr.Infow("Message executed", "seqNum", ev.TypedData.SequenceNumber, "txLT", ev.TxLT, "block", ev.Block.SeqNo)
+					return nil
+				case lib.ExecutionStateFailure:
+					return fmt.Errorf("message %s execution failed (seqNum %d, txLT %d)", messageID, ev.TypedData.SequenceNumber, ev.TxLT)
+				}
 			}
 		}
 	}

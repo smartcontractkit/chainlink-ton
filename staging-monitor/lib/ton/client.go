@@ -211,37 +211,13 @@ func (c *Client) WaitForMessageReceived(ctx context.Context, lggr logger.Logger,
 
 	lggr.Infow("Waiting for Receiver_CCIPReceiveV2 event", "receiver", lib.RedactAddress(receiver), "messageID", messageID, "startBlock", startBlock)
 
-	// Setup logpoller service
 	eventName := "Receiver_CCIPMessageReceived"
 	eventSig := tonhash.CRC32(eventName)
-	chainID := strconv.FormatUint(c.chainSel, 10)
-
-	clientProvider := func(ctx context.Context) (ton.APIClientWrapped, error) {
-		return c.client.WithRetryTimeout(lib.TONClientRetries, lib.TONClientRetryTimeout), nil
-	}
-
-	lp, err := tonlogpoller.NewServiceWith(ctx, lggr, chainID, clientProvider,
-		&tonlogpoller.ServiceOptions{
-			Config:      tonlogpoller.DefaultConfigSet,
-			FilterStore: tonlpstore.NewFilterStore(chainID, lggr),
-			TxLoader:    tonlploader.New(lggr, clientProvider),
-			LogStore:    tonlpstore.NewLogStore(chainID, lggr),
-		},
-		[]tonlpmodels.Filter{{
-			Name:     fmt.Sprintf("%s-%s", receiverAddr.String(), eventName),
-			Address:  receiverAddr,
-			EventSig: eventSig,
-			MsgType:  tlb.MsgTypeExternalOut,
-		}},
-	)
+	lp, err := c.startEventPoller(ctx, lggr, receiverAddr, eventName, tonlogpoller.DefaultConfigSet)
 	if err != nil {
-		return fmt.Errorf("failed to create logpoller: %w", err)
+		return err
 	}
 	defer lp.Close()
-
-	if err := lp.Start(ctx); err != nil {
-		return fmt.Errorf("failed to start logpoller: %w", err)
-	}
 
 	// Query configuration
 	queryInterval := 500 * time.Millisecond
@@ -321,6 +297,37 @@ func (c *Client) WaitForMessageReceived(ctx context.Context, lggr logger.Logger,
 			}
 		}
 	}
+}
+
+// startEventPoller starts a logpoller watching addr's external-out events named eventName.
+func (c *Client) startEventPoller(ctx context.Context, lggr logger.Logger, addr *address.Address, eventName string, cfg tonlogpoller.Config) (tonlogpoller.Service, error) {
+	chainID := strconv.FormatUint(c.chainSel, 10)
+	clientProvider := func(ctx context.Context) (ton.APIClientWrapped, error) {
+		return c.client.WithRetryTimeout(lib.TONClientRetries, lib.TONClientRetryTimeout), nil
+	}
+
+	lp, err := tonlogpoller.NewServiceWith(ctx, lggr, chainID, clientProvider,
+		&tonlogpoller.ServiceOptions{
+			Config:      cfg,
+			FilterStore: tonlpstore.NewFilterStore(chainID, lggr),
+			TxLoader:    tonlploader.New(lggr, clientProvider),
+			LogStore:    tonlpstore.NewLogStore(chainID, lggr),
+		},
+		[]tonlpmodels.Filter{{
+			Name:     fmt.Sprintf("%s-%s", addr.String(), eventName),
+			Address:  addr,
+			EventSig: tonhash.CRC32(eventName),
+			MsgType:  tlb.MsgTypeExternalOut,
+		}},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create logpoller: %w", err)
+	}
+	if err := lp.Start(ctx); err != nil {
+		_ = lp.Close()
+		return nil, fmt.Errorf("failed to start logpoller: %w", err)
+	}
+	return lp, nil
 }
 
 func (c *Client) GetBalance(ctx context.Context, addrStr string) (string, error) {
