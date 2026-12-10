@@ -199,13 +199,13 @@ func (c *chain) Start(ctx context.Context) error {
 		var ms services.MultiStart
 
 		if err := ms.Start(ctx, c.txm); err != nil {
-			return errors.New("failed to start txm service")
+			return fmt.Errorf("failed to start txm service: %w", err)
 		}
 		if err := ms.Start(ctx, c.lp); err != nil {
-			return errors.New("failed to start log poller service")
+			return fmt.Errorf("failed to start log poller service: %w", err)
 		}
 		if err := ms.Start(ctx, c.bm); err != nil {
-			return errors.New("failed to start balance monitor service")
+			return fmt.Errorf("failed to start balance monitor service: %w", err)
 		}
 		return nil
 	})
@@ -371,6 +371,7 @@ func (c *chain) GetClient(ctx context.Context) (ton.APIClientWrapped, error) {
 		// Build new client, expected URL format: liteserver://publickey@host:port
 		connectionPool, cerr := c.getOrCreatePool(ctx, i)
 		if cerr != nil {
+			lastErr = fmt.Errorf("failed to get connection pool for node %d: %w", i, cerr)
 			c.lggr.Warnw("failed to get connection pool", "name", node.Name, "ton-url", node.URL, "err", cerr)
 			continue
 		}
@@ -395,6 +396,7 @@ func (c *chain) GetClient(ctx context.Context) (ton.APIClientWrapped, error) {
 
 		chainID := block.GlobalID
 		if strconv.FormatInt(int64(chainID), 10) != c.id {
+			lastErr = fmt.Errorf("unexpected chain id for node %d: local %s, remote %d", i, c.id, chainID)
 			c.lggr.Errorw("unexpected chain id", "name", node.Name, "localChainId", c.id, "remoteChainId", chainID)
 			continue
 		}
