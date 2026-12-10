@@ -324,7 +324,7 @@ fun registerToken(msg: TokenAdminRegistry_RegisterToken) {
             },
         },
     });
-    deployMsg.send(SEND_MODE_REGULAR | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    deployMsg.send(SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
 /// Replaces an unaccepted administrator proposal. The shard enforces that no

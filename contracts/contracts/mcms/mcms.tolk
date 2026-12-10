@@ -1028,7 +1028,7 @@ fun MCMS<T>.setRoot(
         dest: sender,
         body: MCMS_NewRoot{queryId, root, validUntil, metadata}
     });
-    reply.send(SEND_MODE_REGULAR | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
 /// Execute the received op after verifying the proof of its inclusion in the
@@ -1265,7 +1265,7 @@ fun MCMS<T>.setConfig(
         dest: sender,
         body: MCMS_ConfigSet{ queryId, config, isRootCleared: clearRoot }
     });
-    reply.send(SEND_MODE_REGULAR | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
 /// Validates a group tree and its quorums. `groupChildrenCounts` contains the direct
@@ -1453,7 +1453,7 @@ fun MCMS<T>.beginConfigStaging(
         dest: sender,
         body: MCMS_ConfigStaged{queryId, numSigners: 0}
     });
-    reply.send(SEND_MODE_REGULAR | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE);
+    reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE);
 }
 
 /// Appends a chunk of signers to the staged config.
@@ -1493,7 +1493,7 @@ fun MCMS<T>.stageConfig(
         dest: sender,
         body: MCMS_ConfigStaged{queryId, numSigners: staged.numSigners}
     });
-    reply.send(SEND_MODE_REGULAR | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE);
+    reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE);
 }
 
 /// Atomically activates the staged config.
@@ -1546,7 +1546,7 @@ fun MCMS<T>.commitConfig(
         dest: sender,
         body: MCMS_ConfigSet{queryId, config, isRootCleared: clearRoot}
     });
-    reply.send(SEND_MODE_REGULAR | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE);
+    reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE);
 }
 
 /// Discards the staged config, leaving the active config unchanged.
@@ -1577,7 +1577,7 @@ fun MCMS<T>.abortConfigStaging(
         dest: sender,
         body: MCMS_ConfigStagingAborted{queryId}
     });
-    reply.send(SEND_MODE_REGULAR | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE);
+    reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE);
 }
 
 /// Changes the timeout required to finalize the currently executing op
@@ -1616,7 +1616,7 @@ fun MCMS<T>.updateOpFinalizationTimeout(
         dest: sender,
         body: MCMS_OpFinalizationTimeoutChange{ queryId, oldDuration: currTimeout, newDuration: newOpFinalizationTimeout}
     });
-    reply.send(SEND_MODE_REGULAR | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
 /// Submit an oracle error report, which marks the current root as invalid.
@@ -1698,7 +1698,7 @@ fun MCMS<T>.submitErrorReport(
             matchesPendingOp,
         }
     });
-    reply.send(SEND_MODE_REGULAR | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
 /// Transfer the error oracle role - requires owner.
@@ -1724,7 +1724,7 @@ fun MCMS<T>.transferOracleRole(
         dest: sender,
         body: MCMS_OracleRoleTransferred{ queryId, oldOracle, newOracle }
     });
-    reply.send(SEND_MODE_REGULAR | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
 /// Delete expired roots from storage map to reduce (accumulated) rent - requires owner.
@@ -1757,7 +1757,7 @@ fun MCMS<T>.cleanExpiredRoots(
         dest: sender,
         body: MCMS_ExpiredRootsCleaned{queryId, roots}
     });
-    reply.send(SEND_MODE_REGULAR | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
 /// Execute an op's call. Performs a raw message send that can bounce on errors.

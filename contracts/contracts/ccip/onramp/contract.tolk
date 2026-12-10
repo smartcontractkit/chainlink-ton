@@ -493,7 +493,7 @@ fun settleWithdrawFailure(
             forwardPayload: withdrawRequest.forwardPayload,
         },
     });
-    refund.send(SEND_MODE_REGULAR | SEND_MODE_IGNORE_ERRORS);
+    refund.send(SEND_MODE_IGNORE_ERRORS);
 
     val executorFailure = createMessage({
         bounce: BounceMode.NoBounce,
@@ -538,7 +538,7 @@ fun onExecutorReserveFee(mutate st: OnRamp_Storage, msg: OnRamp_ExecutorReserveF
         },
     });
     // SAFETY: reserveGramsOnBalance ensures that the necessary funds are reserved before sending the confirmation message.
-    confirmation.send(SEND_MODE_CARRY_ALL_BALANCE + SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    confirmation.send(SEND_MODE_CARRY_ALL_BALANCE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
 /*
