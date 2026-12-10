@@ -33,7 +33,7 @@ func fromBOC(data []byte, limits ...common.DecodeLimits) (*cell.Cell, error) {
 		l = limits[0]
 	}
 	if err := common.CheckDecodableTreeWithLimits(c, l); err != nil {
-		if errors.Is(err, common.ErrDecodeBudget) {
+		if errors.Is(err, common.ErrDecodeBudget) || errors.Is(err, common.ErrDecodeDepth) {
 			return nil, fmt.Errorf("BOC exceeds decode limits: %w", err)
 		}
 		return nil, fmt.Errorf("invalid BOC: %w", err)

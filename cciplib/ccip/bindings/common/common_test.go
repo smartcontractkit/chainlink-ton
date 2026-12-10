@@ -867,6 +867,36 @@ func TestCheckDecodableTree(t *testing.T) {
 	})
 }
 
+func TestCheckDecodableTreeRejectsDeepChain(t *testing.T) {
+	c := cell.BeginCell().EndCell()
+	for i := 0; i < 3; i++ {
+		c = cell.BeginCell().MustStoreRef(c).EndCell()
+	}
+
+	err := CheckDecodableTreeWithLimits(c, DecodeLimits{MaxDepth: 2})
+	require.Error(t, err)
+	require.ErrorIs(t, err, ErrDecodeDepth)
+}
+
+func TestCheckDecodableTreeRejectsDeepSharedPath(t *testing.T) {
+	leaf := cell.BeginCell().EndCell()
+	shared := cell.BeginCell().MustStoreRef(leaf).EndCell()
+	wrapper := cell.BeginCell().MustStoreRef(shared).EndCell()
+
+	// Both orders contain a root -> wrapper -> shared -> leaf path of depth 3.
+	for _, order := range [][]*cell.Cell{
+		{shared, wrapper},
+		{wrapper, shared},
+	} {
+		root := cell.BeginCell().MustStoreRef(order[0]).MustStoreRef(order[1]).EndCell()
+
+		err := CheckDecodableTreeWithLimits(root, DecodeLimits{MaxDepth: 2})
+		require.ErrorIs(t, err, ErrDecodeDepth)
+
+		require.NoError(t, CheckDecodableTreeWithLimits(root, DecodeLimits{MaxDepth: 3}))
+	}
+}
+
 func TestSnakeRefRejectsNonOrdinaryCells(t *testing.T) {
 	root := cell.BeginCell().MustStoreRef(makeLibraryRefCell(t)).EndCell()
 
