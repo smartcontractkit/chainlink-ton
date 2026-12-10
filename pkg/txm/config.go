@@ -89,38 +89,37 @@ func (c *Config) ValidateConfig() (err error) {
 	if c.BroadcastChanSize == 0 {
 		err = errors.Join(err, config.ErrInvalid{Name: "BroadcastChanSize", Msg: "must be greater than 0"})
 	}
-	if c.ConfirmPollInterval == nil {
-		err = errors.Join(err, config.ErrMissing{Name: "ConfirmPollInterval", Msg: "must be set"})
-	}
-	if c.SendRetryDelay == nil {
-		err = errors.Join(err, config.ErrMissing{Name: "SendRetryDelay", Msg: "must be set"})
-	} else if c.SendRetryDelay.IsInstant() || c.SendRetryDelay.Duration() < 0 {
-		err = errors.Join(err, config.ErrInvalid{Name: "SendRetryDelay", Msg: "must be greater than 0"})
-	}
+
+	err = errors.Join(err, validatePositiveDuration("ConfirmPollInterval", c.ConfirmPollInterval))
+	err = errors.Join(err, validatePositiveDuration("SendRetryDelay", c.SendRetryDelay))
+
 	if c.MaxSendRetryAttempts == 0 {
 		err = errors.Join(err, config.ErrInvalid{Name: "MaxSendRetryAttempts", Msg: "must be greater than 0"})
 	}
 
-	if c.MaxSendRetryDelay == nil {
-		err = errors.Join(err, config.ErrMissing{Name: "MaxSendRetryDelay", Msg: "must be set"})
-	} else if c.MaxSendRetryDelay.IsInstant() || c.MaxSendRetryDelay.Duration() < 0 {
-		err = errors.Join(err, config.ErrInvalid{Name: "MaxSendRetryDelay", Msg: "must be greater than 0"})
+	if errMaxSendRetryDelay := validatePositiveDuration("MaxSendRetryDelay", c.MaxSendRetryDelay); errMaxSendRetryDelay != nil {
+		err = errors.Join(err, errMaxSendRetryDelay)
+	} else if c.MaxSendRetryDelay.Duration() < c.SendRetryDelay.Duration() {
+		err = errors.Join(err, config.ErrInvalid{Name: "MaxSendRetryDelay", Msg: "must be greater than or equal to SendRetryDelay"})
 	}
 
-	if c.TxExpiration == nil {
-		err = errors.Join(err, config.ErrMissing{Name: "TxExpiration", Msg: "must be set"})
-	}
-	if c.CleanupInterval == nil {
-		err = errors.Join(err, config.ErrMissing{Name: "CleanupInterval", Msg: "must be set"})
-	}
-	if c.SendTimeout == nil {
-		err = errors.Join(err, config.ErrMissing{Name: "SendTimeout", Msg: "must be set"})
-	}
-	if c.TraceTimeout == nil {
-		err = errors.Join(err, config.ErrMissing{Name: "TraceTimeout", Msg: "must be set"})
-	}
+	err = errors.Join(err, validatePositiveDuration("TxExpiration", c.TxExpiration))
+	err = errors.Join(err, validatePositiveDuration("CleanupInterval", c.CleanupInterval))
+	err = errors.Join(err, validatePositiveDuration("SendTimeout", c.SendTimeout))
+	err = errors.Join(err, validatePositiveDuration("TraceTimeout", c.TraceTimeout))
+
 	if c.EnableTraceLogging == nil {
 		err = errors.Join(err, config.ErrMissing{Name: "EnableTraceLogging", Msg: "must be set"})
 	}
 	return err
+}
+
+func validatePositiveDuration(name string, d *config.Duration) error {
+	if d == nil {
+		return config.ErrMissing{Name: name, Msg: "must be set"}
+	}
+	if d.Duration() <= 0 {
+		return config.ErrInvalid{Name: name, Msg: "must be greater than 0"}
+	}
+	return nil
 }
