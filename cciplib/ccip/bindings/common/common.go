@@ -50,6 +50,10 @@ const (
 	// hash-deduplicated cells, while rejecting shared-cell DAGs that would
 	// otherwise expand to orders of magnitude more nodes.
 	maxExpandedTreeCells = 4 * maxMsgCells
+
+	// maxCellDepth matches tonutils' BOC cell depth limit. It is a defensive
+	// bound for callers that pass cells built outside FromBOC.
+	maxCellDepth = 1024
 )
 
 // AddressWrap is a simple wrapper around address.Address for TLB serialization. Needed for common.SnakedCell[] of addresses.
@@ -352,20 +356,28 @@ func checkOrdinaryCell(c *cell.Cell) error {
 	return nil
 }
 
-// DecodeLimits bounds the expanded tree a decoder may materialize. A zero
-// MaxCells disables the budget.
+// DecodeLimits bounds the expanded tree a decoder may materialize. A zero field
+// disables that bound.
 type DecodeLimits struct {
 	MaxCells int
+	MaxDepth int
 }
 
 // DefaultDecodeLimits leaves headroom above the TVM per-message limit for
 // legitimate hash-deduplicated cells, while rejecting shared-cell DAGs that
 // would otherwise expand to orders of magnitude more nodes.
-var DefaultDecodeLimits = DecodeLimits{MaxCells: maxExpandedTreeCells}
+var DefaultDecodeLimits = DecodeLimits{
+	MaxCells: maxExpandedTreeCells,
+	MaxDepth: maxCellDepth,
+}
 
-// ErrDecodeBudget reports that expanding the tree would exceed the cell budget.
-// The input is a valid TVM cell; its decoded value is too large.
-var ErrDecodeBudget = errors.New("decoded tree exceeds budget")
+var (
+	// ErrDecodeBudget reports that expanding the tree would exceed the cell
+	// budget. The input is a valid TVM cell; its decoded value is too large.
+	ErrDecodeBudget = errors.New("decoded tree exceeds budget")
+	// ErrDecodeDepth reports that a reference path is deeper than the limit.
+	ErrDecodeDepth = errors.New("cell depth exceeds maximum")
+)
 
 // CheckDecodableTree reports whether a schema-aware decoder may safely expand
 // the tree rooted at c: every cell must be ordinary and the expanded tree —
@@ -382,30 +394,37 @@ var ErrDecodeBudget = errors.New("decoded tree exceeds budget")
 // to visit every reference on every path a decoder may take — fields a schema
 // never reads included.
 //
-// Cell depth is already bounded by tonutils' 1024-cell depth limit at BOC
-// parse, so this walk does not track depth separately.
+// MaxDepth is a defensive check: tonutils already caps BOC depth at 1024, but
+// callers may pass cells built outside FromBOC.
 func CheckDecodableTree(c *cell.Cell) error {
 	return CheckDecodableTreeWithLimits(c, DefaultDecodeLimits)
 }
 
-// CheckDecodableTreeWithLimits is CheckDecodableTree with an explicit budget.
+// CheckDecodableTreeWithLimits is CheckDecodableTree with explicit limits. A
+// zero field disables that bound.
 func CheckDecodableTreeWithLimits(c *cell.Cell, limits DecodeLimits) error {
-	_, err := expandedCellCount(c, make(map[*cell.Cell]int), limits)
+	_, err := expandedCellCount(c, make(map[*cell.Cell]int), limits, 0)
 	return err
 }
 
 // expandedCellCount returns the number of cells a schema-aware decoder would
 // visit if it expanded every reference path, counting a shared cell once per
 // reference. Per-cell counts are memoized, so the DAG is walked only once.
-func expandedCellCount(c *cell.Cell, memo map[*cell.Cell]int, limits DecodeLimits) (int, error) {
+// c.Depth() is checked on every path, including memo hits, so a shared subtree
+// reached through a longer path still counts against MaxDepth.
+func expandedCellCount(c *cell.Cell, memo map[*cell.Cell]int, limits DecodeLimits, depth int) (int, error) {
 	if c == nil {
 		return 0, nil
 	}
-	if n, ok := memo[c]; ok {
-		return n, nil
-	}
 	if err := checkOrdinaryCell(c); err != nil {
 		return 0, err
+	}
+	pathDepth := depth + int(c.Depth())
+	if limits.MaxDepth > 0 && pathDepth > limits.MaxDepth {
+		return 0, fmt.Errorf("%w: depth %d (max %d)", ErrDecodeDepth, pathDepth, limits.MaxDepth)
+	}
+	if n, ok := memo[c]; ok {
+		return n, nil
 	}
 
 	n := 1
@@ -414,7 +433,7 @@ func expandedCellCount(c *cell.Cell, memo map[*cell.Cell]int, limits DecodeLimit
 		if err != nil {
 			return 0, fmt.Errorf("failed to peek ref %d: %w", i, err)
 		}
-		child, err := expandedCellCount(ref, memo, limits)
+		child, err := expandedCellCount(ref, memo, limits, depth+1)
 		if err != nil {
 			return 0, err
 		}
