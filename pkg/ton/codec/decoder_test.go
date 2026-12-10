@@ -560,22 +560,29 @@ func TestDecodeTLBSharedUnknownCellIsElided(t *testing.T) {
 	require.Contains(t, string(raw), `"$cell"`, "repeated unknown cells must be emitted as references")
 }
 
-func TestDecodeTLBOnlyFirstUnknownCellIsRaw(t *testing.T) {
+func TestDecodeTLBSharedUnknownSubtreeIsBounded(t *testing.T) {
 	tlbs := tvm.MustNewTLBMap([]any{dagLeaf{}, dagBranch{}})
 
-	first := cell.BeginCell().MustStoreUInt(0xdeadbeef, 32).EndCell()
-	second := cell.BeginCell().
-		MustStoreUInt(0xfeed0000, 32).
-		MustStoreRef(cell.BeginCell().EndCell()).
-		EndCell()
-	inner := mustToCell(dagBranch{Left: second, Right: mustToCell(dagLeaf{})})
-	root := mustToCell(dagBranch{Left: first, Right: inner})
+	// The recognized chain and the shared payload chain are both depth cells, and
+	// the longest path runs through both, so keep depth + depth + 1 < 1024.
+	const depth = 500
+	shared := cell.BeginCell().MustStoreUInt(0xdeadbeef, 32).EndCell()
+	for i := 0; i < depth; i++ {
+		shared = cell.BeginCell().MustStoreUInt(0xdeadbeef, 32).MustStoreRef(shared).EndCell()
+	}
+
+	root := mustToCell(dagLeaf{})
+	for i := 0; i < depth; i++ {
+		// Distinct unknown roots that all reach the same large subtree.
+		payload := cell.BeginCell().MustStoreUInt(0xfeed0000+uint64(i), 32).MustStoreRef(shared).EndCell()
+		root = mustToCell(dagBranch{Left: payload, Right: root})
+	}
 
 	_, out, err := codec.DecodeTLBValToJSON(root, tlbs)
 	require.NoError(t, err)
 
 	raw, err := json.Marshal(out)
 	require.NoError(t, err)
-	require.Contains(t, string(raw), `"$cell"`, "later unknown cells must be emitted as references")
-	require.Less(t, len(raw), 1<<10, "later unknown cells must not serialize their BOC")
+	require.Less(t, len(raw), 2<<20, "raw fallback output must be byte-bounded")
+	require.Contains(t, string(raw), `"$cell"`)
 }

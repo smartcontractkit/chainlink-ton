@@ -57,6 +57,13 @@ func DecodeTLBCellToAny(c *cell.Cell, tlbs tvm.TLBMap) (any, error) {
 // same sub-DAG, which is exponential for shared-cell bodies.
 const cellRefKey = "$cell"
 
+// maxDecodeRawBytes bounds the BOC bytes emitted as raw-cell fallbacks in one
+// decode call. A raw cell serializes its whole reachable BOC, so distinct
+// unknown cells that share a subtree could otherwise multiply that output.
+// Four times the TVM per-message data limit leaves headroom above a maximal
+// message body.
+const maxDecodeRawBytes = 4 * (1 << 21 / 8)
+
 func DecodeTLBStructToJSON(v any, tlbs tvm.TLBMap) (string, map[string]any, error) {
 	return newDecoder(tlbs).structToJSON(v)
 }
@@ -70,9 +77,9 @@ func DecodeTLBValToJSON(v any, tlbs tvm.TLBMap) (string, any, error) {
 // expanded again, keeping work and output linear in the number of distinct
 // cells.
 type decoder struct {
-	tlbs    tvm.TLBMap
-	seen    map[*cell.Cell]struct{}
-	rawUsed bool
+	tlbs     tvm.TLBMap
+	seen     map[*cell.Cell]struct{}
+	rawBytes int
 }
 
 func newDecoder(tlbs tvm.TLBMap) *decoder {
@@ -158,14 +165,15 @@ func (d *decoder) valToJSON(v any) (string, any, error) {
 	case *cell.Cell:
 		typeName, decoded, err := d.structToJSON(t)
 		if err != nil {
-			// Fallback if not a known struct. A raw cell serializes its whole
-			// reachable BOC, which can multiply a shared subtree, so only the
-			// first unknown cell is shown raw; later ones become hash references.
-			if !d.rawUsed {
-				d.rawUsed = true
-				return "Cell", t, nil
+			// Fallback if not a known struct. The raw value serializes its whole
+			// reachable BOC, so budget it; distinct unknown cells that share a
+			// subtree would otherwise multiply that output.
+			boc := len(t.ToBOC())
+			if d.rawBytes+boc > maxDecodeRawBytes {
+				return "Cell", cellRef(t), nil
 			}
-			return "Cell", cellRef(t), nil
+			d.rawBytes += boc
+			return "Cell", t, nil
 		}
 
 		return typeName, decoded, nil
