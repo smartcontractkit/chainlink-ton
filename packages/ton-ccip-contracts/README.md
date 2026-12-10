@@ -21,6 +21,10 @@ import { any2tvm, costs, FeeTokens } from '@chainlink/ton-ccip-contracts'
 import * as router from '@chainlink/ton-ccip-contracts/bindings/Router'
 ```
 
+## Bundlers
+
+The package sets `"sideEffects": false`, so a bundler may drop a module that nothing imports a name from. That is safe here: each generated binding registers its `CrossChainAddress` codec inside its own module, and the registration stays whenever the binding is used. Import a binding for the names you use. An import for its side effects only (`import '@chainlink/ton-ccip-contracts/bindings/OnRamp'`) is removed from the bundle and does nothing.
+
 ## Browsers
 
 `@ton/core` and the generated bindings use the global `Buffer`, which Node provides and browsers do not. Without it, importing `@ton/core` throws `Buffer is not defined`. Install the `buffer` package and set the global before anything imports `@ton/core`:
