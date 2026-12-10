@@ -23,7 +23,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 * All content residing under (1) “/contracts/contracts/ccip”;
-(2) “/contracts/contracts/mcms” are licensed under
+(2) “/contracts/contracts/mcms”; (3) “/packages/ton-ccip-contracts”;
+(4) “/packages/ton-mcms-contracts” are licensed under
 “Business Source License 1.1” with a Change Date of March 12, 2029 and
 Change License to “MIT License”
 
