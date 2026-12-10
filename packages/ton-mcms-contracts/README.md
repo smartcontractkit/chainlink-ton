@@ -10,11 +10,11 @@ npm install @chainlink/ton-mcms-contracts @ton/core
 
 `@ton/core` is a peer dependency, so the application and the package share one copy of it.
 
-The package is ES modules only. Use `import`; `require()` works only on Node versions that can require an ES module (22.12 and later).
+The package is published as ES modules. Use `import`; `require()` also works on Node 22.12 and later.
 
 ## Usage
 
-The package has no root export. Each generated binding is a subpath import:
+The package exports each generated binding as a subpath:
 
 ```ts
 import * as mcms from '@chainlink/ton-mcms-contracts/bindings/MCMS'
@@ -33,6 +33,16 @@ globalThis.Buffer = Buffer
 ```
 
 With webpack 5, `new webpack.ProvidePlugin({ Buffer: ['buffer', 'Buffer'] })` does the same.
+
+## Versioning
+
+This package is independent from the contract releases, as we may apply fixes to the bindings or, in the future, support multiple contract versions in the same package version.
+
+The bindings are generated from the contracts source. Each deployed contract reports its own version through its `typeAndVersion` getter (`getTypeAndVersion` on the generated wrappers). The table lists, per release, the contracts it is generated from.
+
+| This package         | Generated from                                         |
+| -------------------- | ------------------------------------------------------ |
+| Pre-releases (`0.x`) | The contracts source on `main` at the release's commit |
 
 ## License
 

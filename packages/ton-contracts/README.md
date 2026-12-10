@@ -10,7 +10,7 @@ npm install @chainlink/ton-contracts @ton/core
 
 `@ton/core` is a peer dependency, so the application and the package share one copy of it.
 
-The package is ES modules only. Use `import`; `require()` works only on Node versions that can require an ES module (22.12 and later).
+The package is published as ES modules. Use `import`; `require()` also works on Node 22.12 and later.
 
 ## Usage
 
@@ -46,6 +46,16 @@ globalThis.Buffer = Buffer
 ```
 
 With webpack 5, `new webpack.ProvidePlugin({ Buffer: ['buffer', 'Buffer'] })` does the same.
+
+## Versioning
+
+This package is independent from the contract releases, as we may apply fixes to the bindings or, in the future, support multiple contract versions in the same package version.
+
+The bindings are generated from the contracts source and describe the libraries and interfaces that the CCIP and MCMS contracts include. The `deployable` helpers pin the Deployable code (`deployable.CODE`). The table lists, per release, the contracts it is generated from.
+
+| This package         | Generated from                                         |
+| -------------------- | ------------------------------------------------------ |
+| Pre-releases (`0.x`) | The contracts source on `main` at the release's commit |
 
 ## License
 
