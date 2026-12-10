@@ -484,10 +484,10 @@ func (t *Txm) checkUnconfirmed(ctx context.Context) {
 					// senderAddress.String():             {Type: "SenderWallet", Version: zeroVersion},
 				}
 				t.logger.Debugw("Msg tree trace", "trace", lazyTraceDump(func() string {
-					return debug.NewDebuggerTreeTrace(knownAddresses, debug.WithSharedCellRefs()).DumpReceived(&receivedMessage)
+					return debug.NewDebuggerTreeTrace(knownAddresses).DumpReceived(&receivedMessage)
 				}))
 				t.logger.Debugw("Msg sequence diagram", "trace", lazyTraceDump(func() string {
-					return debug.NewDebuggerSequenceTrace(knownAddresses, sequenceDiagram.OutputFmtURL, debug.WithSharedCellRefs()).DumpReceived(&receivedMessage)
+					return debug.NewDebuggerSequenceTrace(knownAddresses, sequenceDiagram.OutputFmtURL).DumpReceived(&receivedMessage)
 				}))
 			}
 

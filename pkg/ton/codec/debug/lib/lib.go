@@ -3,8 +3,6 @@ package lib
 import (
 	"encoding/json"
 	"fmt"
-	"reflect"
-	"strconv"
 
 	"github.com/xssnick/tonutils-go/address"
 	"github.com/xssnick/tonutils-go/tvm/cell"
@@ -55,7 +53,6 @@ func NewMessageInfo(name string, msg any) (MessageInfo, error) {
 	}
 	return messageInfo{
 		name:  name,
-		value: msg,
 		short: string(short),
 		long:  string(long),
 	}, nil
@@ -85,10 +82,8 @@ func NewMessageInfoFromCell(t tvm.FullyQualifiedName, msg *cell.Cell, tlbs tvm.T
 
 type messageInfo struct {
 	name  string
-	value any
 	short string
 	long  string
-	refs  bool
 }
 
 // Body implements lib.MessageInfo.
@@ -102,106 +97,11 @@ func (m messageInfo) Name() string {
 }
 
 func (m messageInfo) Compact() string {
-	if !m.refs {
-		return m.short
-	}
-	raw, err := json.Marshal(collapseShared(m.value))
-	if err != nil {
-		return m.short
-	}
-	return string(raw)
+	return m.short
 }
 
 func (m messageInfo) Describe() string {
-	if !m.refs {
-		return m.long
-	}
-	raw, err := json.MarshalIndent(collapseShared(m.value), "", "  ")
-	if err != nil {
-		return m.long
-	}
-	return string(raw)
-}
-
-// WithSharedCellRefs renders repeated maps/slices in the body as references.
-// Use it for untrusted trace data where full expansion can be exponential.
-func WithSharedCellRefs(info MessageInfo) MessageInfo {
-	m, ok := info.(messageInfo)
-	if !ok {
-		return info
-	}
-	m.refs = true
-	return m
-}
-
-const cellRefKey = "$cell"
-
-type refKey struct {
-	kind reflect.Kind
-	ptr  uintptr
-	len  int
-	cap  int
-	typ  reflect.Type
-}
-
-type refRenderer struct {
-	seen map[refKey]string
-	next int
-}
-
-func collapseShared(v any) any {
-	r := &refRenderer{seen: make(map[refKey]string)}
-	return r.render(v)
-}
-
-func (r *refRenderer) render(v any) any {
-	switch t := v.(type) {
-	case map[string]any:
-		if t == nil {
-			return t
-		}
-		key := refKey{kind: reflect.Map, ptr: reflect.ValueOf(t).Pointer(), typ: reflect.TypeOf(t)}
-		if id, ok := r.seen[key]; ok {
-			return map[string]any{cellRefKey: id}
-		}
-		id := r.id()
-		r.seen[key] = id
-		out := make(map[string]any, len(t))
-		for k, val := range t {
-			out[k] = r.render(val)
-		}
-		return out
-	case []any:
-		rv := reflect.ValueOf(t)
-		if rv.Len() == 0 {
-			return t
-		}
-		key := refKey{kind: reflect.Slice, ptr: rv.Pointer(), len: rv.Len(), cap: rv.Cap(), typ: rv.Type()}
-		if id, ok := r.seen[key]; ok {
-			return map[string]any{cellRefKey: id}
-		}
-		id := r.id()
-		r.seen[key] = id
-		out := make([]any, len(t))
-		for i := range t {
-			out[i] = r.render(t[i])
-		}
-		return out
-	case *cell.Cell:
-		key := refKey{kind: reflect.Pointer, ptr: reflect.ValueOf(t).Pointer(), typ: reflect.TypeOf(t)}
-		if id, ok := r.seen[key]; ok {
-			return map[string]any{cellRefKey: id}
-		}
-		r.seen[key] = r.id()
-		return t
-	default:
-		return v
-	}
-}
-
-func (r *refRenderer) id() string {
-	r.next++
-	return strconv.Itoa(r.next)
+	return m.long
 }
 
 type Wrapper struct {
