@@ -16,11 +16,10 @@ var TLBs = wallet.TLBs
 
 type decoder struct {
 	tlbsCtx tvm.TLBMap
-	opts    []codec.DecodeOption
 }
 
-func NewDecoder(tlbsCtx tvm.TLBMap, opts ...codec.DecodeOption) lib.ContractDecoder {
-	return &decoder{tlbsCtx: tlbsCtx, opts: opts}
+func NewDecoder(tlbsCtx tvm.TLBMap) lib.ContractDecoder {
+	return &decoder{tlbsCtx}
 }
 
 // ContractType implements lib.ContractDecoder.
@@ -40,9 +39,9 @@ func (d *decoder) ExternalMessageInfo(msg *cell.Cell) (lib.MessageInfo, error) {
 
 // InternalMessageInfo implements lib.ContractDecoder.
 func (d *decoder) InternalMessageInfo(msg *cell.Cell) (lib.MessageInfo, error) {
-	info, err := lib.NewMessageInfoFromCell(d.ContractType(), msg, TLBs, d.tlbsCtx, d.opts...)
+	info, err := lib.NewMessageInfoFromCell(d.ContractType(), msg, TLBs, d.tlbsCtx)
 	if err != nil {
-		return jetton_common.NewDecoder(d.tlbsCtx, d.ContractType(), d.opts...).InternalMessageInfo(msg)
+		return jetton_common.NewDecoder(d.tlbsCtx, d.ContractType()).InternalMessageInfo(msg)
 	}
 
 	return info, nil

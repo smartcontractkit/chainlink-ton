@@ -16,11 +16,10 @@ var TLBs = ccipsendexecutor.TLBs
 
 type decoder struct {
 	tlbsCtx tvm.TLBMap
-	opts    []codec.DecodeOption
 }
 
-func NewDecoder(tlbsCtx tvm.TLBMap, opts ...codec.DecodeOption) lib.ContractDecoder {
-	return &decoder{tlbsCtx: tlbsCtx, opts: opts}
+func NewDecoder(tlbsCtx tvm.TLBMap) lib.ContractDecoder {
+	return &decoder{tlbsCtx}
 }
 
 func (d *decoder) ContractType() tvm.FullyQualifiedName {
@@ -36,7 +35,7 @@ func (d *decoder) ExternalMessageInfo(msg *cell.Cell) (lib.MessageInfo, error) {
 }
 
 func (d *decoder) InternalMessageInfo(msg *cell.Cell) (lib.MessageInfo, error) {
-	return lib.NewMessageInfoFromCell(d.ContractType(), msg, TLBs, d.tlbsCtx, d.opts...)
+	return lib.NewMessageInfoFromCell(d.ContractType(), msg, TLBs, d.tlbsCtx)
 }
 
 func (d *decoder) ExitCodeInfo(exitCode tvm.ExitCode) (string, error) {

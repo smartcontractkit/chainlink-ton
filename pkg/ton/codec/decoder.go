@@ -1,7 +1,6 @@
 package codec
 
 import (
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -52,41 +51,22 @@ func DecodeTLBCellToAny(c *cell.Cell, tlbs tvm.TLBMap) (any, error) {
 	return inst, nil
 }
 
-// cellRefKey is the JSON key of the compact marker emitted instead of expanding
-// a cell that was already decoded.
-const cellRefKey = "$cell"
-
 // maxDecodeDepth bounds decoder recursion. tonutils already rejects BOC cell
 // depth above 1024, but this also covers cells built outside FromBOC.
 const maxDecodeDepth = 1024
 
-// DecodeOption configures JSON decoding.
-type DecodeOption func(*decodeConfig)
-
-type decodeConfig struct {
-	refSharedCells bool
-}
-
-// WithSharedCellRefs renders repeated cells as {"$cell": "<hash>"} instead of
-// expanding them again. Use it for untrusted trace data.
-func WithSharedCellRefs() DecodeOption {
-	return func(c *decodeConfig) { c.refSharedCells = true }
-}
-
 // DecodeTLBStructToJSON normalizes a TL-B struct to a JSON-friendly map.
 // Repeated cells reuse the same decoded value, so the result may contain shared
-// subtrees and must be treated as immutable. WithSharedCellRefs renders repeats
-// as references instead.
-func DecodeTLBStructToJSON(v any, tlbs tvm.TLBMap, opts ...DecodeOption) (string, map[string]any, error) {
-	return newDecoder(tlbs, opts...).structToJSON(v)
+// subtrees and must be treated as immutable.
+func DecodeTLBStructToJSON(v any, tlbs tvm.TLBMap) (string, map[string]any, error) {
+	return newDecoder(tlbs).structToJSON(v)
 }
 
 // DecodeTLBValToJSON normalizes a TL-B value to JSON. Repeated cells reuse the
 // same decoded value, so the result may contain shared subtrees and must be
-// treated as immutable. WithSharedCellRefs renders repeats as references
-// instead.
-func DecodeTLBValToJSON(v any, tlbs tvm.TLBMap, opts ...DecodeOption) (string, any, error) {
-	return newDecoder(tlbs, opts...).valToJSON(v)
+// treated as immutable.
+func DecodeTLBValToJSON(v any, tlbs tvm.TLBMap) (string, any, error) {
+	return newDecoder(tlbs).valToJSON(v)
 }
 
 // decodedCell caches the result of decoding one cell.
@@ -98,31 +78,18 @@ type decodedCell struct {
 
 // decoder carries per-call state. memo avoids decoding the same cell twice; in
 // a parsed BOC all references to a cell share one *cell.Cell, so this also
-// collapses shared-cell DAGs. With WithSharedCellRefs, repeated cells are
-// rendered as references instead of being expanded again.
+// collapses shared-cell DAGs.
 type decoder struct {
-	tlbs tvm.TLBMap
-	memo map[*cell.Cell]decodedCell
-	decodeConfig
+	tlbs  tvm.TLBMap
+	memo  map[*cell.Cell]decodedCell
 	depth int
 }
 
-func newDecoder(tlbs tvm.TLBMap, opts ...DecodeOption) *decoder {
-	cfg := decodeConfig{}
-	for _, opt := range opts {
-		opt(&cfg)
-	}
+func newDecoder(tlbs tvm.TLBMap) *decoder {
 	return &decoder{
-		tlbs:         tlbs,
-		memo:         make(map[*cell.Cell]decodedCell),
-		decodeConfig: cfg,
+		tlbs: tlbs,
+		memo: make(map[*cell.Cell]decodedCell),
 	}
-}
-
-// cellRef is the compact marker emitted for a cell that will not be expanded
-// again. It identifies the cell by its content hash.
-func cellRef(c *cell.Cell) map[string]any {
-	return map[string]any{cellRefKey: hex.EncodeToString(c.Hash())}
 }
 
 func (d *decoder) structToJSON(v any) (string, map[string]any, error) {
@@ -134,9 +101,6 @@ func (d *decoder) structToJSON(v any) (string, map[string]any, error) {
 	switch t := v.(type) {
 	case *cell.Cell:
 		if cached, ok := d.memo[t]; ok {
-			if d.refSharedCells {
-				return "Cell", cellRef(t), nil
-			}
 			if cached.err != nil {
 				return "", nil, cached.err
 			}
@@ -150,9 +114,6 @@ func (d *decoder) structToJSON(v any) (string, map[string]any, error) {
 		d.depth++
 		defer func() { d.depth-- }()
 		if d.depth > maxDecodeDepth {
-			if d.refSharedCells {
-				return "Cell", cellRef(t), nil
-			}
 			return "", nil, fmt.Errorf("cell depth exceeds %d", maxDecodeDepth)
 		}
 

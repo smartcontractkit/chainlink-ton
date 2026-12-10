@@ -21,7 +21,6 @@ import (
 	commonutils "github.com/smartcontractkit/chainlink-common/pkg/utils"
 
 	"github.com/smartcontractkit/chainlink-ton/cciplib/ton/tvm"
-	"github.com/smartcontractkit/chainlink-ton/pkg/ton/codec"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ton/codec/debug"
 	sequenceDiagram "github.com/smartcontractkit/chainlink-ton/pkg/ton/codec/debug/visualizations/sequence"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ton/tracetracking"
@@ -485,10 +484,10 @@ func (t *Txm) checkUnconfirmed(ctx context.Context) {
 					// senderAddress.String():             {Type: "SenderWallet", Version: zeroVersion},
 				}
 				t.logger.Debugw("Msg tree trace", "trace", lazyTraceDump(func() string {
-					return debug.NewDebuggerTreeTrace(knownAddresses, codec.WithSharedCellRefs()).DumpReceived(&receivedMessage)
+					return debug.NewDebuggerTreeTrace(knownAddresses, debug.WithSharedCellRefs()).DumpReceived(&receivedMessage)
 				}))
 				t.logger.Debugw("Msg sequence diagram", "trace", lazyTraceDump(func() string {
-					return debug.NewDebuggerSequenceTrace(knownAddresses, sequenceDiagram.OutputFmtURL, codec.WithSharedCellRefs()).DumpReceived(&receivedMessage)
+					return debug.NewDebuggerSequenceTrace(knownAddresses, sequenceDiagram.OutputFmtURL, debug.WithSharedCellRefs()).DumpReceived(&receivedMessage)
 				}))
 			}
 
