@@ -53,9 +53,8 @@ func DecodeTLBCellToAny(c *cell.Cell, tlbs tvm.TLBMap) (any, error) {
 }
 
 // cellRefKey is the JSON key of the compact marker emitted instead of expanding
-// a cell that was already decoded (or when the work budget is exhausted).
-// Expanding it again would repeatedly walk the same sub-DAG, which is
-// exponential for shared-cell bodies.
+// a cell that was already decoded. Expanding it again would repeatedly walk the
+// same sub-DAG, which is exponential for shared-cell bodies.
 const cellRefKey = "$cell"
 
 func DecodeTLBStructToJSON(v any, tlbs tvm.TLBMap) (string, map[string]any, error) {
