@@ -1,0 +1,32 @@
+name: Setup CI
+description: >-
+  Installs Nix and restores the caches this job asked for.
+
+  Every job that runs `nix develop` or `nix build` starts with this step, so the
+  Nix installation, the cache keys and the paths they cover are defined in one
+  place. Caches are restored here and saved from the workflow's last steps,
+  because only the job knows when it is done writing to them.
+
+inputs:
+  job-group:
+    description: >-
+      Job group this job belongs to, used as the cache namespace so a job only
+      ever restores entries built for the same set of packages: `integration`,
+      `deployment`, `root`, `check-tidy`, `build-pkgs`, or `lint-<module>` for
+      each entry of the lint matrix.
+    required: true
+  caches:
+    description: >-
+      Comma-separated caches to restore. `go-modules` is the shared Go module
+      cache, `go-build` the Go build and golangci-lint caches for this job
+      group, and `nix` the Nix binary cache. Leave empty to restore nothing.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Install Nix
+      uses: cachix/install-nix-action@02a151ada4993995686f9ed4f1be7cfbb229e56f # v31
+      with:
+        nix_path: nixpkgs=channel:nixos-unstable

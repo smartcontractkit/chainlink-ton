@@ -35,10 +35,11 @@ jobs:
           sudo mount --bind /mnt/nix /nix
           df -h /nix /mnt
 
-      - name: Install Nix
-        uses: cachix/install-nix-action@02a151ada4993995686f9ed4f1be7cfbb229e56f # v31
+      - name: Setup CI
+        uses: ./.github/actions/setup-ci
         with:
-          nix_path: nixpkgs=channel:nixos-unstable
+          job-group: integration
+          caches: go-modules,go-build,nix
 
       # TODO: Contract packages should be made an explicit dependency inside a shell
       # where we run tests that depend on these packages.
