@@ -14,12 +14,13 @@ var TLBs = jetton.TLBs
 
 type decoder struct {
 	tlbsCtx tvm.TLBMap
+	opts    []codec.DecodeOption
 
 	contractType tvm.FullyQualifiedName
 }
 
-func NewDecoder(tlbsCtx tvm.TLBMap, t tvm.FullyQualifiedName) lib.ContractDecoder {
-	return &decoder{tlbsCtx: tlbsCtx, contractType: t}
+func NewDecoder(tlbsCtx tvm.TLBMap, t tvm.FullyQualifiedName, opts ...codec.DecodeOption) lib.ContractDecoder {
+	return &decoder{tlbsCtx: tlbsCtx, contractType: t, opts: opts}
 }
 
 // ContractType implements lib.ContractDecoder.
@@ -39,7 +40,7 @@ func (d *decoder) ExternalMessageInfo(msg *cell.Cell) (lib.MessageInfo, error) {
 
 // InternalMessageInfo implements lib.ContractDecoder.
 func (d *decoder) InternalMessageInfo(msg *cell.Cell) (lib.MessageInfo, error) {
-	return lib.NewMessageInfoFromCell(d.ContractType(), msg, TLBs, d.tlbsCtx)
+	return lib.NewMessageInfoFromCell(d.ContractType(), msg, TLBs, d.tlbsCtx, d.opts...)
 }
 
 func (d *decoder) ExitCodeInfo(exitCode tvm.ExitCode) (string, error) {

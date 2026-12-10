@@ -59,8 +59,8 @@ func NewMessageInfo(name string, msg any) (MessageInfo, error) {
 }
 
 // NewMessageInfoFromCell attempts to decode the given cell using the provided TL-B candidates mapped by their opcodes.
-func NewMessageInfoFromCell(t tvm.FullyQualifiedName, msg *cell.Cell, tlbs tvm.TLBMap, tlbsCtx tvm.TLBMap) (MessageInfo, error) {
-	typeName, norm, err := codec.DecodeTLBValToJSON(msg, tlbs, codec.WithSharedCellRefs())
+func NewMessageInfoFromCell(t tvm.FullyQualifiedName, msg *cell.Cell, tlbs tvm.TLBMap, tlbsCtx tvm.TLBMap, opts ...codec.DecodeOption) (MessageInfo, error) {
+	typeName, norm, err := codec.DecodeTLBValToJSON(msg, tlbs, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode message for contract %s: %w", t, err)
 	}
@@ -70,7 +70,7 @@ func NewMessageInfoFromCell(t tvm.FullyQualifiedName, msg *cell.Cell, tlbs tvm.T
 	}
 
 	// Second round of decoding - internal payloads using TLBs from loaded context
-	_, norm, err = codec.DecodeTLBValToJSON(norm, tlbsCtx, codec.WithSharedCellRefs())
+	_, norm, err = codec.DecodeTLBValToJSON(norm, tlbsCtx, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode message for contract %s: %w", t, err)
 	}

@@ -101,9 +101,9 @@ type decodedCell struct {
 // collapses shared-cell DAGs. With WithSharedCellRefs, repeated cells are
 // rendered as references instead of being expanded again.
 type decoder struct {
-	tlbs  tvm.TLBMap
-	memo  map[*cell.Cell]decodedCell
-	refs  bool
+	tlbs tvm.TLBMap
+	memo map[*cell.Cell]decodedCell
+	decodeConfig
 	depth int
 }
 
@@ -113,9 +113,9 @@ func newDecoder(tlbs tvm.TLBMap, opts ...DecodeOption) *decoder {
 		opt(&cfg)
 	}
 	return &decoder{
-		tlbs: tlbs,
-		memo: make(map[*cell.Cell]decodedCell),
-		refs: cfg.refSharedCells,
+		tlbs:         tlbs,
+		memo:         make(map[*cell.Cell]decodedCell),
+		decodeConfig: cfg,
 	}
 }
 
@@ -134,7 +134,7 @@ func (d *decoder) structToJSON(v any) (string, map[string]any, error) {
 	switch t := v.(type) {
 	case *cell.Cell:
 		if cached, ok := d.memo[t]; ok {
-			if d.refs {
+			if d.refSharedCells {
 				return "Cell", cellRef(t), nil
 			}
 			if cached.err != nil {
@@ -150,7 +150,7 @@ func (d *decoder) structToJSON(v any) (string, map[string]any, error) {
 		d.depth++
 		defer func() { d.depth-- }()
 		if d.depth > maxDecodeDepth {
-			if d.refs {
+			if d.refSharedCells {
 				return "Cell", cellRef(t), nil
 			}
 			return "", nil, fmt.Errorf("cell depth exceeds %d", maxDecodeDepth)

@@ -42,10 +42,10 @@ type DebuggerEnvironment struct {
 	writerFactory     func(DebuggerEnvironment) lib.DebuggerVisualization
 }
 
-func NewDebuggerTreeTrace(addresses map[string]TypeAndVersion) DebuggerEnvironment {
+func NewDebuggerTreeTrace(addresses map[string]TypeAndVersion, opts ...codec.DecodeOption) DebuggerEnvironment {
 	return DebuggerEnvironment{
 		existingAddresses: addresses,
-		contracts:         defaultDecoders(),
+		contracts:         defaultDecoders(opts...),
 		writerFactory: func(d DebuggerEnvironment) lib.DebuggerVisualization {
 			writer := tree.NewTreeDiagram()
 			for addr, typeAndVersion := range d.existingAddresses {
@@ -56,10 +56,10 @@ func NewDebuggerTreeTrace(addresses map[string]TypeAndVersion) DebuggerEnvironme
 	}
 }
 
-func NewDebuggerSequenceTrace(addresses map[string]TypeAndVersion, outputFmt sequence.OutputFmt) DebuggerEnvironment {
+func NewDebuggerSequenceTrace(addresses map[string]TypeAndVersion, outputFmt sequence.OutputFmt, opts ...codec.DecodeOption) DebuggerEnvironment {
 	return DebuggerEnvironment{
 		existingAddresses: addresses,
-		contracts:         defaultDecoders(),
+		contracts:         defaultDecoders(opts...),
 		writerFactory: func(d DebuggerEnvironment) lib.DebuggerVisualization {
 			writer := sequence.NewVisualization(outputFmt)
 			for addr, typeAndVersion := range d.existingAddresses {
@@ -70,7 +70,7 @@ func NewDebuggerSequenceTrace(addresses map[string]TypeAndVersion, outputFmt seq
 	}
 }
 
-func defaultDecoders() map[tvm.FullyQualifiedName]lib.ContractDecoder {
+func defaultDecoders(opts ...codec.DecodeOption) map[tvm.FullyQualifiedName]lib.ContractDecoder {
 	tlbs := make(tvm.TLBMap)
 	// Jetton contract types
 	maps.Copy(tlbs, wallet.TLBs)
@@ -86,16 +86,16 @@ func defaultDecoders() map[tvm.FullyQualifiedName]lib.ContractDecoder {
 	maps.Copy(tlbs, timelock.TLBs)
 
 	t := make(map[tvm.FullyQualifiedName]lib.ContractDecoder)
-	registerDecoder(t, wallet.NewDecoder(tlbs))
-	registerDecoder(t, minter.NewDecoder(tlbs))
-	registerDecoder(t, router.NewDecoder(tlbs))
-	registerDecoder(t, onramp.NewDecoder(tlbs))
-	registerDecoder(t, offramp.NewDecoder(tlbs))
-	registerDecoder(t, feequoter.NewDecoder(tlbs))
-	registerDecoder(t, ccipsendexecutor.NewDecoder(tlbs))
-	registerDecoder(t, rbac.NewDecoder(tlbs))
-	registerDecoder(t, mcms.NewDecoder(tlbs))
-	registerDecoder(t, timelock.NewDecoder(tlbs))
+	registerDecoder(t, wallet.NewDecoder(tlbs, opts...))
+	registerDecoder(t, minter.NewDecoder(tlbs, opts...))
+	registerDecoder(t, router.NewDecoder(tlbs, opts...))
+	registerDecoder(t, onramp.NewDecoder(tlbs, opts...))
+	registerDecoder(t, offramp.NewDecoder(tlbs, opts...))
+	registerDecoder(t, feequoter.NewDecoder(tlbs, opts...))
+	registerDecoder(t, ccipsendexecutor.NewDecoder(tlbs, opts...))
+	registerDecoder(t, rbac.NewDecoder(tlbs, opts...))
+	registerDecoder(t, mcms.NewDecoder(tlbs, opts...))
+	registerDecoder(t, timelock.NewDecoder(tlbs, opts...))
 	return t
 }
 
