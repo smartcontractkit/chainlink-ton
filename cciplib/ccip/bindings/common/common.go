@@ -45,18 +45,11 @@ const (
 // decoder may materialize from a BOC.
 const (
 	maxMsgCells = 1 << 13 // 8192 cells
-	maxMsgBits  = 1 << 21 // 2,097,152 bits (256 KiB)
 
-	// maxExpandedTreeCells and maxExpandedTreeBytes leave headroom above the TVM
-	// limits for legitimate hash-deduplicated cells, while rejecting shared-cell
-	// DAGs that would otherwise expand to orders of magnitude more nodes.
+	// maxExpandedTreeCells leaves headroom above the TVM limit for legitimate
+	// hash-deduplicated cells, while rejecting shared-cell DAGs that would
+	// otherwise expand to orders of magnitude more nodes.
 	maxExpandedTreeCells = 4 * maxMsgCells
-	maxExpandedTreeBytes = 4 * (maxMsgBits / 8)
-
-	// maxCellDepth bounds the recursion depth of the tree walk. TON BOCs are at
-	// most ~1024 cells deep; deeper input is rejected before the walk can exhaust
-	// the stack.
-	maxCellDepth = 1024
 )
 
 // AddressWrap is a simple wrapper around address.Address for TLB serialization. Needed for common.SnakedCell[] of addresses.
@@ -359,30 +352,20 @@ func checkOrdinaryCell(c *cell.Cell) error {
 	return nil
 }
 
-// DecodeLimits bounds the expanded tree a decoder may materialize. A zero field
-// disables that bound.
+// DecodeLimits bounds the expanded tree a decoder may materialize. A zero
+// MaxCells disables the budget.
 type DecodeLimits struct {
 	MaxCells int
-	MaxBytes int
-	MaxDepth int
 }
 
-// DefaultDecodeLimits leaves headroom above the TVM per-message limits for
+// DefaultDecodeLimits leaves headroom above the TVM per-message limit for
 // legitimate hash-deduplicated cells, while rejecting shared-cell DAGs that
 // would otherwise expand to orders of magnitude more nodes.
-var DefaultDecodeLimits = DecodeLimits{
-	MaxCells: maxExpandedTreeCells,
-	MaxBytes: maxExpandedTreeBytes,
-	MaxDepth: maxCellDepth,
-}
+var DefaultDecodeLimits = DecodeLimits{MaxCells: maxExpandedTreeCells}
 
-var (
-	// ErrDecodeBudget reports that expanding the tree would exceed the cell or
-	// byte budget. The input is a valid TVM cell; its decoded value is too large.
-	ErrDecodeBudget = errors.New("decoded tree exceeds budget")
-	// ErrDecodeDepth reports that a path is deeper than the configured limit.
-	ErrDecodeDepth = errors.New("cell depth exceeds maximum")
-)
+// ErrDecodeBudget reports that expanding the tree would exceed the cell budget.
+// The input is a valid TVM cell; its decoded value is too large.
+var ErrDecodeBudget = errors.New("decoded tree exceeds budget")
 
 // CheckDecodableTree reports whether a schema-aware decoder may safely expand
 // the tree rooted at c: every cell must be ordinary and the expanded tree —
@@ -398,98 +381,50 @@ var (
 // Because a cell's own type is only visible once it is reached, validation has
 // to visit every reference on every path a decoder may take — fields a schema
 // never reads included.
+//
+// Cell depth is already bounded by tonutils' 1024-cell depth limit at BOC
+// parse, so this walk does not track depth separately.
 func CheckDecodableTree(c *cell.Cell) error {
 	return CheckDecodableTreeWithLimits(c, DefaultDecodeLimits)
 }
 
-// CheckDecodableTreeWithLimits is CheckDecodableTree with explicit limits. A
-// zero field in limits disables that bound.
+// CheckDecodableTreeWithLimits is CheckDecodableTree with an explicit budget.
 func CheckDecodableTreeWithLimits(c *cell.Cell, limits DecodeLimits) error {
-	_, _, err := walkCells(c, 0, limits.MaxDepth, make(map[*cell.Cell]treeEntry),
-		func(c *cell.Cell, _ int, children []treeSize) (treeSize, error) {
-			if err := checkOrdinaryCell(c); err != nil {
-				return treeSize{}, err
-			}
-			size := treeSize{cells: 1, bytes: (int(c.BitsSize()) + 7) / 8}
-			for _, child := range children {
-				size.cells += child.cells
-				size.bytes += child.bytes
-			}
-			if limits.MaxCells > 0 && size.cells > limits.MaxCells {
-				return treeSize{}, fmt.Errorf("%w: cells %d (max %d)", ErrDecodeBudget, size.cells, limits.MaxCells)
-			}
-			if limits.MaxBytes > 0 && size.bytes > limits.MaxBytes {
-				return treeSize{}, fmt.Errorf("%w: bytes %d (max %d)", ErrDecodeBudget, size.bytes, limits.MaxBytes)
-			}
-			return size, nil
-		})
+	_, err := expandedCellCount(c, make(map[*cell.Cell]int), limits)
 	return err
 }
 
-type treeSize struct {
-	cells int
-	bytes int
-}
-
-type treeEntry struct {
-	size   treeSize
-	height int
-}
-
-// walkCells traverses the DAG rooted at c in post-order, visiting each distinct
-// cell once. visit receives the per-reference results of the cell's children, so
-// a shared child contributes once per reference to the parent while its subtree
-// is walked only once. It returns the visited value and the subtree height (the
-// longest number of edges to a descendant); the height is re-checked when a
-// cached subtree is reached through a longer path, so reference order cannot
-// bypass the depth bound. A maxDepth above zero rejects paths deeper than that.
-func walkCells(
-	c *cell.Cell,
-	depth int,
-	maxDepth int,
-	memo map[*cell.Cell]treeEntry,
-	visit func(c *cell.Cell, depth int, children []treeSize) (treeSize, error),
-) (treeSize, int, error) {
-	var zero treeSize
+// expandedCellCount returns the number of cells a schema-aware decoder would
+// visit if it expanded every reference path, counting a shared cell once per
+// reference. Per-cell counts are memoized, so the DAG is walked only once.
+func expandedCellCount(c *cell.Cell, memo map[*cell.Cell]int, limits DecodeLimits) (int, error) {
 	if c == nil {
-		return zero, 0, nil
+		return 0, nil
 	}
-	if maxDepth > 0 && depth > maxDepth {
-		return zero, 0, fmt.Errorf("%w: depth %d (max %d)", ErrDecodeDepth, depth, maxDepth)
+	if n, ok := memo[c]; ok {
+		return n, nil
 	}
-	if entry, ok := memo[c]; ok {
-		if maxDepth > 0 && depth+entry.height > maxDepth {
-			return zero, 0, fmt.Errorf("%w: depth %d (max %d)", ErrDecodeDepth, depth+entry.height, maxDepth)
-		}
-		return entry.size, entry.height, nil
+	if err := checkOrdinaryCell(c); err != nil {
+		return 0, err
 	}
 
-	children := make([]treeSize, 0, c.RefsNum())
-	height := 0
+	n := 1
 	for i := uint(0); i < c.RefsNum(); i++ {
 		ref, err := c.PeekRef(int(i))
 		if err != nil {
-			return zero, 0, fmt.Errorf("failed to peek ref %d: %w", i, err)
+			return 0, fmt.Errorf("failed to peek ref %d: %w", i, err)
 		}
-		child, childHeight, err := walkCells(ref, depth+1, maxDepth, memo, visit)
+		child, err := expandedCellCount(ref, memo, limits)
 		if err != nil {
-			return zero, 0, err
+			return 0, err
 		}
-		children = append(children, child)
-		if childHeight+1 > height {
-			height = childHeight + 1
+		n += child
+		if limits.MaxCells > 0 && n > limits.MaxCells {
+			return 0, fmt.Errorf("%w: expanded cells exceed %d", ErrDecodeBudget, limits.MaxCells)
 		}
 	}
-
-	v, err := visit(c, depth, children)
-	if err != nil {
-		return zero, 0, err
-	}
-	if maxDepth > 0 && depth+height > maxDepth {
-		return zero, 0, fmt.Errorf("%w: depth %d (max %d)", ErrDecodeDepth, depth+height, maxDepth)
-	}
-	memo[c] = treeEntry{size: v, height: height}
-	return v, height, nil
+	memo[c] = n
+	return n, nil
 }
 
 // CellTypeName renders a [cell.Type] for error messages
