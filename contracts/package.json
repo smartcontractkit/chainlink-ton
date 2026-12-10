@@ -33,6 +33,7 @@
     "typecheck:packages": "for p in ton-contracts ton-ccip-contracts ton-mcms-contracts; do yarn --cwd ../packages/$p typecheck || exit 1; done",
     "build:packages": "for p in ton-contracts ton-ccip-contracts ton-mcms-contracts; do yarn --cwd ../packages/$p build || exit 1; done",
     "lint:packages": "yarn --cwd ../tools/js install --frozen-lockfile --silent && yarn --cwd ../tools/js -s lint",
+    "check:packages": "yarn --cwd ../tools/js install --frozen-lockfile --silent && yarn --cwd ../tools/js -s check:packages",
     "gas-report-ccip": "blueprint test --gas-report -- --config tests/gas-report/ccip.config.ts",
     "gas-report-ccip:md": "ts-node scripts/ccipGasReportDoc.ts",
     "gas-report-wgram": "blueprint test --gas-report -- --config tests/gas-report/wgram.config.ts",

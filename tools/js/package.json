@@ -4,12 +4,16 @@
   "version": "0.0.0",
   "description": "JavaScript tooling that needs its own install, outside the root yarn workspace so the root resolutions (ajv, minimatch) do not apply to it. Today: ESLint for the published TypeScript packages",
   "scripts": {
-    "lint": "cd ../../packages && eslint -c ../tools/js/eslint.config.mjs ."
+    "lint": "cd ../../packages && eslint -c ../tools/js/eslint.config.mjs .",
+    "check:packages": "node checkPackages.mjs"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
     "@typescript-eslint/parser": "^8.74.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "eslint-plugin-import": "^2.32.0",
+    "publint": "^0.3.25",
     "typescript": "^5.9.2"
   }
 }

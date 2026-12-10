@@ -33,6 +33,10 @@ jobs:
         run: |
           pushd contracts
           nix develop .#contracts -c yarn lint:packages
+      - name: Build the published packages and check them as a consumer would
+        run: |
+          pushd contracts
+          nix develop .#contracts -c sh -c 'yarn build:packages && yarn check:packages'
       - name: Run tests
         run: |
           pushd contracts
