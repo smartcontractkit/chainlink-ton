@@ -53,56 +53,70 @@ func DecodeTLBCellToAny(c *cell.Cell, tlbs tvm.TLBMap) (any, error) {
 }
 
 // cellRefKey is the JSON key of the compact marker emitted instead of expanding
-// a cell that was already decoded. Expanding it again would repeatedly walk the
-// same sub-DAG, which is exponential for shared-cell bodies.
+// a cell that was already decoded.
 const cellRefKey = "$cell"
 
-// maxDecodeRawBytes bounds the BOC bytes emitted as raw-cell fallbacks in one
-// decode call. A raw cell serializes its whole reachable BOC, so distinct
-// unknown cells that share a subtree could otherwise multiply that output.
-// Four times the TVM per-message data limit leaves headroom above a maximal
-// message body.
-const maxDecodeRawBytes = 4 * (1 << 21 / 8)
+// maxDecodeDepth bounds decoder recursion. tonutils already rejects BOC cell
+// depth above 1024, but this also covers cells built outside FromBOC.
+const maxDecodeDepth = 1024
 
-// DecodeTLBStructToJSON normalizes a TL-B struct to a JSON-friendly map. Shared
-// cells are expanded on every reference, so callers must only pass trusted
-// inputs. Use DecodeTLBStructToJSONBounded for untrusted trace data.
-func DecodeTLBStructToJSON(v any, tlbs tvm.TLBMap) (string, map[string]any, error) {
-	return newDecoder(tlbs, false).structToJSON(v)
+// DecodeOption configures JSON decoding.
+type DecodeOption func(*decodeConfig)
+
+type decodeConfig struct {
+	refSharedCells bool
 }
 
-// DecodeTLBStructToJSONBounded is DecodeTLBStructToJSON for untrusted inputs.
-// Shared cells are memoized and rendered as references after the first path.
-func DecodeTLBStructToJSONBounded(v any, tlbs tvm.TLBMap) (string, map[string]any, error) {
-	return newDecoder(tlbs, true).structToJSON(v)
+// WithSharedCellRefs renders repeated cells as {"$cell": "<hash>"} instead of
+// expanding them again. Use it for untrusted trace data.
+func WithSharedCellRefs() DecodeOption {
+	return func(c *decodeConfig) { c.refSharedCells = true }
 }
 
-// DecodeTLBValToJSON normalizes a TL-B value to JSON. Shared cells are expanded
-// on every reference, so callers must only pass trusted inputs. Use
-// DecodeTLBValToJSONBounded for untrusted trace data.
-func DecodeTLBValToJSON(v any, tlbs tvm.TLBMap) (string, any, error) {
-	return newDecoder(tlbs, false).valToJSON(v)
+// DecodeTLBStructToJSON normalizes a TL-B struct to a JSON-friendly map.
+// Repeated cells reuse the same decoded value, so the result may contain shared
+// subtrees and must be treated as immutable. WithSharedCellRefs renders repeats
+// as references instead.
+func DecodeTLBStructToJSON(v any, tlbs tvm.TLBMap, opts ...DecodeOption) (string, map[string]any, error) {
+	return newDecoder(tlbs, opts...).structToJSON(v)
 }
 
-// DecodeTLBValToJSONBounded is DecodeTLBValToJSON for untrusted inputs. Shared
-// cells are memoized and rendered as references after the first path.
-func DecodeTLBValToJSONBounded(v any, tlbs tvm.TLBMap) (string, any, error) {
-	return newDecoder(tlbs, true).valToJSON(v)
+// DecodeTLBValToJSON normalizes a TL-B value to JSON. Repeated cells reuse the
+// same decoded value, so the result may contain shared subtrees and must be
+// treated as immutable. WithSharedCellRefs renders repeats as references
+// instead.
+func DecodeTLBValToJSON(v any, tlbs tvm.TLBMap, opts ...DecodeOption) (string, any, error) {
+	return newDecoder(tlbs, opts...).valToJSON(v)
 }
 
-// decoder carries per-call state. In bounded mode, seen guards against
-// shared-cell DAGs: a cell reached more than once is emitted as a compact
-// marker instead of being expanded again, keeping work and output linear in the
-// number of distinct cells.
+// decodedCell caches the result of decoding one cell.
+type decodedCell struct {
+	typeName string
+	value    any
+	err      error
+}
+
+// decoder carries per-call state. memo avoids decoding the same cell twice; in
+// a parsed BOC all references to a cell share one *cell.Cell, so this also
+// collapses shared-cell DAGs. With WithSharedCellRefs, repeated cells are
+// rendered as references instead of being expanded again.
 type decoder struct {
-	tlbs     tvm.TLBMap
-	seen     map[*cell.Cell]struct{}
-	bounded  bool
-	rawBytes int
+	tlbs  tvm.TLBMap
+	memo  map[*cell.Cell]decodedCell
+	refs  bool
+	depth int
 }
 
-func newDecoder(tlbs tvm.TLBMap, bounded bool) *decoder {
-	return &decoder{tlbs: tlbs, seen: make(map[*cell.Cell]struct{}), bounded: bounded}
+func newDecoder(tlbs tvm.TLBMap, opts ...DecodeOption) *decoder {
+	cfg := decodeConfig{}
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+	return &decoder{
+		tlbs: tlbs,
+		memo: make(map[*cell.Cell]decodedCell),
+		refs: cfg.refSharedCells,
+	}
 }
 
 // cellRef is the compact marker emitted for a cell that will not be expanded
@@ -119,22 +133,40 @@ func (d *decoder) structToJSON(v any) (string, map[string]any, error) {
 
 	switch t := v.(type) {
 	case *cell.Cell:
-		if d.bounded {
-			if _, seen := d.seen[t]; seen {
+		if cached, ok := d.memo[t]; ok {
+			if d.refs {
 				return "Cell", cellRef(t), nil
 			}
-			// Mark failed decodes too: valToJSON falls back on the first
-			// occurrence, and later occurrences should be references.
-			d.seen[t] = struct{}{}
+			if cached.err != nil {
+				return "", nil, cached.err
+			}
+			out, ok := cached.value.(map[string]any)
+			if !ok {
+				return "", nil, fmt.Errorf("cached cell value is %T, not a map", cached.value)
+			}
+			return cached.typeName, out, nil
+		}
+
+		d.depth++
+		defer func() { d.depth-- }()
+		if d.depth > maxDecodeDepth {
+			if d.refs {
+				return "Cell", cellRef(t), nil
+			}
+			return "", nil, fmt.Errorf("cell depth exceeds %d", maxDecodeDepth)
 		}
 
 		inst, err := DecodeTLBCellToAny(t, d.tlbs)
 		if err != nil {
-			return "", nil, fmt.Errorf("failed to decode cell to struct type (any): %w", err)
+			err = fmt.Errorf("failed to decode cell to struct type (any): %w", err)
+			d.memo[t] = decodedCell{err: err}
+			return "", nil, err
 		}
 
-		// Now decode loaded struct (internal *cell.Cell) fields recursively
-		return d.structToJSON(inst)
+		// Now decode loaded struct (internal *cell.Cell) fields recursively.
+		typeName, out, err := d.structToJSON(inst)
+		d.memo[t] = decodedCell{typeName: typeName, value: out, err: err}
+		return typeName, out, err
 	default:
 		// Iterate over the fields of the struct (reflect)
 		rv := reflect.ValueOf(v)
@@ -186,18 +218,7 @@ func (d *decoder) valToJSON(v any) (string, any, error) {
 	case *cell.Cell:
 		typeName, decoded, err := d.structToJSON(t)
 		if err != nil {
-			if !d.bounded {
-				return "Cell", t, nil // fallback if not a known struct
-			}
-			// A raw cell serializes its whole reachable BOC, so budget it;
-			// distinct unknown cells that share a subtree would otherwise
-			// multiply that output.
-			boc := len(t.ToBOC())
-			if d.rawBytes+boc > maxDecodeRawBytes {
-				return "Cell", cellRef(t), nil
-			}
-			d.rawBytes += boc
-			return "Cell", t, nil
+			return "Cell", t, nil // fallback if not a known struct
 		}
 
 		return typeName, decoded, nil

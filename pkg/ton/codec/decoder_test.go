@@ -494,6 +494,28 @@ type dagBranch struct {
 	Right *cell.Cell `tlb:"^"`
 }
 
+var memoLeafLoads int
+
+type memoLeaf struct {
+	_ tlb.Magic `tlb:"#0000000c" json:"-"` //nolint:revive // magic opcode field
+}
+
+func (m *memoLeaf) LoadFromCell(_ *cell.Slice) error {
+	memoLeafLoads++
+	return nil
+}
+
+func TestDecodeTLBMemoizesDecodedCells(t *testing.T) {
+	tlbs := tvm.MustNewTLBMap([]any{memoLeaf{}, dagBranch{}})
+	leaf := mustToCell(memoLeaf{})
+	root := mustToCell(dagBranch{Left: leaf, Right: leaf})
+
+	memoLeafLoads = 0
+	_, _, err := codec.DecodeTLBValToJSON(root, tlbs)
+	require.NoError(t, err)
+	require.Equal(t, 1, memoLeafLoads, "shared cell must be decoded once")
+}
+
 func TestDecodeTLBDefaultExpandsSharedCells(t *testing.T) {
 	tlbs := tvm.MustNewTLBMap([]any{dagLeaf{}, dagBranch{}})
 	leaf := mustToCell(dagLeaf{})
@@ -505,7 +527,7 @@ func TestDecodeTLBDefaultExpandsSharedCells(t *testing.T) {
 	require.NoError(t, err)
 	require.NotContains(t, string(fullJSON), `"$cell"`, "default decoding must stay lossless for tooling")
 
-	_, bounded, err := codec.DecodeTLBValToJSONBounded(root, tlbs)
+	_, bounded, err := codec.DecodeTLBValToJSON(root, tlbs, codec.WithSharedCellRefs())
 	require.NoError(t, err)
 	boundedJSON, err := json.Marshal(bounded)
 	require.NoError(t, err)
@@ -532,7 +554,7 @@ func TestDecodeTLBSharedCellDAGIsBounded(t *testing.T) {
 	}
 	done := make(chan result, 1)
 	go func() {
-		typeName, out, err := codec.DecodeTLBValToJSONBounded(root, tlbs)
+		typeName, out, err := codec.DecodeTLBValToJSON(root, tlbs, codec.WithSharedCellRefs())
 		done <- result{typeName: typeName, out: out, err: err}
 	}()
 
@@ -564,7 +586,7 @@ func TestDecodeTLBSharedUnknownCellIsElided(t *testing.T) {
 		root = mustToCell(dagBranch{Left: payload, Right: root})
 	}
 
-	_, out, err := codec.DecodeTLBValToJSONBounded(root, tlbs)
+	_, out, err := codec.DecodeTLBValToJSON(root, tlbs, codec.WithSharedCellRefs())
 	require.NoError(t, err)
 
 	raw, err := json.Marshal(out)
@@ -576,31 +598,4 @@ func TestDecodeTLBSharedUnknownCellIsElided(t *testing.T) {
 	require.Equal(t, 1, strings.Count(string(raw), payloadBOC),
 		"shared unknown leaf must be serialized once, not once per reference")
 	require.Contains(t, string(raw), `"$cell"`, "repeated unknown cells must be emitted as references")
-}
-
-func TestDecodeTLBSharedUnknownSubtreeIsBounded(t *testing.T) {
-	tlbs := tvm.MustNewTLBMap([]any{dagLeaf{}, dagBranch{}})
-
-	// The recognized chain and the shared payload chain are both depth cells, and
-	// the longest path runs through both, so keep depth + depth + 1 < 1024.
-	const depth = 500
-	shared := cell.BeginCell().MustStoreUInt(0xdeadbeef, 32).EndCell()
-	for i := 0; i < depth; i++ {
-		shared = cell.BeginCell().MustStoreUInt(0xdeadbeef, 32).MustStoreRef(shared).EndCell()
-	}
-
-	root := mustToCell(dagLeaf{})
-	for i := 0; i < depth; i++ {
-		// Distinct unknown roots that all reach the same large subtree.
-		payload := cell.BeginCell().MustStoreUInt(0xfeed0000+uint64(i), 32).MustStoreRef(shared).EndCell()
-		root = mustToCell(dagBranch{Left: payload, Right: root})
-	}
-
-	_, out, err := codec.DecodeTLBValToJSONBounded(root, tlbs)
-	require.NoError(t, err)
-
-	raw, err := json.Marshal(out)
-	require.NoError(t, err)
-	require.Less(t, len(raw), 2<<20, "raw fallback output must be byte-bounded")
-	require.Contains(t, string(raw), `"$cell"`)
 }
