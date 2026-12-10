@@ -325,7 +325,7 @@ func TestF4_specialCellBelowRoot_rejected(t *testing.T) {
 		MustStoreRef(makeLibraryCell(t)).
 		EndCell()
 
-	err := common.CheckOrdinaryTree(root)
+	err := common.CheckDecodableTree(root)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "library-reference")
 }
@@ -339,6 +339,6 @@ func TestF4_ordinaryTree_accepted(t *testing.T) {
 		EndCell()
 	root := cell.BeginCell().MustStoreUInt(0x01, 8).MustStoreRef(nested).EndCell()
 
-	require.NoError(t, common.CheckOrdinaryTree(root))
-	require.NoError(t, common.CheckOrdinaryTree(nil))
+	require.NoError(t, common.CheckDecodableTree(root))
+	require.NoError(t, common.CheckDecodableTree(nil))
 }

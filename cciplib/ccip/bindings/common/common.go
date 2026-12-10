@@ -384,7 +384,11 @@ var (
 	ErrDecodeDepth = errors.New("cell depth exceeds maximum")
 )
 
-// CheckOrdinaryTree reports the first non-ordinary cell in the tree rooted at c.
+// CheckDecodableTree reports whether a schema-aware decoder may safely expand
+// the tree rooted at c: every cell must be ordinary and the expanded tree —
+// counting a shared cell once per reference path — must fit DefaultDecodeLimits.
+// A BOC is a DAG, so a small input can otherwise materialize an arbitrarily
+// large tree.
 //
 // Special cells are rejected at the BOC root too, but that check alone is not
 // enough: TVM resolves library references at CTOS and treats the merkle/pruned
@@ -394,19 +398,6 @@ var (
 // Because a cell's own type is only visible once it is reached, validation has
 // to visit every reference on every path a decoder may take — fields a schema
 // never reads included.
-func CheckOrdinaryTree(c *cell.Cell) error {
-	_, _, err := walkCells(c, 0, 0, make(map[*cell.Cell]treeEntry[struct{}]),
-		func(c *cell.Cell, _ int, _ []struct{}) (struct{}, error) {
-			return struct{}{}, checkOrdinaryCell(c)
-		})
-	return err
-}
-
-// CheckDecodableTree reports whether a schema-aware decoder may safely expand
-// the tree rooted at c: every cell must be ordinary and the expanded tree —
-// counting a shared cell once per reference path — must fit DefaultDecodeLimits.
-// A BOC is a DAG, so a small input can otherwise materialize an arbitrarily
-// large tree.
 func CheckDecodableTree(c *cell.Cell) error {
 	return CheckDecodableTreeWithLimits(c, DefaultDecodeLimits)
 }
