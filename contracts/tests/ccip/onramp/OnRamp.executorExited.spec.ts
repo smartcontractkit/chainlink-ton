@@ -300,7 +300,7 @@ describe('OnRamp - executor exit', () => {
               remoteChainSelector: ccipSend.destChainSelector,
               originalSender: senderAddress,
               amount: 1n,
-              localToken: NATIVE_GRAM,
+              localToken: FeeTokens.native,
             }),
           }),
         }),
@@ -330,7 +330,7 @@ describe('OnRamp - executor exit', () => {
       failedWithdraw: or.Router_WithdrawRequest.create({
         senderAccount: or.Router_DepositAccountID.create({
           user: senderAddress,
-          token: NATIVE_GRAM,
+          token: FeeTokens.native,
         }),
         amount: 1n,
         tokenPool,

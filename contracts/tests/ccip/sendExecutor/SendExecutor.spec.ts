@@ -1451,7 +1451,7 @@ describe('SendExecutor - Unit tests', () => {
               remoteChainSelector: ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
               originalSender: deployer.address,
               amount: AmountOfTokens,
-              localToken: NATIVE_GRAM,
+              localToken: FeeTokens.native,
             }),
           }),
         }),
