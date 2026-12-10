@@ -1,7 +1,20 @@
 import { Cell, Address, toNano, beginCell, contractAddress } from '@ton/core'
-import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
-import { createCursePolicy, createEmptyCursePolicy } from '../../../testing/helpers/ccip/Router'
 import { KeyPair } from '@ton/crypto'
+import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
+
+import { deployable as deployableLib } from '@chainlink/ton-contracts'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
+import { any2tvm } from '@chainlink/ton-ccip-contracts'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
+import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
+import * as trg from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistryEntry'
+import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
+import { JettonLockBox } from '@chainlink/ton-ccip-contracts/bindings/pool/JettonLockBox'
+import * as lrp from '@chainlink/ton-ccip-contracts/bindings/pool/LockReleaseLockboxTokenPool'
+import * as tp from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
+import * as cct from '@chainlink/ton-ccip-contracts/bindings/cct/JettonMinter'
+import { JettonWallet } from '@chainlink/ton-ccip-contracts/bindings/cct/JettonWallet'
 
 import {
   generateMockTonAddress,
@@ -10,34 +23,12 @@ import {
   generateRandomContractId,
 } from '../../../testing/helpers/common/utils'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
-
 import * as ocr from '../../../testing/helpers/lib/ocr/MultiOCR3Base'
 import * as OCR3Logs from '../../../testing/helpers/lib/ocr/Logs'
-import { ChainSelectors } from '../../utils/Selectors'
-import { setupTestFeeQuoter } from '../helpers/SetUp'
-import { buildJettonLockBox, grantLockBoxOperatorRole, initJettonLockBox } from '../helpers/lockbox'
-
-import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
-import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
-import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
-import * as tr from '../../../testing/wrappers/ccip/TestReceiver'
-import { JettonLockBox } from '@chainlink/ton-ccip-contracts/bindings/pool/JettonLockBox'
-import * as lrp from '@chainlink/ton-ccip-contracts/bindings/pool/LockReleaseLockboxTokenPool'
-import * as tp from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
-import * as trg from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistryEntry'
-import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
+import { createCursePolicy, createEmptyCursePolicy } from '../../../testing/helpers/ccip/Router'
 import { Costs } from '../../../testing/helpers/ccip/TokenAdminRegistry'
-import * as cct from '@chainlink/ton-ccip-contracts/bindings/cct/JettonMinter'
-import { JettonWallet } from '@chainlink/ton-ccip-contracts/bindings/cct/JettonWallet'
-
-export const PERMISSIONLESS_EXECUTION_THRESHOLD_SECONDS = BigInt(60)
-
 import * as CrossChainAddressCodec from '../../../testing/helpers/ccip/CrossChainAddressCodec'
-
 import * as CCIPLogs from '../../../testing/helpers/ccip/Logs'
-import { any2tvm } from '@chainlink/ton-ccip-contracts'
-import { MerkleHelper } from '../../lib/merkle_proof/helpers/MerkleMultiProofHelper'
-import { assertLog } from '../../Logs'
 import {
   executeValue,
   Costs as OffRampCosts,
@@ -45,8 +36,14 @@ import {
   DEFAULT_MIN_TT_GASLIMIT,
   DEFAULT_TOKEN_DEST_GAS_AMOUNT,
 } from '../../../testing/helpers/ccip/OffRamp'
-import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
-import { deployable as deployableLib } from '@chainlink/ton-contracts'
+import * as tr from '../../../testing/wrappers/ccip/TestReceiver'
+import { ChainSelectors } from '../../utils/Selectors'
+import { MerkleHelper } from '../../lib/merkle_proof/helpers/MerkleMultiProofHelper'
+import { assertLog } from '../../Logs'
+import { setupTestFeeQuoter } from '../helpers/SetUp'
+import { buildJettonLockBox, grantLockBoxOperatorRole, initJettonLockBox } from '../helpers/lockbox'
+
+export const PERMISSIONLESS_EXECUTION_THRESHOLD_SECONDS = BigInt(60)
 
 export async function deployOffRampContract(
   blockchain: Blockchain,
