@@ -51,10 +51,6 @@ func DecodeTLBCellToAny(c *cell.Cell, tlbs tvm.TLBMap) (any, error) {
 	return inst, nil
 }
 
-// maxDecodeDepth bounds decoder recursion. tonutils already rejects BOC cell
-// depth above 1024, but this also covers cells built outside FromBOC.
-const maxDecodeDepth = 1024
-
 // DecodeTLBStructToJSON normalizes a TL-B struct to a JSON-friendly map.
 // Repeated cells reuse the same decoded value, so the result may contain shared
 // subtrees and must be treated as immutable.
@@ -80,9 +76,8 @@ type decodedCell struct {
 // a parsed BOC all references to a cell share one *cell.Cell, so this also
 // collapses shared-cell DAGs.
 type decoder struct {
-	tlbs  tvm.TLBMap
-	memo  map[*cell.Cell]decodedCell
-	depth int
+	tlbs tvm.TLBMap
+	memo map[*cell.Cell]decodedCell
 }
 
 func newDecoder(tlbs tvm.TLBMap) *decoder {
@@ -109,12 +104,6 @@ func (d *decoder) structToJSON(v any) (string, map[string]any, error) {
 				return "", nil, fmt.Errorf("cached cell value is %T, not a map", cached.value)
 			}
 			return cached.typeName, out, nil
-		}
-
-		d.depth++
-		defer func() { d.depth-- }()
-		if d.depth > maxDecodeDepth {
-			return "", nil, fmt.Errorf("cell depth exceeds %d", maxDecodeDepth)
 		}
 
 		inst, err := DecodeTLBCellToAny(t, d.tlbs)
