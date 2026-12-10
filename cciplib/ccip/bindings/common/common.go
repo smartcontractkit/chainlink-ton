@@ -405,7 +405,7 @@ func CheckDecodableTree(c *cell.Cell) error {
 // CheckDecodableTreeWithLimits is CheckDecodableTree with explicit limits. A
 // zero field in limits disables that bound.
 func CheckDecodableTreeWithLimits(c *cell.Cell, limits DecodeLimits) error {
-	_, _, err := walkCells(c, 0, limits.MaxDepth, make(map[*cell.Cell]treeEntry[treeSize]),
+	_, _, err := walkCells(c, 0, limits.MaxDepth, make(map[*cell.Cell]treeEntry),
 		func(c *cell.Cell, _ int, children []treeSize) (treeSize, error) {
 			if err := checkOrdinaryCell(c); err != nil {
 				return treeSize{}, err
@@ -431,8 +431,8 @@ type treeSize struct {
 	bytes int
 }
 
-type treeEntry[T any] struct {
-	value  T
+type treeEntry struct {
+	size   treeSize
 	height int
 }
 
@@ -443,14 +443,14 @@ type treeEntry[T any] struct {
 // longest number of edges to a descendant); the height is re-checked when a
 // cached subtree is reached through a longer path, so reference order cannot
 // bypass the depth bound. A maxDepth above zero rejects paths deeper than that.
-func walkCells[T any](
+func walkCells(
 	c *cell.Cell,
 	depth int,
 	maxDepth int,
-	memo map[*cell.Cell]treeEntry[T],
-	visit func(c *cell.Cell, depth int, children []T) (T, error),
-) (T, int, error) {
-	var zero T
+	memo map[*cell.Cell]treeEntry,
+	visit func(c *cell.Cell, depth int, children []treeSize) (treeSize, error),
+) (treeSize, int, error) {
+	var zero treeSize
 	if c == nil {
 		return zero, 0, nil
 	}
@@ -461,10 +461,10 @@ func walkCells[T any](
 		if maxDepth > 0 && depth+entry.height > maxDepth {
 			return zero, 0, fmt.Errorf("%w: depth %d (max %d)", ErrDecodeDepth, depth+entry.height, maxDepth)
 		}
-		return entry.value, entry.height, nil
+		return entry.size, entry.height, nil
 	}
 
-	children := make([]T, 0, c.RefsNum())
+	children := make([]treeSize, 0, c.RefsNum())
 	height := 0
 	for i := uint(0); i < c.RefsNum(); i++ {
 		ref, err := c.PeekRef(int(i))
@@ -488,7 +488,7 @@ func walkCells[T any](
 	if maxDepth > 0 && depth+height > maxDepth {
 		return zero, 0, fmt.Errorf("%w: depth %d (max %d)", ErrDecodeDepth, depth+height, maxDepth)
 	}
-	memo[c] = treeEntry[T]{value: v, height: height}
+	memo[c] = treeEntry{size: v, height: height}
 	return v, height, nil
 }
 
