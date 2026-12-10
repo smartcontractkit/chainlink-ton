@@ -10,6 +10,8 @@ npm install @chainlink/ton-contracts @ton/core
 
 `@ton/core` is a peer dependency, so the application and the package share one copy of it.
 
+The package is ES modules only. Use `import`; `require()` works only on Node versions that can require an ES module (22.12 and later).
+
 ## Usage
 
 Each generated binding is a subpath import. The helpers are the `deployable` and `snakedCell` namespaces of the root:

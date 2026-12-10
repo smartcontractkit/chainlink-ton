@@ -4,34 +4,25 @@
   "private": true,
   "description": "TypeScript bindings and helpers for the Chainlink contract libraries on TON",
   "license": "MIT",
+  "type": "module",
   "sideEffects": false,
-  "main": "./dist/cjs/index.js",
-  "types": "./dist/cjs/index.d.ts",
   "exports": {
     ".": {
-      "import": {
-        "types": "./dist/esm/index.d.ts",
-        "default": "./dist/esm/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/index.d.ts",
-        "default": "./dist/cjs/index.js"
-      }
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     },
     "./bindings/*": {
-      "import": {
-        "types": "./dist/esm/bindings/*.d.ts",
-        "default": "./dist/esm/bindings/*.js"
-      },
-      "require": {
-        "types": "./dist/cjs/bindings/*.d.ts",
-        "default": "./dist/cjs/bindings/*.js"
-      }
+      "types": "./dist/bindings/*.d.ts",
+      "default": "./dist/bindings/*.js"
     }
   },
   "files": [
     "dist"
   ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.build.json --noEmit"
+  },
   "peerDependencies": {
     "@ton/core": "^0.63.1"
   }

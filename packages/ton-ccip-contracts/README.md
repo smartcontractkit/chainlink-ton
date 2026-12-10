@@ -10,6 +10,8 @@ npm install @chainlink/ton-ccip-contracts @ton/core
 
 `@ton/core` is a peer dependency, so the application and the package share one copy of it.
 
+The package is ES modules only. Use `import`; `require()` works only on Node versions that can require an ES module (22.12 and later).
+
 ## Usage
 
 Each generated binding is a subpath import. The root exports `FeeTokens` and the namespaces `any2tvm` (message ID and metadata hash of an Any2TVM message) and `costs` (the minimum value to attach to the permissionless messages):

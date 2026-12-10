@@ -10,6 +10,8 @@ npm install @chainlink/ton-mcms-contracts @ton/core
 
 `@ton/core` is a peer dependency, so the application and the package share one copy of it.
 
+The package is ES modules only. Use `import`; `require()` works only on Node versions that can require an ES module (22.12 and later).
+
 ## Usage
 
 The package has no root export. Each generated binding is a subpath import:

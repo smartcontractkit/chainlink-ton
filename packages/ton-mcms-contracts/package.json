@@ -4,22 +4,21 @@
   "private": true,
   "description": "TypeScript bindings for the Chainlink MCMS contracts on TON",
   "license": "BUSL-1.1",
+  "type": "module",
   "sideEffects": false,
   "exports": {
     "./bindings/*": {
-      "import": {
-        "types": "./dist/esm/bindings/*.d.ts",
-        "default": "./dist/esm/bindings/*.js"
-      },
-      "require": {
-        "types": "./dist/cjs/bindings/*.d.ts",
-        "default": "./dist/cjs/bindings/*.js"
-      }
+      "types": "./dist/bindings/*.d.ts",
+      "default": "./dist/bindings/*.js"
     }
   },
   "files": [
     "dist"
   ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.build.json --noEmit"
+  },
   "peerDependencies": {
     "@ton/core": "^0.63.1"
   }
