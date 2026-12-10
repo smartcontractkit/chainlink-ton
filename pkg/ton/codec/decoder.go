@@ -58,18 +58,6 @@ func DecodeTLBCellToAny(c *cell.Cell, tlbs tvm.TLBMap) (any, error) {
 // exponential for shared-cell bodies.
 const cellRefKey = "$cell"
 
-// maxDecodeWork bounds the number of cell visits per decode call. It is a
-// fail-safe far above TON's max_msg_cells (8192) and the at most four
-// references per cell, so it never triggers on a valid single message.
-const maxDecodeWork = 1 << 16
-
-// maxDecodeRawBytes bounds the BOC bytes emitted as raw-cell fallbacks in one
-// decode call. The fallback serializes the whole reachable BOC, so a DAG of
-// distinct unknown cells that share a subtree could otherwise produce quadratic
-// output while staying below maxDecodeWork. Four times the TVM per-message data
-// limit leaves headroom above a maximal message body.
-const maxDecodeRawBytes = 4 * (1 << 21 / 8)
-
 func DecodeTLBStructToJSON(v any, tlbs tvm.TLBMap) (string, map[string]any, error) {
 	return newDecoder(tlbs).structToJSON(v)
 }
@@ -78,15 +66,14 @@ func DecodeTLBValToJSON(v any, tlbs tvm.TLBMap) (string, any, error) {
 	return newDecoder(tlbs).valToJSON(v)
 }
 
-// decoder carries per-call state. seen and work guard against shared-cell DAGs:
-// a cell reached more than once is emitted as a compact marker instead of being
-// expanded again, keeping both work and rendered output linear in the number of
-// distinct cells.
+// decoder carries per-call state. seen guards against shared-cell DAGs: a cell
+// reached more than once is emitted as a compact marker instead of being
+// expanded again, keeping work and output linear in the number of distinct
+// cells.
 type decoder struct {
-	tlbs     tvm.TLBMap
-	seen     map[*cell.Cell]struct{}
-	work     int
-	rawBytes int
+	tlbs    tvm.TLBMap
+	seen    map[*cell.Cell]struct{}
+	rawUsed bool
 }
 
 func newDecoder(tlbs tvm.TLBMap) *decoder {
@@ -99,17 +86,12 @@ func cellRef(c *cell.Cell) map[string]any {
 	return map[string]any{cellRefKey: hex.EncodeToString(c.Hash())}
 }
 
-// elide reports whether c should be emitted as a reference instead of decoded:
-// either it was already decoded during this call, or the work budget is
-// exhausted. Cells are deduplicated by identity: in a parsed BOC all references
-// to the same cell share one *cell.Cell, so a shared-cell DAG is walked once
-// instead of once per path. Equal-content but distinct cells are distinct nodes
-// and are expanded normally.
+// elide reports whether c was already decoded during this call. Cells are
+// deduplicated by identity: in a parsed BOC all references to the same cell
+// share one *cell.Cell, so a shared-cell DAG is walked once instead of once per
+// path. Equal-content but distinct cells are distinct nodes and are expanded
+// normally.
 func (d *decoder) elide(c *cell.Cell) bool {
-	d.work++
-	if d.work > maxDecodeWork {
-		return true
-	}
 	_, seen := d.seen[c]
 	return seen
 }
@@ -127,10 +109,8 @@ func (d *decoder) structToJSON(v any) (string, map[string]any, error) {
 		}
 
 		inst, err := DecodeTLBCellToAny(t, d.tlbs)
-		// Mark failed decodes too: valToJSON falls back to the raw cell on the
-		// first occurrence, and later occurrences must be elided. The raw
-		// fallback marshals the whole reachable BOC, so repeating it would make
-		// output quadratic.
+		// Mark failed decodes too: valToJSON falls back on the first occurrence,
+		// and later occurrences should be references.
 		d.seen[t] = struct{}{}
 		if err != nil {
 			return "", nil, fmt.Errorf("failed to decode cell to struct type (any): %w", err)
@@ -189,15 +169,14 @@ func (d *decoder) valToJSON(v any) (string, any, error) {
 	case *cell.Cell:
 		typeName, decoded, err := d.structToJSON(t)
 		if err != nil {
-			// Fallback if not a known struct. The raw value serializes the whole
-			// reachable BOC, so budget it; distinct unknown cells that share a
-			// subtree would otherwise multiply that output.
-			boc := len(t.ToBOC())
-			if d.rawBytes+boc > maxDecodeRawBytes {
-				return "Cell", cellRef(t), nil
+			// Fallback if not a known struct. A raw cell serializes its whole
+			// reachable BOC, which can multiply a shared subtree, so only the
+			// first unknown cell is shown raw; later ones become hash references.
+			if !d.rawUsed {
+				d.rawUsed = true
+				return "Cell", t, nil
 			}
-			d.rawBytes += boc
-			return "Cell", t, nil
+			return "Cell", cellRef(t), nil
 		}
 
 		return typeName, decoded, nil
