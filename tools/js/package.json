@@ -1,0 +1,15 @@
+{
+  "name": "chainlink-ton-js-tools",
+  "private": true,
+  "version": "0.0.0",
+  "description": "JavaScript tooling that needs its own install, outside the root yarn workspace so the root resolutions (ajv, minimatch) do not apply to it. Today: ESLint for the published TypeScript packages",
+  "scripts": {
+    "lint": "cd ../../packages && eslint -c ../tools/js/eslint.config.mjs ."
+  },
+  "devDependencies": {
+    "@typescript-eslint/parser": "^8.74.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-import": "^2.32.0",
+    "typescript": "^5.9.2"
+  }
+}
