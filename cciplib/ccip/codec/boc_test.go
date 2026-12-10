@@ -29,9 +29,6 @@ func TestFromBOCRejectsExpandedTreeBudget(t *testing.T) {
 
 func TestFromBOCAcceptsExplicitLimits(t *testing.T) {
 	// The same TVM-valid DAG is accepted when the caller raises the budget.
-	_, err := fromBOC(sharedRefDAG().ToBOC(), common.DecodeLimits{
-		MaxCells: 1 << 22,
-		MaxBytes: 1 << 22,
-	})
+	_, err := fromBOC(sharedRefDAG().ToBOC(), common.DecodeLimits{MaxCells: 1 << 22})
 	require.NoError(t, err)
 }
