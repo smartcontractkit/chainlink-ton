@@ -288,39 +288,42 @@ This separation allows you to test the upgrade path separately from the current 
 Use `newUpgradeSpec` to test that upgrades work correctly from a previous version to the current version:
 
 ```typescript
-import { newUpgradeSpec } from '../../../wrappers/libraries/upgrades/UpgradeableSpec'
-import { UpgradeableCounterV1 } from '../../../wrappers/examples/upgrades/UpgradeableCounterV1'
-import { UpgradeableCounterV2 } from '../../../wrappers/examples/upgrades/UpgradeableCounterV2'
+import { toNano } from '@ton/core'
+import * as upCounterV1 from '../../../testing/helpers/examples/versioning/UpgradeableCounterV1'
+import * as upCounterV2 from '../../../testing/helpers/examples/versioning/UpgradeableCounterV2'
+import { newUpgradeSpec } from '../../lib/versioning/UpgradeableSpec'
 
 describe('UpgradeableCounter - Upgrade Tests', () => {
-  const upgradeSpec = newUpgradeSpec(
-    {
-      contractType: UpgradeableCounterV1.type(),
-      prevVersion: UpgradeableCounterV1.version(),
-      currentVersion: UpgradeableCounterV2.version(),
-      getPrevCode: () => UpgradeableCounterV1.code(),
-      getCurrentCode: () => UpgradeableCounterV2.code(),
-      CurrentVersionConstructor: UpgradeableCounterV2,
-      upgradeValue: toNano('0.05'), // Optional: defaults to 0.05 TON
-    },
-    async (blockchain, owner) => {
-      // Setup function: deploy your previous version contract
-      const code = await UpgradeableCounterV1.code()
-      const contract = blockchain.openContract(
-        UpgradeableCounterV1.createFromConfig(
-          {
-            id: 0,
-            value: 0,
-            ownable: { owner: owner.address, pendingOwner: null },
-          },
-          code,
-        ),
-      )
-      const deployer = await blockchain.treasury('deployer')
-      await contract.sendDeploy(deployer.getSender(), toNano('0.05'))
-      return contract
-    },
-  )
+  const upgradeSpec = newUpgradeSpec({
+    contractType: upCounterV1.ContractClient.type(),
+    prevVersionConfigs: [
+      {
+        version: upCounterV1.ContractClient.version(),
+        getCode: () => upCounterV1.ContractClient.code(),
+        // Deploy your previous version contract
+        deploy: async (blockchain, owner) => {
+          const code = await upCounterV1.ContractClient.code()
+          const contract = blockchain.openContract(
+            upCounterV1.ContractClient.createFromConfig(
+              {
+                id: 0,
+                value: 0,
+                ownable: { owner: owner.address, pendingOwner: null },
+              },
+              code,
+            ),
+          )
+          const deployer = await blockchain.treasury('deployer')
+          await contract.sendDeploy(deployer.getSender(), toNano('0.05'))
+          return contract
+        },
+      },
+    ],
+    currentVersion: upCounterV2.ContractClient.version(),
+    getCurrentCode: () => upCounterV2.ContractClient.code(),
+    CurrentVersionConstructor: upCounterV2.ContractClient.createFromAddress,
+    // upgradeValue: toNano('0.05'), // Optional: defaults to 0.05 TON
+  })
 
   upgradeSpec.run()
 })
@@ -342,23 +345,22 @@ The upgrade test spec provides the following test cases:
 Use `newCurrentVersionSpec` to test the current version's upgradeable interface directly:
 
 ```typescript
-import { newCurrentVersionSpec } from '../../../wrappers/libraries/upgrades/UpgradeableSpec'
-import { UpgradeableCounterV2 } from '../../../wrappers/examples/upgrades/UpgradeableCounterV2'
+import { toNano } from '@ton/core'
+import * as upCounterV2 from '../../../testing/helpers/examples/versioning/UpgradeableCounterV2'
+import { newCurrentVersionSpec } from '../../lib/versioning/UpgradeableSpec'
 
 describe('UpgradeableCounter - Current Version Tests', () => {
-  const currentVersionSpec = newCurrentVersionSpec(
-    {
-      contractType: UpgradeableCounterV2.type(),
-      currentVersion: UpgradeableCounterV2.version(),
-      getCurrentCode: () => UpgradeableCounterV2.code(),
-      CurrentVersionConstructor: UpgradeableCounterV2,
-      upgradeValue: toNano('0.05'), // Optional: defaults to 0.05 TON
-    },
-    async (blockchain, owner) => {
-      // Setup function: deploy your current version contract directly
-      const code = await UpgradeableCounterV2.code()
+  const currentVersionSpec = newCurrentVersionSpec({
+    contractType: upCounterV2.ContractClient.type(),
+    currentVersion: upCounterV2.ContractClient.version(),
+    getCurrentCode: () => upCounterV2.ContractClient.code(),
+    CurrentVersionConstructor: upCounterV2.ContractClient.createFromAddress,
+    // upgradeValue: toNano('0.05'), // Optional: defaults to 0.05 TON
+    // Deploy your current version contract directly
+    deployCurrentContract: async (blockchain, owner) => {
+      const code = await upCounterV2.ContractClient.code()
       const contract = blockchain.openContract(
-        UpgradeableCounterV2.createFromConfig(
+        upCounterV2.ContractClient.createFromConfig(
           {
             id: 0,
             value: 0,
@@ -371,7 +373,7 @@ describe('UpgradeableCounter - Current Version Tests', () => {
       await contract.sendDeploy(deployer.getSender(), toNano('0.05'))
       return contract
     },
-  )
+  })
 
   currentVersionSpec.run()
 
@@ -397,12 +399,12 @@ The current version test spec provides the following test cases:
 For `newUpgradeSpec`, accepts the following parameters:
 
 - `contractType`: The expected contract type name (e.g., from `YourContract.type()`)
-- `prevVersion`: Version string for the previous version contract (e.g., from `YourContractV1.version()`)
+- `prevVersionConfigs`: One entry per previous version to upgrade from, each with `version` (e.g., from `YourContractV1.version()`), `getCode` (the code of that version) and `deploy` (deploys and sets up a contract at that version)
 - `currentVersion`: Version string for the current version contract (e.g., from `YourContractV2.version()`)
-- `getPrevCode`: Function to get the code for the previous version contract
 - `getCurrentCode`: Function to get the code for the current version contract
-- `CurrentVersionConstructor`: Constructor class for the current version contract
+- `CurrentVersionConstructor`: Function that opens the current version contract at an address (e.g., `YourContractV2.createFromAddress`)
 - `upgradeValue` (optional): Amount of TON to use for upgrade transactions (defaults to 0.05 TON)
+- `verifyMigration` (optional): Checks the contract-specific state after the upgrade has completed
 
 #### CurrentVersionTestConfig
 
@@ -411,8 +413,9 @@ For `newCurrentVersionSpec`, accepts the following parameters:
 - `contractType`: The expected contract type name (e.g., from `YourContract.type()`)
 - `currentVersion`: Version string for the current version contract (e.g., from `YourContractV2.version()`)
 - `getCurrentCode`: Function to get the code for the current version contract
-- `CurrentVersionConstructor`: Constructor class for the current version contract
+- `CurrentVersionConstructor`: Function that opens the current version contract at an address (e.g., `YourContractV2.createFromAddress`)
 - `upgradeValue` (optional): Amount of TON to use for upgrade transactions (defaults to 0.05 TON)
+- `deployCurrentContract`: Deploys and sets up the current version contract
 
 ### Benefits
 

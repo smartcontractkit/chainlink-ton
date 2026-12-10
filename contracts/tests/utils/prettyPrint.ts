@@ -174,9 +174,9 @@ function formatStruct(struct: Record<string, unknown>): string {
 /**
  * Describes the body/payload of a message cell.
  *
- * Uses the generated wrapper bindings under `wrappers/gen` (see opcodeRegistry.ts) to decode
- * known opcodes into their struct name and fields. Falls back to a raw opcode/hex dump for
- * anything not recognized.
+ * Uses the generated bindings, the published packages' and the test-only wrappers (see
+ * opcodeRegistry.ts), to decode known opcodes into their struct name and fields. Falls back to a
+ * raw opcode/hex dump for anything not recognized.
  */
 function describeBody(body: Cell): string {
   try {
