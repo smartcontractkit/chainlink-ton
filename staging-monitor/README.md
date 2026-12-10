@@ -88,7 +88,7 @@ TOKEN_AMOUNT=1
 
 ## GitHub Actions
 
-Uses matrix strategy to run tests in parallel. Each test sends its own Slack notification. Repository settings:
+Runs one matrix job per direction (`ton2evm`, `evm2ton`). Cases in a direction share a sending wallet, so they run sequentially inside their job; the two directions run in parallel. Each case sends its own Slack notification. Repository settings:
 
 **Variables:**
 
@@ -166,15 +166,16 @@ lib.RegisterClientFactory(chainsel.FamilyXYZ, NewXYZClient)
        result, err = cases.XYZ2ABC(ctx, lggr)
    ```
 
-3. Add to workflow matrix:
+3. Add the case to the `cases` list of its direction in the workflow matrix (or add a new direction entry):
 
    ```yaml
    matrix:
-     test: [ton2evm, evm2ton, xyz2abc]
+     include:
+       - direction: xyz2abc
+         cases: xyz2abc-messaging
    ```
 
 4. Ensure required environment variables are set
-5. Done - test runs independently in its own matrix job
 
 ### JSON Output
 

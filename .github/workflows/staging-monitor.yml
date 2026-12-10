@@ -30,19 +30,20 @@ jobs:
         (github.event_name == 'pull_request' &&
          contains(github.event.pull_request.labels.*.name, 'run-staging-monitor-test'))
       ))
+    name: ccip-monitor-tests (${{ matrix.direction }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      # Cases in the same direction send from the same wallet. Starting jobs in pairs (one per
-      # direction) keeps their sends from racing on the wallet seqno/nonce.
-      max-parallel: 2
+      # One job per source chain. Cases in the same direction send from the same wallet, so they
+      # run sequentially inside their job to keep sends from racing on the wallet seqno/nonce.
+      # The two directions use different wallets and run in parallel.
       matrix:
-        test:
+        include:
           # Note: add more tests here, see staging-monitor/cmd/run-test/main.go and staging-monitor/README.md
-          - ton2evm-messaging
-          - evm2ton-messaging
-          - ton2evm-token
-          - evm2ton-token
+          - direction: ton2evm
+            cases: ton2evm-messaging ton2evm-token
+          - direction: evm2ton
+            cases: evm2ton-messaging evm2ton-token
     env:
       TON_TESTNET_SELECTOR: ${{ vars.TON_TESTNET_SELECTOR }}
       ETHEREUM_TESTNET_SEPOLIA_SELECTOR: ${{ vars.ETHEREUM_TESTNET_SEPOLIA_SELECTOR }}
@@ -72,27 +73,26 @@ jobs:
         with:
           nix_path: nixpkgs=channel:nixos-unstable
 
-      - name: Run ${{ matrix.test }} test
-        id: test
-        continue-on-error: true
-        run: |
-          cd staging-monitor
-          nix develop -c go run ./cmd/run-test -case ${{ matrix.test }}
-
-      - name: Send Slack notification
-        if: always()
+      - name: Run ${{ matrix.direction }} tests
         env:
+          CASES: ${{ matrix.cases }}
           SLACK_WEBHOOK_URL: ${{ secrets.STAGING_TEST_SLACK_WEBHOOK }}
         run: |
           cd staging-monitor
-          nix develop -c go run ./cmd/send-slack -webhook-url="$SLACK_WEBHOOK_URL" -environment Staging
-
-      - name: Fail job if test failed
-        if: always()
-        run: |
-          cd staging-monitor
-          STATUS=$(jq -r '.status' result.json)
-          if [[ "$STATUS" != "success" ]]; then
-            echo "Test failed with status: $STATUS"
+          failed=()
+          for c in $CASES; do
+            echo "::group::$c"
+            nix develop -c go run ./cmd/run-test -case "$c" -result-file "result-$c.json" || true
+            nix develop -c go run ./cmd/send-slack -webhook-url="$SLACK_WEBHOOK_URL" -environment Staging -result-file "result-$c.json" \
+              || { echo "::error::Slack notification failed for $c"; failed+=("$c"); }
+            status=$(jq -r '.status' "result-$c.json" 2>/dev/null || echo missing)
+            if [[ "$status" != "success" ]]; then
+              echo "::error::$c failed with status: $status"
+              failed+=("$c")
+            fi
+            echo "::endgroup::"
+          done
+          if (( ${#failed[@]} )); then
+            echo "Failed: ${failed[*]}"
             exit 1
           fi
