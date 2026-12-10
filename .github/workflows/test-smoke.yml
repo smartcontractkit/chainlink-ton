@@ -88,7 +88,6 @@ jobs:
 
           echo "Triggered workflow run: https://github.com/${TARGET_REPO}/actions/runs/${RUN_ID}"
 
-          gh run watch \
-            --repo "${TARGET_REPO}" \
-            "$RUN_ID" \
-            --exit-status
+          # The run is not necessarily readable right after the dispatch, so wait for
+          # it to show up and retry transient API errors instead of failing the job.
+          ./.github/scripts/watch-dispatched-run.sh "${RUN_ID}" "${TARGET_REPO}"
