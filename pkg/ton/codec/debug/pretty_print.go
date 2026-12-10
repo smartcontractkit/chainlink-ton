@@ -40,12 +40,22 @@ type DebuggerEnvironment struct {
 	existingAddresses map[string]TypeAndVersion
 	contracts         map[tvm.FullyQualifiedName]lib.ContractDecoder
 	writerFactory     func(DebuggerEnvironment) lib.DebuggerVisualization
+	refsSharedCells   bool
 }
 
-func NewDebuggerTreeTrace(addresses map[string]TypeAndVersion, opts ...codec.DecodeOption) DebuggerEnvironment {
-	return DebuggerEnvironment{
+// Option configures a debugger environment.
+type Option func(*DebuggerEnvironment)
+
+// WithSharedCellRefs renders repeated decoded cells as references in trace
+// output. Use it for untrusted trace data.
+func WithSharedCellRefs() Option {
+	return func(d *DebuggerEnvironment) { d.refsSharedCells = true }
+}
+
+func NewDebuggerTreeTrace(addresses map[string]TypeAndVersion, opts ...Option) DebuggerEnvironment {
+	d := DebuggerEnvironment{
 		existingAddresses: addresses,
-		contracts:         defaultDecoders(opts...),
+		contracts:         defaultDecoders(),
 		writerFactory: func(d DebuggerEnvironment) lib.DebuggerVisualization {
 			writer := tree.NewTreeDiagram()
 			for addr, typeAndVersion := range d.existingAddresses {
@@ -54,12 +64,16 @@ func NewDebuggerTreeTrace(addresses map[string]TypeAndVersion, opts ...codec.Dec
 			return writer
 		},
 	}
+	for _, opt := range opts {
+		opt(&d)
+	}
+	return d
 }
 
-func NewDebuggerSequenceTrace(addresses map[string]TypeAndVersion, outputFmt sequence.OutputFmt, opts ...codec.DecodeOption) DebuggerEnvironment {
-	return DebuggerEnvironment{
+func NewDebuggerSequenceTrace(addresses map[string]TypeAndVersion, outputFmt sequence.OutputFmt, opts ...Option) DebuggerEnvironment {
+	d := DebuggerEnvironment{
 		existingAddresses: addresses,
-		contracts:         defaultDecoders(opts...),
+		contracts:         defaultDecoders(),
 		writerFactory: func(d DebuggerEnvironment) lib.DebuggerVisualization {
 			writer := sequence.NewVisualization(outputFmt)
 			for addr, typeAndVersion := range d.existingAddresses {
@@ -68,9 +82,13 @@ func NewDebuggerSequenceTrace(addresses map[string]TypeAndVersion, outputFmt seq
 			return writer
 		},
 	}
+	for _, opt := range opts {
+		opt(&d)
+	}
+	return d
 }
 
-func defaultDecoders(opts ...codec.DecodeOption) map[tvm.FullyQualifiedName]lib.ContractDecoder {
+func defaultDecoders() map[tvm.FullyQualifiedName]lib.ContractDecoder {
 	tlbs := make(tvm.TLBMap)
 	// Jetton contract types
 	maps.Copy(tlbs, wallet.TLBs)
@@ -86,16 +104,16 @@ func defaultDecoders(opts ...codec.DecodeOption) map[tvm.FullyQualifiedName]lib.
 	maps.Copy(tlbs, timelock.TLBs)
 
 	t := make(map[tvm.FullyQualifiedName]lib.ContractDecoder)
-	registerDecoder(t, wallet.NewDecoder(tlbs, opts...))
-	registerDecoder(t, minter.NewDecoder(tlbs, opts...))
-	registerDecoder(t, router.NewDecoder(tlbs, opts...))
-	registerDecoder(t, onramp.NewDecoder(tlbs, opts...))
-	registerDecoder(t, offramp.NewDecoder(tlbs, opts...))
-	registerDecoder(t, feequoter.NewDecoder(tlbs, opts...))
-	registerDecoder(t, ccipsendexecutor.NewDecoder(tlbs, opts...))
-	registerDecoder(t, rbac.NewDecoder(tlbs, opts...))
-	registerDecoder(t, mcms.NewDecoder(tlbs, opts...))
-	registerDecoder(t, timelock.NewDecoder(tlbs, opts...))
+	registerDecoder(t, wallet.NewDecoder(tlbs))
+	registerDecoder(t, minter.NewDecoder(tlbs))
+	registerDecoder(t, router.NewDecoder(tlbs))
+	registerDecoder(t, onramp.NewDecoder(tlbs))
+	registerDecoder(t, offramp.NewDecoder(tlbs))
+	registerDecoder(t, feequoter.NewDecoder(tlbs))
+	registerDecoder(t, ccipsendexecutor.NewDecoder(tlbs))
+	registerDecoder(t, rbac.NewDecoder(tlbs))
+	registerDecoder(t, mcms.NewDecoder(tlbs))
+	registerDecoder(t, timelock.NewDecoder(tlbs))
 	return t
 }
 
@@ -212,6 +230,9 @@ func (d DebuggerEnvironment) describeReceivedMessage(m *tt.ReceivedMessage, verb
 				t, err = contract.ExternalMessageInfo(m.ExternalMsg.Body)
 			}
 			if err == nil {
+				if d.refsSharedCells {
+					t = lib.WithSharedCellRefs(t)
+				}
 				msgInfo = &t
 			} else if !errors.Is(err, codec.ErrUnknownMessage) {
 				return nil, err
@@ -263,6 +284,9 @@ func (d DebuggerEnvironment) describeSentMessage(m *tt.SentMessage, verbose bool
 	for _, contract := range d.contracts {
 		info, err = contract.InternalMessageInfo(m.InternalMsg.Body)
 		if err == nil {
+			if d.refsSharedCells {
+				info = lib.WithSharedCellRefs(info)
+			}
 			return info, nil
 		}
 		if !errors.Is(err, codec.ErrUnknownMessage) {
@@ -279,6 +303,9 @@ func (d DebuggerEnvironment) describeExternalOutMsg(m tt.OutgoingExternalMessage
 	for _, contract := range d.contracts {
 		info, err = contract.EventInfo(m.DstAddr, m.Body)
 		if err == nil {
+			if d.refsSharedCells {
+				info = lib.WithSharedCellRefs(info)
+			}
 			return &info, nil
 		}
 		if !errors.Is(err, codec.ErrUnknownMessage) {

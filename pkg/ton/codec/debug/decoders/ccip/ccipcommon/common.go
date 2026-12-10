@@ -15,7 +15,7 @@ type decoder struct {
 }
 
 func NewDecoder(tlbsCtx tvm.TLBMap) lib.ContractDecoder {
-	return &decoder{tlbsCtx: tlbsCtx}
+	return &decoder{tlbsCtx}
 }
 
 // ContractType implements lib.ContractDecoder.

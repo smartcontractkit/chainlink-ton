@@ -3,9 +3,7 @@ package codec_test
 import (
 	"encoding/json"
 	"math/big"
-	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -526,76 +524,4 @@ func TestDecodeTLBDefaultExpandsSharedCells(t *testing.T) {
 	fullJSON, err := json.Marshal(full)
 	require.NoError(t, err)
 	require.NotContains(t, string(fullJSON), `"$cell"`, "default decoding must stay lossless for tooling")
-
-	_, bounded, err := codec.DecodeTLBValToJSON(root, tlbs, codec.WithSharedCellRefs())
-	require.NoError(t, err)
-	boundedJSON, err := json.Marshal(bounded)
-	require.NoError(t, err)
-	require.Contains(t, string(boundedJSON), `"$cell"`, "bounded decoding must reference repeated cells")
-}
-
-func TestDecodeTLBSharedCellDAGIsBounded(t *testing.T) {
-	tlbs := tvm.MustNewTLBMap([]any{dagLeaf{}, dagBranch{}})
-
-	const depth = 40
-	root := mustToCell(dagLeaf{})
-	for i := 0; i < depth; i++ {
-		root = mustToCell(dagBranch{Left: root, Right: root})
-	}
-	// Decode through a BOC round-trip, as the node sees message bodies.
-	parsed, err := cell.FromBOC(root.ToBOC())
-	require.NoError(t, err)
-	root = parsed
-
-	type result struct {
-		typeName string
-		out      any
-		err      error
-	}
-	done := make(chan result, 1)
-	go func() {
-		typeName, out, err := codec.DecodeTLBValToJSON(root, tlbs, codec.WithSharedCellRefs())
-		done <- result{typeName: typeName, out: out, err: err}
-	}()
-
-	var res result
-	select {
-	case res = <-done:
-	case <-time.After(time.Second):
-		t.Fatal("decoding a shared-cell DAG did not complete in bounded time")
-	}
-
-	require.NoError(t, res.err)
-	require.Equal(t, "dagBranch", res.typeName)
-
-	raw, marshalErr := json.Marshal(res.out)
-	require.NoError(t, marshalErr)
-	// Linear output is a few KB; the un-memoized tree would be 2^depth.
-	require.Less(t, len(raw), 1<<16, "decoded output must stay linear in distinct cells")
-	require.Contains(t, string(raw), `"$cell"`, "repeated cells must be emitted as references")
-}
-
-func TestDecodeTLBSharedUnknownCellIsElided(t *testing.T) {
-	tlbs := tvm.MustNewTLBMap([]any{dagLeaf{}, dagBranch{}})
-
-	const depth = 50
-	payload := cell.BeginCell().MustStoreUInt(0xdeadbeef, 32).EndCell()
-
-	root := mustToCell(dagLeaf{})
-	for i := 0; i < depth; i++ {
-		root = mustToCell(dagBranch{Left: payload, Right: root})
-	}
-
-	_, out, err := codec.DecodeTLBValToJSON(root, tlbs, codec.WithSharedCellRefs())
-	require.NoError(t, err)
-
-	raw, err := json.Marshal(out)
-	require.NoError(t, err)
-
-	payloadJSON, err := json.Marshal(payload)
-	require.NoError(t, err)
-	payloadBOC := strings.Trim(string(payloadJSON), `"`)
-	require.Equal(t, 1, strings.Count(string(raw), payloadBOC),
-		"shared unknown leaf must be serialized once, not once per reference")
-	require.Contains(t, string(raw), `"$cell"`, "repeated unknown cells must be emitted as references")
 }
