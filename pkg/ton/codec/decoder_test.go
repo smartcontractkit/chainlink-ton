@@ -3,6 +3,7 @@ package codec_test
 import (
 	"encoding/json"
 	"math/big"
+	"strings"
 	"testing"
 	"time"
 
@@ -532,4 +533,59 @@ func TestDecodeTLBSharedCellDAGIsBounded(t *testing.T) {
 	// Linear output is a few KB; the un-memoized tree would be 2^depth.
 	require.Less(t, len(raw), 1<<16, "decoded output must stay linear in distinct cells")
 	require.Contains(t, string(raw), `"$cell"`, "repeated cells must be emitted as references")
+}
+
+func TestDecodeTLBSharedUnknownCellIsElided(t *testing.T) {
+	tlbs := tvm.MustNewTLBMap([]any{dagLeaf{}, dagBranch{}})
+
+	const depth = 50
+	payload := cell.BeginCell().MustStoreUInt(0xdeadbeef, 32).EndCell()
+	for i := 0; i < depth; i++ {
+		payload = cell.BeginCell().MustStoreUInt(0xdeadbeef, 32).MustStoreRef(payload).EndCell()
+	}
+
+	root := mustToCell(dagLeaf{})
+	for i := 0; i < depth; i++ {
+		root = mustToCell(dagBranch{Left: payload, Right: root})
+	}
+
+	_, out, err := codec.DecodeTLBValToJSON(root, tlbs)
+	require.NoError(t, err)
+
+	raw, err := json.Marshal(out)
+	require.NoError(t, err)
+
+	payloadJSON, err := json.Marshal(payload)
+	require.NoError(t, err)
+	payloadBOC := strings.Trim(string(payloadJSON), `"`)
+	require.Equal(t, 1, strings.Count(string(raw), payloadBOC),
+		"shared unknown cell must be serialized once, not once per reference")
+	require.Contains(t, string(raw), `"$cell"`, "repeated unknown cells must be emitted as references")
+}
+
+func TestDecodeTLBSharedUnknownSubtreeIsBounded(t *testing.T) {
+	tlbs := tvm.MustNewTLBMap([]any{dagLeaf{}, dagBranch{}})
+
+	// The recognized chain and the shared payload chain are both depth cells, and
+	// the longest path runs through both, so keep depth + depth + 1 < 1024.
+	const depth = 500
+	shared := cell.BeginCell().MustStoreUInt(0xdeadbeef, 32).EndCell()
+	for i := 0; i < depth; i++ {
+		shared = cell.BeginCell().MustStoreUInt(0xdeadbeef, 32).MustStoreRef(shared).EndCell()
+	}
+
+	root := mustToCell(dagLeaf{})
+	for i := 0; i < depth; i++ {
+		// Distinct unknown roots that all reach the same large subtree.
+		payload := cell.BeginCell().MustStoreUInt(0xfeed0000+uint64(i), 32).MustStoreRef(shared).EndCell()
+		root = mustToCell(dagBranch{Left: payload, Right: root})
+	}
+
+	_, out, err := codec.DecodeTLBValToJSON(root, tlbs)
+	require.NoError(t, err)
+
+	raw, err := json.Marshal(out)
+	require.NoError(t, err)
+	require.Less(t, len(raw), 2<<20, "raw fallback output must be byte-bounded")
+	require.Contains(t, string(raw), `"$cell"`)
 }

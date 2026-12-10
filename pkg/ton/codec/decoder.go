@@ -63,6 +63,13 @@ const cellRefKey = "$cell"
 // references per cell, so it never triggers on a valid single message.
 const maxDecodeWork = 1 << 16
 
+// maxDecodeRawBytes bounds the BOC bytes emitted as raw-cell fallbacks in one
+// decode call. The fallback serializes the whole reachable BOC, so a DAG of
+// distinct unknown cells that share a subtree could otherwise produce quadratic
+// output while staying below maxDecodeWork. Four times the TVM per-message data
+// limit leaves headroom above a maximal message body.
+const maxDecodeRawBytes = 4 * (1 << 21 / 8)
+
 func DecodeTLBStructToJSON(v any, tlbs tvm.TLBMap) (string, map[string]any, error) {
 	return newDecoder(tlbs).structToJSON(v)
 }
@@ -76,13 +83,20 @@ func DecodeTLBValToJSON(v any, tlbs tvm.TLBMap) (string, any, error) {
 // expanded again, keeping both work and rendered output linear in the number of
 // distinct cells.
 type decoder struct {
-	tlbs tvm.TLBMap
-	seen map[*cell.Cell]struct{}
-	work int
+	tlbs     tvm.TLBMap
+	seen     map[*cell.Cell]struct{}
+	work     int
+	rawBytes int
 }
 
 func newDecoder(tlbs tvm.TLBMap) *decoder {
 	return &decoder{tlbs: tlbs, seen: make(map[*cell.Cell]struct{})}
+}
+
+// cellRef is the compact marker emitted for a cell that will not be expanded
+// again. It identifies the cell by its content hash.
+func cellRef(c *cell.Cell) map[string]any {
+	return map[string]any{cellRefKey: hex.EncodeToString(c.Hash())}
 }
 
 // elide reports whether c should be emitted as a reference instead of decoded:
@@ -109,16 +123,18 @@ func (d *decoder) structToJSON(v any) (string, map[string]any, error) {
 	switch t := v.(type) {
 	case *cell.Cell:
 		if d.elide(t) {
-			return "Cell", map[string]any{cellRefKey: hex.EncodeToString(t.Hash())}, nil
+			return "Cell", cellRef(t), nil
 		}
 
 		inst, err := DecodeTLBCellToAny(t, d.tlbs)
+		// Mark failed decodes too: valToJSON falls back to the raw cell on the
+		// first occurrence, and later occurrences must be elided. The raw
+		// fallback marshals the whole reachable BOC, so repeating it would make
+		// output quadratic.
+		d.seen[t] = struct{}{}
 		if err != nil {
 			return "", nil, fmt.Errorf("failed to decode cell to struct type (any): %w", err)
 		}
-		// Mark only decodable cells so unknown cells keep their cheap raw-cell
-		// fallback on every occurrence.
-		d.seen[t] = struct{}{}
 
 		// Now decode loaded struct (internal *cell.Cell) fields recursively
 		return d.structToJSON(inst)
@@ -173,7 +189,15 @@ func (d *decoder) valToJSON(v any) (string, any, error) {
 	case *cell.Cell:
 		typeName, decoded, err := d.structToJSON(t)
 		if err != nil {
-			return "Cell", t, nil // fallback if not a known struct
+			// Fallback if not a known struct. The raw value serializes the whole
+			// reachable BOC, so budget it; distinct unknown cells that share a
+			// subtree would otherwise multiply that output.
+			boc := len(t.ToBOC())
+			if d.rawBytes+boc > maxDecodeRawBytes {
+				return "Cell", cellRef(t), nil
+			}
+			d.rawBytes += boc
+			return "Cell", t, nil
 		}
 
 		return typeName, decoded, nil
