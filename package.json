@@ -5,6 +5,9 @@
   "description": "Chainlink TON SDK and node (LOOP) plugin",
   "workspaces": [
     "contracts",
+    "packages/ton-contracts",
+    "packages/ton-ccip-contracts",
+    "packages/ton-mcms-contracts",
     "pkg"
   ],
   "scripts": {
