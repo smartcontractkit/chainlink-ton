@@ -85,16 +85,6 @@ func cellRef(c *cell.Cell) map[string]any {
 	return map[string]any{cellRefKey: hex.EncodeToString(c.Hash())}
 }
 
-// elide reports whether c was already decoded during this call. Cells are
-// deduplicated by identity: in a parsed BOC all references to the same cell
-// share one *cell.Cell, so a shared-cell DAG is walked once instead of once per
-// path. Equal-content but distinct cells are distinct nodes and are expanded
-// normally.
-func (d *decoder) elide(c *cell.Cell) bool {
-	_, seen := d.seen[c]
-	return seen
-}
-
 func (d *decoder) structToJSON(v any) (string, map[string]any, error) {
 	// Checks if a value is nil or if it's a reference type with a nil underlying value.
 	if lo.IsNil(v) {
@@ -103,7 +93,7 @@ func (d *decoder) structToJSON(v any) (string, map[string]any, error) {
 
 	switch t := v.(type) {
 	case *cell.Cell:
-		if d.elide(t) {
+		if _, seen := d.seen[t]; seen {
 			return "Cell", cellRef(t), nil
 		}
 
