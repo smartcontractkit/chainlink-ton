@@ -1,12 +1,17 @@
 name: TON - Publish TypeScript packages
 
-# Publishes one of the TypeScript packages under packages/ to npm when its tag is pushed. Changesets
-# (changesets.yml) pushes the tag when it releases a new version of the package. The packages are
-# `private` in the repository so that Changesets only versions and tags them and this workflow is
-# their one publisher (see packages/README.md, Versioning). A tag can also be pushed by hand, as for
-# the first release:
+# Publishes one of the TypeScript packages under packages/ to npm. It runs on workflow_dispatch with a
+# tag @chainlink/<package>/v<version> as its ref, so the run checks out the tagged commit. The
+# `Changesets` workflow (changesets.yml) pushes the tags when it releases new versions and then
+# dispatches this workflow once per tag. The dispatch is explicit because Changesets pushes all its
+# tags in one `git push --tags`, and GitHub creates no push event when more than three tags are
+# pushed at once. The packages are `private` in the repository so that Changesets only versions and
+# tags them and this workflow is their one publisher (see packages/README.md, Versioning).
+#
+# A release by hand, as for the first one, pushes the tag and dispatches this workflow on it:
 #
 #   git tag @chainlink/ton-ccip-contracts/v0.1.0-rc.1 && git push origin @chainlink/ton-ccip-contracts/v0.1.0-rc.1
+#   gh workflow run publish-ts-packages.yml --ref @chainlink/ton-ccip-contracts/v0.1.0-rc.1
 #
 # The tag names the package and the version. The version must match the package's package.json and
 # the tagged commit must be on main (.github/scripts/check-ts-package-tag.sh). A version with a
@@ -23,13 +28,14 @@ name: TON - Publish TypeScript packages
 # workflow never passes `--access public`.
 
 on:
-  push:
-    tags:
-      - '@chainlink/ton-contracts/v*'
-      - '@chainlink/ton-ccip-contracts/v*'
-      - '@chainlink/ton-mcms-contracts/v*'
+  workflow_dispatch:
 
 permissions: {}
+
+# One run per tag at a time; a second dispatch on the same tag waits for the first.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   tag:
@@ -51,7 +57,12 @@ jobs:
 
       - name: Check the tag against the package and main
         id: tag
-        run: .github/scripts/check-ts-package-tag.sh "$GITHUB_REF_NAME"
+        run: |
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            echo "::error::run this workflow on a tag @chainlink/<package>/v<version>, not on $GITHUB_REF_TYPE $GITHUB_REF_NAME"
+            exit 1
+          fi
+          .github/scripts/check-ts-package-tag.sh "$GITHUB_REF_NAME"
 
   contracts-build:
     name: Contracts build
