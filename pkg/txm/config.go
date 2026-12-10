@@ -99,7 +99,7 @@ func (c *Config) ValidateConfig() (err error) {
 
 	if errMaxSendRetryDelay := validatePositiveDuration("MaxSendRetryDelay", c.MaxSendRetryDelay); errMaxSendRetryDelay != nil {
 		err = errors.Join(err, errMaxSendRetryDelay)
-	} else if c.MaxSendRetryDelay.Duration() < c.SendRetryDelay.Duration() {
+	} else if c.SendRetryDelay != nil && c.MaxSendRetryDelay.Duration() < c.SendRetryDelay.Duration() {
 		err = errors.Join(err, config.ErrInvalid{Name: "MaxSendRetryDelay", Msg: "must be greater than or equal to SendRetryDelay"})
 	}
 
