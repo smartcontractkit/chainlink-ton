@@ -1,6 +1,9 @@
 import * as c from '@ton/core'
 import { Deployable_NamespacedStorage, Namespace } from './bindings/lib/Deployable.js'
 
+// The namespaces `deriveAddress` takes, so a caller needs no deep import of the binding
+export { Namespaces, Namespace } from './bindings/lib/Deployable.js'
+
 /**
  * The code of Deployable, the contract that every contract at a derived address (a sender account,
  * a merkle root, ...) is deployed as first. Its bytecode is pinned: it is the one in
@@ -30,7 +33,7 @@ export const CODE: c.Cell = c.Cell.fromBase64(
  * // The Router's deposit account that escrows `token` sent by `user`
  * deployable.deriveAddress(
  *   router,
- *   Namespaces.SenderAccount,
+ *   deployable.Namespaces.SenderAccount,
  *   beginCell().storeAddress(user).storeAddress(token),
  * )
  */

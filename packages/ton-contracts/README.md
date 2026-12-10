@@ -21,6 +21,19 @@ import { deployable, snakedCell } from '@chainlink/ton-contracts'
 import * as access from '@chainlink/ton-contracts/bindings/lib/access/IAccessControl'
 ```
 
+`deployable.deriveAddress(owner, namespace, id)` gives the address of a contract deployed through the Deployable pattern. The namespaces it takes are `deployable.Namespaces`:
+
+```ts
+import { beginCell } from '@ton/core'
+
+// The Router's deposit account that escrows `token` sent by `user`
+const address = deployable.deriveAddress(
+  router,
+  deployable.Namespaces.SenderAccount,
+  beginCell().storeAddress(user).storeAddress(token),
+)
+```
+
 ## Browsers
 
 `@ton/core` and the generated bindings use the global `Buffer`, which Node provides and browsers do not. Without it, importing `@ton/core` throws `Buffer is not defined`. Install the `buffer` package and set the global before anything imports `@ton/core`:

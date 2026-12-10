@@ -3,7 +3,6 @@ import { KeyPair } from '@ton/crypto'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
 import { deployable as deployableLib } from '@chainlink/ton-contracts'
-import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
 import { any2tvm } from '@chainlink/ton-ccip-contracts'
 import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
@@ -705,7 +704,7 @@ export class OffRampTestSetup {
   merkleRootAddress(root: of.MerkleRoot) {
     return deployableLib.deriveAddress(
       this.offRamp.address,
-      Namespaces.MerkleRoot,
+      deployableLib.Namespaces.MerkleRoot,
       getMerkleRootID(root.merkleRoot),
     )
   }
@@ -824,7 +823,7 @@ export class OffRampWithTokenPoolTestSetup extends OffRampTestSetup {
 
     return deployableLib.deriveAddress(
       this.offRamp.address,
-      Namespaces.ReceiveExecutor,
+      deployableLib.Namespaces.ReceiveExecutor,
       beginCell().storeUint(execId, 192),
     )
   }
@@ -902,7 +901,7 @@ export class OffRampWithTokenPoolTestSetup extends OffRampTestSetup {
     }
     return deployableLib.deriveAddress(
       this.tokenAdminRegistry,
-      Namespaces.TokenRegistry,
+      deployableLib.Namespaces.TokenRegistry,
       beginCell().storeAddress(token),
       this.code.deployable,
     )
@@ -1107,7 +1106,7 @@ export class OffRampWithTokenPoolTestSetup extends OffRampTestSetup {
   receiverDepositAccount(receiver: Address = this.receiver.address, token: Address = this.token) {
     return deployableLib.deriveAddress(
       this.router.address,
-      Namespaces.ReceiverAccount,
+      deployableLib.Namespaces.ReceiverAccount,
       beginCell().storeAddress(receiver).storeAddress(token),
       this.code.deployable,
     )
