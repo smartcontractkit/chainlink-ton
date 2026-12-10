@@ -52,15 +52,11 @@ func DecodeTLBCellToAny(c *cell.Cell, tlbs tvm.TLBMap) (any, error) {
 }
 
 // DecodeTLBStructToJSON normalizes a TL-B struct to a JSON-friendly map.
-// Repeated cells reuse the same decoded value, so the result may contain shared
-// subtrees and must be treated as immutable.
 func DecodeTLBStructToJSON(v any, tlbs tvm.TLBMap) (string, map[string]any, error) {
 	return newDecoder(tlbs).structToJSON(v)
 }
 
-// DecodeTLBValToJSON normalizes a TL-B value to JSON. Repeated cells reuse the
-// same decoded value, so the result may contain shared subtrees and must be
-// treated as immutable.
+// DecodeTLBValToJSON normalizes a TL-B value to JSON.
 func DecodeTLBValToJSON(v any, tlbs tvm.TLBMap) (string, any, error) {
 	return newDecoder(tlbs).valToJSON(v)
 }
