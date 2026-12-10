@@ -1,8 +1,5 @@
-import * as c from "@ton/core";
-import {
-  Deployable_NamespacedStorage,
-  Namespace,
-} from "./bindings/lib/Deployable.js";
+import * as c from '@ton/core'
+import { Deployable_NamespacedStorage, Namespace } from './bindings/lib/Deployable.js'
 
 /**
  * The code of Deployable, the contract that every contract at a derived address (a sender account,
@@ -10,8 +7,8 @@ import {
  * `contracts/contracts/lib/deployable/Deployable.boc`.
  */
 export const CODE: c.Cell = c.Cell.fromBase64(
-  "te6cckEBCAEAsgABFP8A9KQT9LzyyAsBAgFiAgMApND4kfJA7UTQ+kgwgSPw+JJYxwXy9NcsJdIzIjyY1NdMAfsE7VTg1ywlh2KKvI4g1NT6ANdMA/sEAe1U+CjIz4UI+lIB+gJxzwtqzMlx+wDg8j8CAUgEBwIBIAUGAFO2K/Gg62NLc1lzG0MLS3Fzo3txc2NLEXIjK4Nje8sLE2MsEWpiXGBcYRAAGbXFECR+FAQQgfd+UJAACbhoWAXIbbZN/w==",
-);
+  'te6cckEBCAEAsgABFP8A9KQT9LzyyAsBAgFiAgMApND4kfJA7UTQ+kgwgSPw+JJYxwXy9NcsJdIzIjyY1NdMAfsE7VTg1ywlh2KKvI4g1NT6ANdMA/sEAe1U+CjIz4UI+lIB+gJxzwtqzMlx+wDg8j8CAUgEBwIBIAUGAFO2K/Gg62NLc1lzG0MLS3Fzo3txc2NLEXIjK4Nje8sLE2MsEWpiXGBcYRAAGbXFECR+FAQQgfd+UJAACbhoWAXIbbZN/w==',
+)
 
 /**
  * The address of the contract that `owner` deploys through the Deployable pattern: Deployable's code,
@@ -45,9 +42,9 @@ export function deriveAddress(
   workchain = 0,
 ): c.Address {
   const data = Deployable_NamespacedStorage.toCell({
-    $: "DeployableInit",
+    $: 'DeployableInit',
     owner,
-    id: { $: "Namespaced", namespace, id: id.asSlice() },
-  });
-  return c.contractAddress(workchain, { code, data });
+    id: { $: 'Namespaced', namespace, id: id.asSlice() },
+  })
+  return c.contractAddress(workchain, { code, data })
 }
