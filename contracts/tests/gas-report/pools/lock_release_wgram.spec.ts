@@ -2,9 +2,9 @@ import '@ton/test-utils'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Address, Dictionary, beginCell, toNano } from '@ton/core'
 
-import { JettonMinter, JettonWallet } from '../../../wrappers/examples/jetton'
-import { WGRAM_MINT_OPCODE } from '../../../wrappers/wgram'
-import { createEmptyCursePolicy } from '../../../wrappers/ccip/Router'
+import { JettonMinter, JettonWallet } from '../../../testing/helpers/examples/jetton'
+import { WGRAM_MINT_OPCODE } from '../../../testing/helpers/wgram'
+import { createEmptyCursePolicy } from '../../../testing/helpers/ccip/Router'
 import {
   Ownable2Step,
   TokenPool,
@@ -12,14 +12,17 @@ import {
   TokenPool_AdminConfig,
   TokenPool_DynamicConfig,
   TokenPool_LocalPolicy,
-} from '../../../wrappers/gen/ccip/pools/TokenPool'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
 import {
   JettonClient,
   LockReleaseLockboxTokenPool,
-} from '../../../wrappers/gen/ccip/pools/LockReleaseLockboxTokenPool'
-import { JettonLockBox, AccessControl_Data } from '../../../wrappers/gen/ccip/pools/JettonLockBox'
-import { ContractClient as AccessControlClient } from '../../../wrappers/lib/access/AccessControl'
-import { contractCode } from '../../../wrappers/codeLoader'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/LockReleaseLockboxTokenPool'
+import {
+  JettonLockBox,
+  AccessControl_Data,
+} from '@chainlink/ton-ccip-contracts/bindings/pool/JettonLockBox'
+import { ContractClient as AccessControlClient } from '../../../testing/helpers/lib/access/AccessControl'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { deployCctHarness } from '../harness'
 import {
   assertWalletFeeCoversHop,

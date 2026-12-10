@@ -2,10 +2,10 @@ import '@ton/test-utils'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { toNano } from '@ton/core'
 
-import { contractCode } from '../../../wrappers/codeLoader'
-import * as ownable2Step from '../../../wrappers/libraries/access/Ownable2Step'
-import * as counter from '../../../wrappers/examples/Counter'
-import { facilityId } from '../../../wrappers/utils'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import * as ownable2Step from '../../../testing/helpers/lib/access/Ownable2Step'
+import * as counter from '../../../testing/helpers/examples/Counter'
+import { facilityId } from '../../../testing/helpers/common/wrapperUtils'
 import { crc32 } from 'zlib'
 
 describe('Ownable2Step Unit Tests', () => {

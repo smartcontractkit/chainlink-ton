@@ -48,7 +48,9 @@ contract BurnMintTokenPool {
     forceAbiExport: (
         BurnMintTokenPool_BurnContext,
         BurnMintTokenPool_MintContext,
-        AccessControl_InMessage
+        AccessControl_InMessage,
+        TokenPool_Topic,
+        RMNRemote_Topic
     )
 }
 

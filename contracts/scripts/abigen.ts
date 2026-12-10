@@ -13,6 +13,8 @@ import transformLispListStore from './abigen/transforms/lispLists'
 import makeQueryIDOptional from './abigen/transforms/makeQueryIDOptional'
 import transformDictionaryMaps from './abigen/transforms/maps'
 import removeCodeCell from './abigen/transforms/removeCodeCell'
+import registerCustomSerializers from './abigen/transforms/customSerializers'
+import { checkGenerator, generatorEnv } from './abigen/generator'
 
 // ---------------------------------------------------------------------------
 //   manifest resolution + acton invocation
@@ -38,36 +40,52 @@ function findManifest(args: string[]): string {
 
 interface ContractEntry {
   name: string
-  domain: string
+  /** Directory the wrapper is written to, relative to the project root. */
+  outputDir: string
 }
 
+interface ContractTable {
+  /** Directory under `[wrappers.typescript] output-dir`. */
+  domain?: string
+  /** Acton's per-contract `[contracts.<name>.wrappers.typescript] output-dir`. */
+  wrappers?: { typescript?: { 'output-dir'?: string } }
+}
+
+// A wrapper is generated for a contract that sets its own `wrappers.typescript.output-dir` (relative
+// to the project root) or a `domain` (a directory under the manifest's `[wrappers.typescript]
+// output-dir`). Contracts with neither get no wrapper.
 function readManifest(manifestPath: string): {
   projectRoot: string
-  outputDir: string
   contracts: ContractEntry[]
 } {
   const manifest = parseToml(fs.readFileSync(manifestPath, 'utf-8'))
   const projectRoot = path.dirname(manifestPath)
-  const outputDir: string = manifest.wrappers?.typescript?.['output-dir']
-  if (!outputDir) {
-    throw new Error(`Manifest ${manifestPath} is missing [wrappers.typescript] output-dir`)
+  const defaultOutputDir: string | undefined = manifest.wrappers?.typescript?.['output-dir']
+
+  const contractsTable: Record<string, ContractTable> = manifest.contracts ?? {}
+  const contracts: ContractEntry[] = []
+  for (const [name, contract] of Object.entries(contractsTable)) {
+    const own = contract.wrappers?.typescript?.['output-dir']
+    if (own) {
+      contracts.push({ name, outputDir: own })
+    } else if (contract.domain) {
+      if (!defaultOutputDir) {
+        throw new Error(
+          `Manifest ${manifestPath} is missing [wrappers.typescript] output-dir, which contract ${name} needs for its domain`,
+        )
+      }
+      contracts.push({ name, outputDir: path.join(defaultOutputDir, contract.domain) })
+    }
   }
 
-  const contractsTable: Record<string, { domain?: string }> = manifest.contracts ?? {}
-  const contracts = Object.entries(contractsTable)
-    .filter(([, contract]) => !!contract.domain)
-    .map(([name, contract]) => ({
-      name,
-      domain: contract.domain as string,
-    }))
-
-  return { projectRoot, outputDir, contracts }
+  return { projectRoot, contracts }
 }
 
 function generateWrapper(projectRoot: string, name: string, outputPath: string): void {
   fs.mkdirSync(path.dirname(outputPath), { recursive: true })
   execFileSync('acton', ['wrapper', '--ts', name, '-o', outputPath], {
     cwd: projectRoot,
+    env: generatorEnv(),
     stdio: 'inherit',
   })
 }
@@ -83,14 +101,15 @@ function buildContracts(projectRoot: string): void {
 
 function main(): void {
   const manifestPath = findManifest(process.argv.slice(2))
-  const { projectRoot, outputDir, contracts } = readManifest(manifestPath)
+  const { projectRoot, contracts } = readManifest(manifestPath)
 
+  checkGenerator(projectRoot)
   buildContracts(projectRoot)
 
   const project = new Project({ useInMemoryFileSystem: true })
 
-  for (const { name, domain } of contracts) {
-    const outputPath = path.join(projectRoot, outputDir, domain, `${name}.ts`)
+  for (const { name, outputDir } of contracts) {
+    const outputPath = path.join(projectRoot, outputDir, `${name}.ts`)
     generateWrapper(projectRoot, name, outputPath)
 
     const original = fs.readFileSync(outputPath, 'utf-8')
@@ -104,6 +123,7 @@ function main(): void {
     makeQueryIDOptional(sourceFile)
     transformDictionaryMaps(sourceFile)
     removeCodeCell(sourceFile)
+    registerCustomSerializers(sourceFile)
 
     const transformed = sourceFile.getFullText()
     project.removeSourceFile(sourceFile)

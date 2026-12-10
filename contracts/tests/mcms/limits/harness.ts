@@ -2,12 +2,12 @@ import { Address, beginCell, Cell, contractAddress, toNano } from '@ton/core'
 import { Blockchain, SandboxContract, SendMessageResult, TreasuryContract } from '@ton/sandbox'
 import { computeAddress, randomBytes, SigningKey } from 'ethers'
 
-import * as mcms from '../../../wrappers/mcms/MCMS'
-import { generateRandomContractId } from '../../../src/utils'
-import { merkleProof } from '../../../src/mcms'
+import * as mcms from '../../../testing/helpers/mcms/MCMS'
+import { generateRandomContractId } from '../../../testing/helpers/common/utils'
+import { merkleProof } from '../../../testing/helpers/mcms/utils'
 
 import { MCMS_VERSIONS, McmsVersion } from './versions'
-import { buildStagedConfigMessages } from '../../../src/mcms/staged-config'
+import { buildStagedConfigMessages } from '../../../testing/helpers/mcms/utils/staged-config'
 
 export const CHAIN_ID = -239n
 export const COMPUTE_GAS_LIMIT = 1_000_000n

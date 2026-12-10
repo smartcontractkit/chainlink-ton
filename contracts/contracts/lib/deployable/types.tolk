@@ -4,16 +4,16 @@ const Deployable_FACILITY_NAME = "link.chain.ton.lib.Deployable";
 const Deployable_FACILITY_ID = Deployable_FACILITY_NAME.crc32() % 640 + 10;  // 92
 // NOTE: inlined getFacilityId because compiler doesn't allow custom compile time functions
 
-struct Deployable<T> {
+struct DeployableInit<T> {
     owner: address;
     id: T // builder on serialize, RemainingBitsAndRefs on deserialize
 }
 
-fun Deployable<T>.load(): Deployable<T> {
-    return Deployable<T>.fromCell(contract.getData());
+fun DeployableInit<T>.load(): DeployableInit<T> {
+    return DeployableInit<T>.fromCell(contract.getData());
 }
 
-fun Deployable<T>.store(self) {
+fun DeployableInit<T>.store(self) {
     return contract.setData(self.toCell());
 }
 

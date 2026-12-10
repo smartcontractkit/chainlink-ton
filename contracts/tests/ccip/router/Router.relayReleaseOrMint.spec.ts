@@ -3,14 +3,15 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Address, beginCell, Cell, toNano } from '@ton/core'
 
 import * as coverage from '../../coverage/coverage'
-import { contractCode } from '../../../wrappers/codeLoader'
-import * as rt from '../../../wrappers/gen/ccip/Router'
-import * as deposit from '../../../wrappers/gen/ccip/DepositAccount'
-import * as dep from '../../../wrappers/libraries/Deployable'
-import * as NameSpace from '../../../wrappers/ccip/NameSpace'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import * as deposit from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
+import * as dep from '../../../testing/helpers/lib/Deployable'
 import EVM_ADDRESS from '../../utils/evmAddress'
 import { ChainSelectors } from '../../utils/Selectors'
 import { setup, contractsCoverageConfig } from './Router.Setup'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
+import { deployable } from '@chainlink/ton-contracts'
 
 const relayValue = toNano('1')
 
@@ -59,9 +60,9 @@ describe('Router.relayReleaseOrMint', () => {
   // Router.receiverAccount: Deployable namespace DepositAccount, owner = Router,
   // id = (receiver, token).
   const receiverAccountFor = (user: Address = receiver.address, jetton: Address = token) =>
-    NameSpace.deriveAddress(
+    deployable.deriveAddress(
       router.address,
-      NameSpace.CCIPNamespace.DepositAccount,
+      Namespaces.ReceiverAccount,
       beginCell().storeAddress(user).storeAddress(jetton),
       deployableCode,
     )

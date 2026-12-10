@@ -1,11 +1,11 @@
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Cell, contractAddress, toNano } from '@ton/core'
 
-import { CctCostHarness } from '../../wrappers/gen/test/gas/CctCostHarness'
-import { JettonLockBoxCostHarness } from '../../wrappers/gen/test/gas/JettonLockBoxCostHarness'
-import { TokenPoolCostHarness } from '../../wrappers/gen/test/gas/TokenPoolCostHarness'
-import { WgramCostHarness } from '../../wrappers/gen/test/gas/WgramCostHarness'
-import { contractCode } from '../../wrappers/codeLoader'
+import { CctCostHarness } from '../../testing/wrappers/gas/CctCostHarness'
+import { JettonLockBoxCostHarness } from '../../testing/wrappers/gas/JettonLockBoxCostHarness'
+import { TokenPoolCostHarness } from '../../testing/wrappers/gas/TokenPoolCostHarness'
+import { WgramCostHarness } from '../../testing/wrappers/gas/WgramCostHarness'
+import { contractCode } from '../../testing/helpers/common/codeLoader'
 
 // The generated harness wrappers keep the constructor protected; expose public factories here so
 // every calibration spec deploys them the same way.

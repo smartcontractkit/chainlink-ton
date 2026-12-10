@@ -1,4 +1,5 @@
 import type { Config } from 'jest'
+import moduleNameMapper from '../../jest.moduleNameMapper.js'
 
 // Gas report config for the CCIP message-flow benchmarks under tests/gas-report/ccip/*.
 // Note: the gas report is generated from the last test executed; create additional configs for
@@ -6,6 +7,7 @@ import type { Config } from 'jest'
 const config: Config = {
   rootDir: '../..',
   preset: 'ts-jest',
+  moduleNameMapper,
   testEnvironment: '@ton/sandbox/jest-environment',
   testMatch: ['**/tests/gas-report/ccip/**/*.spec.ts'],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],

@@ -1,0 +1,20 @@
+{
+  // Shared by the three published packages: each `tsconfig.build.json` extends it and sets `rootDir`
+  // and `outDir`. `yarn build` emits ESM with declarations, `yarn typecheck` runs the same project with
+  // `--noEmit`. No Node or jest types in scope, so the packages stay usable in a browser: the empty
+  // `node` type root keeps dependencies (such as @ton/core, whose typings reference `node`) from
+  // bringing @types/node back in.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": [],
+    "typeRoots": ["./.typeroots"],
+    "strictNullChecks": true,
+    "noImplicitReturns": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "declaration": true
+  }
+}

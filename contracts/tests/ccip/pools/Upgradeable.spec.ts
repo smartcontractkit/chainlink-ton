@@ -2,9 +2,9 @@ import '@ton/test-utils'
 import { Address, Cell, Message, toNano } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import * as upgradeable from '../../../wrappers/libraries/versioning/Upgradeable'
-import { createEmptyCursePolicy } from '../../../wrappers/ccip/Router'
-import { contractCode } from '../../../wrappers/codeLoader'
+import * as upgradeable from '../../../testing/helpers/lib/versioning/Upgradeable'
+import { createEmptyCursePolicy } from '../../../testing/helpers/ccip/Router'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import {
   BurnMintTokenPool,
   JettonClient,
@@ -14,14 +14,14 @@ import {
   TokenPool_DynamicConfig,
   TokenPool_LocalPolicy,
   Upgradeable_Upgrade,
-} from '../../../wrappers/gen/ccip/pools/BurnMintTokenPool'
-import { LockReleaseLockboxTokenPool } from '../../../wrappers/gen/ccip/pools/LockReleaseLockboxTokenPool'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/BurnMintTokenPool'
+import { LockReleaseLockboxTokenPool } from '@chainlink/ton-ccip-contracts/bindings/pool/LockReleaseLockboxTokenPool'
 import {
   AccessControl_Data,
   AccessControl_RoleData,
   JettonLockBox,
-} from '../../../wrappers/gen/ccip/pools/JettonLockBox'
-import { UpgradeTarget } from '../../../wrappers/gen/test/UpgradeTarget'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/JettonLockBox'
+import { UpgradeTarget } from '../../../testing/wrappers/ccip/UpgradeTarget'
 
 function makePoolData(owner: Address): TokenPool_Data {
   return TokenPool_Data.create({

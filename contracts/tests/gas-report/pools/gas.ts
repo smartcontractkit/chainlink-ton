@@ -2,8 +2,7 @@ import '@ton/test-utils'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Address, beginCell, toNano } from '@ton/core'
 
-import { CCIPNamespace } from '../../../wrappers/ccip/NameSpace'
-import { JettonWallet } from '../../../wrappers/jetton/JettonWallet'
+import { JettonWallet } from '../../../testing/helpers/jetton/JettonWallet'
 import {
   TokenPool,
   TokenPool_Budget,
@@ -19,10 +18,11 @@ import {
   TokenPool_ReleaseOrMintInV1,
   TokenPool_Transfer,
   TokenPool_TransferDetails,
-} from '../../../wrappers/gen/ccip/pools/TokenPool'
-import * as CrossChainAddressCodec from '../../../wrappers/ccip/common/CrossChainAddressCodec'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
+import * as CrossChainAddressCodec from '../../../testing/helpers/ccip/CrossChainAddressCodec'
 import { CctHarnessContract } from '../harness'
 import { vmGasUsed } from '../token/gas'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
 
 export type SendResult = { transactions: Array<any> }
 export type FlowKind = 'lock' | 'release'
@@ -131,7 +131,7 @@ async function lockOrBurn(
       tokenArgs: null,
       replyTo: deployer.address,
       finalizationValue: FINALIZATION_VALUE,
-      onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+      onRampNamespaces: new Set([Namespaces.SenderAccount]),
     },
   )
 

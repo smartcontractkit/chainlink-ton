@@ -4,10 +4,10 @@ import { Cell, toNano } from '@ton/core'
 import { crc32 } from 'zlib'
 
 import * as coverage from '../coverage/coverage'
-import { ac } from '../../wrappers/lib/access'
-import { rbactl } from '../../wrappers/mcms'
-import { asSnakedCell, generateRandomContractId } from '../../src/utils'
-import { errorCode } from '../../wrappers/utils'
+import { ac } from '../../testing/helpers/lib/access'
+import { rbactl } from '../../testing/helpers/mcms'
+import { asSnakedCell, generateRandomContractId } from '../../testing/helpers/common/utils'
+import { errorCode } from '../../testing/helpers/common/wrapperUtils'
 
 describe('RBACTimelock', () => {
   let code: Cell

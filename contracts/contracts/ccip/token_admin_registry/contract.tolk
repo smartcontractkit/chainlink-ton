@@ -30,6 +30,7 @@ contract TokenAdminRegistry {
 
     storage: TokenAdminRegistry_Storage
     incomingMessages: TokenAdminRegistry_InMessage | Ownable2Step_Messages
+    forceAbiExport: TokenAdminRegistry_Topic
     thrownErrors: Ownable2Step_Error | TokenAdminRegistry_Error | Upgradeable_Error | Withdrawable_Error
 }
 

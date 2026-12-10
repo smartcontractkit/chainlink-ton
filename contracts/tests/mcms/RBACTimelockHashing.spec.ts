@@ -1,9 +1,9 @@
 import '@ton/test-utils'
 
-import { asSnakedCell } from '../../src/utils'
+import { asSnakedCell } from '../../testing/helpers/common/utils'
 
-import { rbactl } from '../../wrappers/mcms'
-import * as counter from '../../wrappers/examples/Counter'
+import { rbactl } from '../../testing/helpers/mcms'
+import * as counter from '../../testing/helpers/examples/Counter'
 
 import { BaseTestSetup, TestCode } from './BaseTest'
 

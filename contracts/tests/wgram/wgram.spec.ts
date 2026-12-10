@@ -6,17 +6,17 @@ import {
   JettonMinter,
   MinterOpcodes,
   builder as minterBuilder,
-} from '../../wrappers/jetton/JettonMinter'
-import { JettonErrorCodes } from '../../wrappers/jetton/constants'
-import { JettonWallet, builder as walletBuilder } from '../../wrappers/jetton/JettonWallet'
+} from '../../testing/helpers/jetton/JettonMinter'
+import { JettonErrorCodes } from '../../testing/helpers/jetton/constants'
+import { JettonWallet, builder as walletBuilder } from '../../testing/helpers/jetton/JettonWallet'
 import {
   ERROR_INVALID_EXCESSES_DESTINATION,
   ERROR_INVALID_RECIPIENT,
   WGRAM_MINT_OPCODE,
   WGRAM_WITHDRAW_EXCESS_OPCODE,
-} from '../../wrappers/wgram'
-import * as bouncer from '../../wrappers/test/mock/Bouncer'
-import { contractCode } from '../../wrappers/codeLoader'
+} from '../../testing/helpers/wgram'
+import * as bouncer from '../../testing/helpers/mock/Bouncer'
+import { contractCode } from '../../testing/helpers/common/codeLoader'
 
 const JETTON_DATA_URI = 'wgram.test'
 const MASTERCHAIN_ZERO_ADDRESS = Address.parse(`-1:${'0'.repeat(64)}`)

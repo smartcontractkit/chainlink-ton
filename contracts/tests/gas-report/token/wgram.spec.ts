@@ -2,10 +2,16 @@ import '@ton/test-utils'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { beginCell, toNano } from '@ton/core'
 
-import { JettonMinter, builder as minterBuilder } from '../../../wrappers/jetton/JettonMinter'
-import { JettonWallet, builder as walletBuilder } from '../../../wrappers/jetton/JettonWallet'
-import { WGRAM_MINT_OPCODE } from '../../../wrappers/wgram'
-import { contractCode } from '../../../wrappers/codeLoader'
+import {
+  JettonMinter,
+  builder as minterBuilder,
+} from '../../../testing/helpers/jetton/JettonMinter'
+import {
+  JettonWallet,
+  builder as walletBuilder,
+} from '../../../testing/helpers/jetton/JettonWallet'
+import { WGRAM_MINT_OPCODE } from '../../../testing/helpers/wgram'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { WgramHarnessContract, deployWgramHarness } from '../harness'
 import { runTokenGasCalibration, cellStats } from './gas'
 

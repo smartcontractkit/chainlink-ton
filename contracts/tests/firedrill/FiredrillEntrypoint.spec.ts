@@ -1,13 +1,13 @@
 import { toNano } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import { FiredrillEntrypoint } from '../../wrappers/firedrill/FiredrillEntrypoint'
-import { FiredrillOnRamp } from '../../wrappers/firedrill/FiredrillOnRamp'
-import { FiredrillOffRamp } from '../../wrappers/firedrill/FiredrillOffRamp'
+import { FiredrillEntrypoint } from '../../testing/helpers/firedrill/FiredrillEntrypoint'
+import { FiredrillOnRamp } from '../../testing/helpers/firedrill/FiredrillOnRamp'
+import { FiredrillOffRamp } from '../../testing/helpers/firedrill/FiredrillOffRamp'
 import { setupFiredrill, CHAINSEL_TON_TEST } from './Firedrill.Setup'
 import { assertLog } from '../Logs'
-import { LogTypes } from '../../wrappers/ccip/Logs'
-import * as CrossChainAddressCodec from '../../wrappers/ccip/common/CrossChainAddressCodec'
+import { LogTypes } from '../../testing/helpers/ccip/Logs'
+import * as CrossChainAddressCodec from '../../testing/helpers/ccip/CrossChainAddressCodec'
 
 describe('FiredrillEntrypoint - Unit Tests', () => {
   let blockchain: Blockchain

@@ -1,15 +1,15 @@
 import { Blockchain, SandboxContract, TreasuryContract, BlockchainTransaction } from '@ton/sandbox'
 import { toNano, Cell, Address } from '@ton/core'
-import * as rt from '../../../../wrappers/gen/ccip/Router'
-import { Costs, createCursePolicy } from '../../../../wrappers/ccip/Router'
-import * as or from '../../../../wrappers/gen/ccip/OnRamp'
-import * as fq from '../../../../wrappers/gen/ccip/FeeQuoter'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import { Costs, createCursePolicy } from '../../../../testing/helpers/ccip/Router'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
 import '@ton/test-utils'
-import { NATIVE_GRAM } from '../../../../src/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 import { setupTestFeeQuoter } from '../../../ccip/helpers/SetUp'
 import { createExtraArgs, createPayloadBytes, HARD_MAX_DATA_BYTES } from './config'
 import { AddressBook, formatRow, GasReport, gasReportConfig } from '../../utils'
-import { contractCode } from '../../../../wrappers/codeLoader'
+import { contractCode } from '../../../../testing/helpers/common/codeLoader'
 import { ChainFamilySelectors, ChainSelectors } from '../../../utils/Selectors'
 import EVM_ADDRESS from '../../../utils/evmAddress'
 
@@ -225,7 +225,7 @@ async function measureGetValidatedFee(
         receiver: EVM_ADDRESS,
         data: payload,
         tokenAmounts: [],
-        feeToken: NATIVE_GRAM,
+        feeToken: FeeTokens.native,
         extraArgs: rt.GenericExtraArgsV2.fromSlice(createExtraArgs().beginParse()),
       }),
     }),

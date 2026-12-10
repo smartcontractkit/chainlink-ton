@@ -3,16 +3,17 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
 import * as coverage from '../../coverage/coverage'
 
-import * as or from '../../../wrappers/gen/ccip/OnRamp'
-import * as ex from '../../../wrappers/gen/ccip/CCIPSendExecutor'
-import * as dep from '../../../wrappers/libraries/Deployable'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import * as ex from '@chainlink/ton-ccip-contracts/bindings/CCIPSendExecutor'
+import * as dep from '../../../testing/helpers/lib/Deployable'
 import { setup } from './OnRamp.Setup'
-import * as bouncer from '../../../wrappers/test/mock/Bouncer'
-import { generateRandomContractId, NATIVE_GRAM } from '../../../src/utils'
-import { contractCode } from '../../../wrappers/codeLoader'
+import * as bouncer from '../../../testing/helpers/mock/Bouncer'
+import { generateRandomContractId } from '../../../testing/helpers/common/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { ChainFamilySelectors, ChainSelectors } from '../../utils/Selectors'
 import EVM_ADDRESS from '../../utils/evmAddress'
-import { onrampSendCost } from '../../../wrappers/ccip/OnRamp'
+import { onrampSendCost } from '../../../testing/helpers/ccip/OnRamp'
 import { findTransactionRequired } from '@ton/test-utils'
 
 describe('OnRamp - WithdrawFeeTokens', () => {
@@ -105,7 +106,7 @@ describe('OnRamp - WithdrawFeeTokens', () => {
 
   it('should fail to withdraw non empty fee tokens', async () => {
     const result = await onramp.sendOnRampWithdrawFeeTokens(deployer.getSender(), toNano('0.5'), {
-      feeTokens: [NATIVE_GRAM],
+      feeTokens: [FeeTokens.native],
     })
 
     expect(result.transactions).toHaveTransaction({
@@ -247,8 +248,8 @@ describe('OnRamp - WithdrawFeeTokens', () => {
       // A token transfer keeps the executor mid-flight after the reservation:
       // it pauses awaiting the TokenAdminRegistry's reply instead of finishing
       // immediately (which would release the reservation in the same chain).
-      tokenAmounts: [or.TokenAmount.create({ amount: toNano('1'), token: NATIVE_GRAM })],
-      feeToken: NATIVE_GRAM,
+      tokenAmounts: [or.TokenAmount.create({ amount: toNano('1'), token: FeeTokens.native })],
+      feeToken: FeeTokens.native,
       extraArgs: or.GenericExtraArgsV2.create({
         gasLimit: 100n,
         allowOutOfOrderExecution: true,

@@ -55,3 +55,17 @@ struct OffRamp_UpdatePricesBounced {
     feeQuoter: address;
     errorCode: int32;
 }
+
+// The Typescript generator doesn't expose constants, so the topics are exposed through this enum.
+/// `OffRamp_Topic` lists the topics (`crc32` of the event name) of the events emitted by the OffRamp.
+enum OffRamp_Topic: uint32 {
+    ExecutionStateChanged = EXECUTION_STATE_CHANGED_TOPIC as int
+    CommitReportAccepted = TOPIC_COMMIT_REPORT_ACCEPTED as int
+    SourceChainSelectorAdded = SOURCE_CHAIN_SELECTOR_ADDED_TOPIC as int
+    SourceChainConfigUpdated = SOURCE_CHAIN_CONFIG_UPDATED_TOPIC as int
+    DynamicConfigSet = DYNAMIC_CONFIG_SET_TOPIC as int
+    ReceiveExecutorInitExecuteBounced = RECEIVE_EXECUTOR_INIT_EXECUTE_BOUNCED as int
+    DeployableInitializeBounced = DEPLOYABLE_INITIALIZE_BOUNCED_TOPIC as int
+    RouteMessageBounced = ROUTE_MESSAGE_BOUNCED_TOPIC as int
+    UpdatePricesBounced = UPDATE_PRICES_BOUNCED_TOPIC as int
+}

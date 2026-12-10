@@ -3,13 +3,14 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Address, beginCell, Cell, toNano } from '@ton/core'
 
 import * as coverage from '../../coverage/coverage'
-import { contractCode } from '../../../wrappers/codeLoader'
-import * as rt from '../../../wrappers/gen/ccip/Router'
-import * as deposit from '../../../wrappers/gen/ccip/DepositAccount'
-import * as dep from '../../../wrappers/libraries/Deployable'
-import * as NameSpace from '../../../wrappers/ccip/NameSpace'
-import { Costs } from '../../../wrappers/ccip/Router'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import * as deposit from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
+import * as dep from '../../../testing/helpers/lib/Deployable'
+import { Costs } from '../../../testing/helpers/ccip/Router'
 import { setup, contractsCoverageConfig } from './Router.Setup'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
+import { deployable } from '@chainlink/ton-contracts'
 
 const getSenderAccountValue = Costs.getSenderAccount
 
@@ -55,9 +56,9 @@ describe('Router.getSenderAccount', () => {
     user: Address = sender.address,
     jetton: Address = token,
   ): Address =>
-    NameSpace.deriveAddress(
+    deployable.deriveAddress(
       router.address,
-      NameSpace.CCIPNamespace.SenderAccount,
+      Namespaces.SenderAccount,
       beginCell().storeAddress(user).storeAddress(jetton),
       deployableCode,
     )

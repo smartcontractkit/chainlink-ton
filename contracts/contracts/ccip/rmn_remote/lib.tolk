@@ -164,3 +164,9 @@ struct Uncursed {
     subject: uint128;
 }
 
+// The Typescript generator doesn't expose constants, so the topics are exposed through this enum.
+/// `RMNRemote_Topic` lists the topics (`crc32` of the event name) of the events emitted by the contracts that apply the RMN curse policy (the Router and the token pools).
+enum RMNRemote_Topic: uint32 {
+    Cursed = CURSED_TOPIC as int
+    Uncursed = UNCURSED_TOPIC as int
+}

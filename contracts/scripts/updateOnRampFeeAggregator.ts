@@ -1,7 +1,7 @@
 import { Address, toNano } from '@ton/core'
 import { NetworkProvider } from '@ton/blueprint'
 import { WalletContractV5R1 } from '@ton/ton'
-import * as or from '../wrappers/gen/ccip/OnRamp'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
 import * as fs from 'fs'
 import * as path from 'path'
 import * as readline from 'readline'

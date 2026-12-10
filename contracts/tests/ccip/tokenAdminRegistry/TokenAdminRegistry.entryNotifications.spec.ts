@@ -4,8 +4,8 @@ import { Address, Cell, toNano } from '@ton/core'
 import { Blockchain, internal } from '@ton/sandbox'
 
 import * as coverage from '../../coverage/coverage'
-import * as tar from '../../../wrappers/gen/ccip/TokenAdminRegistry'
-import { EventTopics } from '../../../wrappers/ccip/TokenAdminRegistry'
+import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
+import { EventTopics } from '../../../testing/helpers/ccip/TokenAdminRegistry'
 import {
   Fixture,
   RegistryErrors,

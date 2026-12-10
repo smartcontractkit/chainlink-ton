@@ -4,16 +4,16 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Address, Cell, toNano } from '@ton/core'
 import { SigningKey, randomBytes, computeAddress } from 'ethers'
 
-import { asSnakedCell, generateRandomContractId } from '../../src/utils'
+import { asSnakedCell, generateRandomContractId } from '../../testing/helpers/common/utils'
 import * as coverage from '../coverage/coverage'
 
-import { mcms } from '../../wrappers/mcms'
-import { rbactl } from '../../wrappers/mcms'
-import { ac } from '../../wrappers/lib/access'
-import * as counter from '../../wrappers/examples/Counter'
-import * as ownable2step from '../../wrappers/libraries/access/Ownable2Step'
+import { mcms } from '../../testing/helpers/mcms'
+import { rbactl } from '../../testing/helpers/mcms'
+import { ac } from '../../testing/helpers/lib/access'
+import * as counter from '../../testing/helpers/examples/Counter'
+import * as ownable2step from '../../testing/helpers/lib/access/Ownable2Step'
 
-import { merkleProof } from '../../src/mcms'
+import { merkleProof } from '../../testing/helpers/mcms/utils'
 
 describe('MCMS - IntegrationTest', () => {
   let blockchain: Blockchain

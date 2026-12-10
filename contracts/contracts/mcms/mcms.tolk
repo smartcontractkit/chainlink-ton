@@ -21,6 +21,7 @@ contract MCMS {
 
     storage: MCMS_Data
     incomingMessages: MCMS_InMessage
+    forceAbiExport: MCMS_Topic
 }
 
 /// This is a multi-sig contract that supports signing many transactions (called "ops" in
@@ -481,6 +482,12 @@ const MAX_SIGNERS_PER_STAGE = 32;
 
 
 const TOPIC_BOUNCE_HANDLED = "MCMS_BounceHandled".crc32();
+
+// The Typescript generator doesn't expose constants, so the topics are exposed through this enum.
+/// `MCMS_Topic` lists the topics (`crc32` of the event name) of the events emitted by the MCMS.
+enum MCMS_Topic: uint32 {
+    MCMS_BounceHandled = TOPIC_BOUNCE_HANDLED as int
+}
 
 /// Error codes used by the Timelock contract.
 enum MCMS_Error {

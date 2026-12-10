@@ -8,12 +8,12 @@ import { ChainSelectors } from '../../utils/Selectors'
 import * as coverage from '../../coverage/coverage'
 
 import { FeeQuoterSetup, FeeQuoterFeeSetup, Token } from './FeeQuoterSetup'
-import { FromBuffer, ToBuffer } from '../../../wrappers/ccip/common/CrossChainAddressCodec'
-import { Router_CCIPSend_RawData } from '../../../wrappers/ccip/Router'
-import * as feeQuoter from '../../../wrappers/gen/ccip/FeeQuoter'
-import * as feeQuoterManual from '../../../wrappers/ccip/FeeQuoter'
-import * as rt from '../../../wrappers/gen/ccip/Router'
-import * as sx from '../../../wrappers/gen/ccip/CCIPSendExecutor'
+import { FromBuffer, ToBuffer } from '../../../testing/helpers/ccip/CrossChainAddressCodec'
+import { Router_CCIPSend_RawData } from '../../../testing/helpers/ccip/Router'
+import * as feeQuoter from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
+import * as feeQuoterManual from '../../../testing/helpers/ccip/FeeQuoter'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import * as sx from '@chainlink/ton-ccip-contracts/bindings/CCIPSendExecutor'
 
 describe('FeeQuoter GetValidatedFee', () => {
   let setup: FeeQuoterFeeSetup

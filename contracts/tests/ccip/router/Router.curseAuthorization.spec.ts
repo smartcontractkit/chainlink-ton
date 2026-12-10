@@ -1,17 +1,17 @@
 import { toNano, Address } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import { LogTypes } from '../../../wrappers/ccip/Logs'
+import { LogTypes } from '../../../testing/helpers/ccip/Logs'
 import { assertLog } from '../../Logs'
 import * as coverage from '../../coverage/coverage'
 
-import * as rt from '../../../wrappers/gen/ccip/Router'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import {
   CURSE_ROLE,
   UNCURSE_ROLE,
   createEmptyCursePolicy,
   createSplitCursePolicy,
-} from '../../../wrappers/ccip/Router'
+} from '../../../testing/helpers/ccip/Router'
 import { setup, contractsCoverageConfig } from './Router.Setup'
 
 const DEFAULT_ADMIN_ROLE = 0n

@@ -29,6 +29,7 @@ contract FeeQuoter {
 
     storage: Storage
     incomingMessages: FeeQuoter_InMessage | Ownable2Step_Messages
+    forceAbiExport: FeeQuoter_Topic
     thrownErrors: FeeQuoter_Error | Ownable2Step_Error | Upgradeable_Error | Withdrawable_Error | Utils_Error | DestFamilyAddressValidation_Error
 }
 

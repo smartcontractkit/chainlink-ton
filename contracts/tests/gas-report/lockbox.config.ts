@@ -1,9 +1,11 @@
 import type { Config } from 'jest'
+import moduleNameMapper from '../../jest.moduleNameMapper.js'
 
 // JettonLockBox deposit/withdraw calibration.
 const config: Config = {
   rootDir: '../..',
   preset: 'ts-jest',
+  moduleNameMapper,
   testEnvironment: '@ton/sandbox/jest-environment',
   testMatch: ['**/tests/gas-report/pools/lockbox.spec.ts'],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],

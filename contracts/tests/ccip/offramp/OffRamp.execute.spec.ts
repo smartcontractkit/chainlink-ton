@@ -2,31 +2,31 @@ import { Address, Cell, toNano, beginCell, loadShardAccount, storeShardAccount }
 import { Blockchain, createShardAccount } from '@ton/sandbox'
 import { findTransaction } from '@ton/test-utils'
 
-import { generateMockTonAddress } from '../../../src/utils'
+import { generateMockTonAddress } from '../../../testing/helpers/common/utils'
 import * as coverage from '../../coverage/coverage'
 import { MerkleHelper } from '../../lib/merkle_proof/helpers/MerkleMultiProofHelper'
 import { assertLog } from '../../Logs'
 import { ChainSelectors } from '../../utils/Selectors'
 import { snakeData, testSnakeData } from '../../utils/snakeData'
 import { sendMessageAsync, captureAccountChanges } from '../../utils/sendInternalMessage'
-import generateMessageID from '../../../src/offramp/generateMessageID'
+import { any2tvm } from '@chainlink/ton-ccip-contracts'
 
-import { contractCode } from '../../../wrappers/codeLoader'
-import * as ocr from '../../../wrappers/libraries/ocr/MultiOCR3Base'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import * as ocr from '../../../testing/helpers/lib/ocr/MultiOCR3Base'
 
-import * as mr from '../../../wrappers/gen/ccip/MerkleRoot'
-import * as rx from '../../../wrappers/gen/ccip/ReceiveExecutor'
-import * as tr from '../../../wrappers/gen/ccip/TestReceiver'
-import * as of from '../../../wrappers/gen/ccip/OffRamp'
-import * as rt from '../../../wrappers/gen/ccip/Router'
-import * as deposit from '../../../wrappers/gen/ccip/DepositAccount'
-import { JettonWallet } from '../../../wrappers/gen/ccip/cct/JettonWallet'
-import * as tp from '../../../wrappers/gen/ccip/pools/TokenPool'
-import * as trg from '../../../wrappers/gen/ccip/TokenAdminRegistryEntry'
-import * as tar from '../../../wrappers/gen/ccip/TokenAdminRegistry'
+import * as mr from '@chainlink/ton-ccip-contracts/bindings/MerkleRoot'
+import * as rx from '@chainlink/ton-ccip-contracts/bindings/ReceiveExecutor'
+import * as tr from '../../../testing/wrappers/ccip/TestReceiver'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import * as deposit from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
+import { JettonWallet } from '@chainlink/ton-ccip-contracts/bindings/cct/JettonWallet'
+import * as tp from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
+import * as trg from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistryEntry'
+import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
 
-import * as CCIPLogs from '../../../wrappers/ccip/Logs'
-import { RMNREMOTE_GLOBAL_CURSE_SUBJECT } from '../../../wrappers/ccip/Router'
+import * as CCIPLogs from '../../../testing/helpers/ccip/Logs'
+import { RMNREMOTE_GLOBAL_CURSE_SUBJECT } from '../../../testing/helpers/ccip/Router'
 
 import * as s from './OffRamp.Setup'
 import {
@@ -37,9 +37,9 @@ import {
   DEFAULT_MIN_TT_GASLIMIT,
   DEFAULT_TOKEN_DEST_GAS_AMOUNT,
   executeValue,
-} from '../../../wrappers/ccip/OffRamp'
+} from '../../../testing/helpers/ccip/OffRamp'
 
-import { codec } from '../../../wrappers/ccip/common/CrossChainAddressCodec'
+import { FromBuffer } from '../../../testing/helpers/ccip/CrossChainAddressCodec'
 
 describe('OffRamp - Execute', () => {
   let blockchain: Blockchain
@@ -130,7 +130,7 @@ describe('OffRamp - Execute', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const differentRootBytes = generateMessageID(differentMessage, metadataHash)
+      const differentRootBytes = any2tvm.messageId(differentMessage, metadataHash)
       const differentRoot = setup.createMerkleRoot(1n, 1n, differentRootBytes)
 
       // Setup configurations
@@ -188,7 +188,7 @@ describe('OffRamp - Execute', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const rootBytes = generateMessageID(message, metadataHash)
+      const rootBytes = any2tvm.messageId(message, metadataHash)
       const root = setup.createMerkleRoot(1n, 1n, rootBytes)
 
       // Setup configurations
@@ -439,7 +439,7 @@ describe('OffRamp - Execute', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const rootBytes = generateMessageID(message, metadataHash)
+      const rootBytes = any2tvm.messageId(message, metadataHash)
       const root = setup.createMerkleRoot(1n, 1n, rootBytes)
       await setup.commitReport([root])
 
@@ -461,7 +461,7 @@ describe('OffRamp - Execute', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const rootBytes = generateMessageID(message, metadataHash)
+      const rootBytes = any2tvm.messageId(message, metadataHash)
       const root = setup.createMerkleRoot(1n, 1n, rootBytes)
       await setup.commitReport([root])
 
@@ -510,7 +510,7 @@ describe('OffRamp - Execute', () => {
       const metadataHash = s.getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const rootBytes = generateMessageID(message, metadataHash)
+      const rootBytes = any2tvm.messageId(message, metadataHash)
       const root = setup.createMerkleRoot(1n, 1n, rootBytes)
       await setup.commitReport([root])
 
@@ -640,10 +640,7 @@ describe('OffRamp - Execute', () => {
     })
 
     it('should succeed with big source CrossChainAddress', async () => {
-      const bigSourceAddress = codec
-        .encode(Buffer.from('a'.repeat(64), 'hex'))
-        .asCell()
-        .asSlice() // 64 bytes address
+      const bigSourceAddress = FromBuffer(Buffer.alloc(64, 0xaa)) // the 64-byte maximum
       const message = setup.createTestMessage(1n, 1n, setup.receiver.address)
       message.sender = bigSourceAddress // Set the sender to the big address
 
@@ -916,7 +913,7 @@ describe('OffRamp - Execute', () => {
       await setup.executeReport(setup.createExecuteReport([message]))
 
       // The OffRamp's ReceiveExecutionID: the source chain, then the message ID's top 128 bits.
-      const messageId = generateMessageID(
+      const messageId = any2tvm.messageId(
         message,
         s.getDefaultMetadataHash(message.header.sourceChainSelector),
       )
@@ -966,7 +963,7 @@ describe('OffRamp - Execute', () => {
       )
 
       const messageIdSlice = beginCell()
-        .storeUint(generateMessageID(message, metadataHash), 256)
+        .storeUint(any2tvm.messageId(message, metadataHash), 256)
         .asSlice()
       const execId = messageIdSlice.loadUintBig(192)
 
@@ -1616,8 +1613,8 @@ describe('OffRamp - Execute', () => {
       )
 
       // Generate message IDs
-      const messageId1 = generateMessageID(message1, metadataHash)
-      const messageId2 = generateMessageID(message2, metadataHash)
+      const messageId1 = any2tvm.messageId(message1, metadataHash)
+      const messageId2 = any2tvm.messageId(message2, metadataHash)
 
       // Create merkle tree with both messages
       const merkleHelper = new MerkleHelper()
@@ -1679,8 +1676,8 @@ describe('OffRamp - Execute', () => {
       )
 
       // Generate message IDs
-      const messageId1 = generateMessageID(message1, metadataHash)
-      const messageId2 = generateMessageID(message2, metadataHash)
+      const messageId1 = any2tvm.messageId(message1, metadataHash)
+      const messageId2 = any2tvm.messageId(message2, metadataHash)
 
       // Create merkle tree with both messages
       const merkleHelper = new MerkleHelper()
@@ -1742,8 +1739,8 @@ describe('OffRamp - Execute', () => {
       )
 
       // Generate message IDs
-      const messageId1 = generateMessageID(message1, metadataHash)
-      const messageId2 = generateMessageID(message2, metadataHash)
+      const messageId1 = any2tvm.messageId(message1, metadataHash)
+      const messageId2 = any2tvm.messageId(message2, metadataHash)
 
       // Create merkle tree with both messages - IMPORTANT: We create it once and reuse for both proofs
       const merkleHelper = new MerkleHelper()
@@ -1842,8 +1839,8 @@ describe('OffRamp - Execute', () => {
       )
 
       // Generate message IDs
-      const messageId1 = generateMessageID(message1, metadataHash)
-      const messageId2 = generateMessageID(message2, metadataHash)
+      const messageId1 = any2tvm.messageId(message1, metadataHash)
+      const messageId2 = any2tvm.messageId(message2, metadataHash)
 
       // Create merkle tree with both messages
       const merkleHelper = new MerkleHelper()
@@ -1914,9 +1911,9 @@ describe('OffRamp - Execute', () => {
       )
 
       // Generate message IDs
-      const messageId1 = generateMessageID(message1, metadataHash)
-      const messageId2 = generateMessageID(message2, metadataHash)
-      const messageId3 = generateMessageID(message3, metadataHash)
+      const messageId1 = any2tvm.messageId(message1, metadataHash)
+      const messageId2 = any2tvm.messageId(message2, metadataHash)
+      const messageId3 = any2tvm.messageId(message3, metadataHash)
 
       // Create merkle tree with all three messages
       const merkleHelper = new MerkleHelper()
@@ -1985,7 +1982,7 @@ describe('OffRamp - Execute', () => {
       )
 
       // Generate message IDs for all messages
-      const messageIds = messages.map((msg) => generateMessageID(msg, metadataHash))
+      const messageIds = messages.map((msg) => any2tvm.messageId(msg, metadataHash))
 
       // Create merkle tree with all five messages
       const merkleHelper = new MerkleHelper()
@@ -2056,7 +2053,7 @@ describe('OffRamp - Execute', () => {
       )
 
       // Generate message IDs for all messages
-      const messageIds = messages.map((msg) => generateMessageID(msg, metadataHash))
+      const messageIds = messages.map((msg) => any2tvm.messageId(msg, metadataHash))
 
       // Create merkle tree with all five messages
       const merkleHelper = new MerkleHelper()

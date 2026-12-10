@@ -4,15 +4,16 @@ import { flattenTransaction } from '@ton/test-utils'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Cell, toNano, beginCell, Address } from '@ton/core'
 
-import { generateRandomContractId, NATIVE_GRAM } from '../../../src/utils'
+import { generateRandomContractId } from '../../../testing/helpers/common/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 
-import { contractCode } from '../../../wrappers/codeLoader'
-import * as feeQuoter from '../../../wrappers/gen/ccip/FeeQuoter'
-import * as manualfq from '../../../wrappers/ccip/FeeQuoter'
-import * as counter from '../../../wrappers/examples/Counter'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import * as feeQuoter from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
+import * as manualfq from '../../../testing/helpers/ccip/FeeQuoter'
+import * as counter from '../../../testing/helpers/examples/Counter'
 import * as decimals from '../../lib/pricing/Decimals'
-import * as rt from '../../../wrappers/gen/ccip/Router'
-import * as sx from '../../../wrappers/gen/ccip/CCIPSendExecutor'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import * as sx from '@chainlink/ton-ccip-contracts/bindings/CCIPSendExecutor'
 import { verifyBodyMessage } from '../../utils/verifyMessageBody'
 import { ChainFamilySelectors, ChainSelectors } from '../../utils/Selectors'
 import EVM_ADDRESS from '../../utils/evmAddress'
@@ -83,7 +84,7 @@ export class FeeQuoterSetup {
 
   // Native TON
   static readonly NATIVE_TON: Token = {
-    token: NATIVE_GRAM,
+    token: FeeTokens.native,
     price: decimals.TESTING_VALUES.tokenPrice.ton,
   }
   // Generate random address from "sLINK"
@@ -102,7 +103,7 @@ export class FeeQuoterSetup {
   static readonly DEST_TOKENS: Token[] = [FeeQuoterSetup.DEST_LINK, FeeQuoterSetup.NATIVE_TON]
 
   //
-  // Note: the FeeQuoter only accepts NATIVE_GRAM (already in SOURCE_TOKENS) as a
+  // Note: the FeeQuoter only accepts FeeTokens.native (already in SOURCE_TOKENS) as a
   // fee token; LINK is priced for the USD→juels conversion but cannot pay fees.
   static readonly SOURCE_FEE_TOKENS: Token[] = [...FeeQuoterSetup.SOURCE_TOKENS]
 

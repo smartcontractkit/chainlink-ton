@@ -1,17 +1,17 @@
 import { toNano, beginCell, contractAddress } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import * as rt from '../../../wrappers/gen/ccip/Router'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import {
   CURSE_ROLE,
   UNCURSE_ROLE,
   ROUTER_CONTRACT_VERSION,
   SUPPORTED_PREV_VERSIONS,
-} from '../../../wrappers/ccip/Router'
-import { contractCode } from '../../../wrappers/codeLoader'
+} from '../../../testing/helpers/ccip/Router'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { deployRouterContract } from './Router.Setup'
-import { LINK_TOKEN } from '../../../src/utils'
-import * as upgradeable from '../../../wrappers/libraries/versioning/Upgradeable'
+import { LINK_TOKEN } from '../../../testing/helpers/common/utils'
+import * as upgradeable from '../../../testing/helpers/lib/versioning/Upgradeable'
 
 const SUBJECT = 1n
 
@@ -96,12 +96,12 @@ describe('Router.cursing - migration from 1.6.x', () => {
     })
   }
 
-  it('rejects the upgrade when the legacy wrappedNative is not NATIVE_GRAM', async () => {
+  it('rejects the upgrade when the legacy wrappedNative is not FeeTokens.native', async () => {
     const [version, getPrevCode] = Object.entries(SUPPORTED_PREV_VERSIONS)[0]
     const prevCode = await getPrevCode()
 
     // Build the legacy storage manually with a mismatched wrappedNative:
-    // deployRouterContract always seeds NATIVE_GRAM, which migrate() accepts.
+    // deployRouterContract always seeds FeeTokens.native, which migrate() accepts.
     const owner = await blockchain.treasury('mismatchOwner')
     const legacyRMN = beginCell()
     rt.Ownable2Step.store(
@@ -117,7 +117,7 @@ describe('Router.cursing - migration from 1.6.x', () => {
       rt.Ownable2Step.create({ owner: owner.address, pendingOwner: null }),
       storageCell,
     )
-    storageCell.storeAddress(LINK_TOKEN) // wrappedNative: not the expected NATIVE_GRAM
+    storageCell.storeAddress(LINK_TOKEN) // wrappedNative: not the expected FeeTokens.native
     storageCell.storeDict(null) // onRamps
     storageCell.storeDict(null) // offRamps
     storageCell.storeRef(legacyRMN.endCell())

@@ -1,7 +1,7 @@
 import '@ton/test-utils'
 import { toNano } from '@ton/core'
 
-import * as rbactl from '../../wrappers/mcms/RBACTimelock'
+import * as rbactl from '../../testing/helpers/mcms/RBACTimelock'
 
 import { BaseTestSetup, TestCode } from './BaseTest'
 

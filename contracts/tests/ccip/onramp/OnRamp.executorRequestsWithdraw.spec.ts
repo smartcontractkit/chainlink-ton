@@ -1,20 +1,20 @@
 import { Address, beginCell, Cell, Sender, toNano } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import { generateRandomContractId } from '../../../src/utils'
+import { generateRandomContractId } from '../../../testing/helpers/common/utils'
 
-import * as or from '../../../wrappers/gen/ccip/OnRamp'
-import * as rt from '../../../wrappers/gen/ccip/Router'
-import * as ex from '../../../wrappers/gen/ccip/CCIPSendExecutor'
-import * as dep from '../../../wrappers/libraries/Deployable'
-import * as tp from '../../../wrappers/gen/ccip/pools/TokenPool'
-import * as bouncer from '../../../wrappers/test/mock/Bouncer'
-import { contractCode } from '../../../wrappers/codeLoader'
-import { FromBuffer } from '../../../wrappers/ccip/common/CrossChainAddressCodec'
-import { CCIPNamespace } from '../../../wrappers/ccip/NameSpace'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import * as ex from '@chainlink/ton-ccip-contracts/bindings/CCIPSendExecutor'
+import * as dep from '../../../testing/helpers/lib/Deployable'
+import * as tp from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
+import * as bouncer from '../../../testing/helpers/mock/Bouncer'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import { FromBuffer } from '../../../testing/helpers/ccip/CrossChainAddressCodec'
 import { ChainFamilySelectors, ChainSelectors } from '../../utils/Selectors'
 import { setup } from './OnRamp.Setup'
 import { findTransactionRequired } from '@ton/test-utils'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
 
 // Valid EVM destination token address: 32-byte abi-encoded, <= uint160, >= precompile space.
 const VALID_EVM_TOKEN_ADDRESS = Buffer.from(
@@ -51,7 +51,7 @@ function buildWithdrawRequest(opts: {
     tokenArgs: null,
     replyTo: opts.originalSender,
     finalizationValue: toNano('0.01'),
-    onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+    onRampNamespaces: new Set([Namespaces.SenderAccount]),
   })
 
   const prepared = tp.TokenPool_LockOrBurnPrepared.create({

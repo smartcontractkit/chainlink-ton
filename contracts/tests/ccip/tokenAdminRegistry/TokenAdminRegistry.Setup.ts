@@ -3,12 +3,13 @@ import '@ton/test-utils'
 import { Address, Cell, Message, beginCell, toNano } from '@ton/core'
 import { Blockchain, BlockchainTransaction, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import { generateRandomContractId } from '../../../src/utils'
-import { contractCode } from '../../../wrappers/codeLoader'
-import * as namespace from '../../../wrappers/ccip/NameSpace'
-import * as tar from '../../../wrappers/gen/ccip/TokenAdminRegistry'
-import * as tare from '../../../wrappers/gen/ccip/TokenAdminRegistryEntry'
+import { generateRandomContractId } from '../../../testing/helpers/common/utils'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
+import * as tare from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistryEntry'
 import { ContractCoverageConfig } from '../../coverage/coverage'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
+import { deployable } from '@chainlink/ton-contracts'
 
 type Result = { transactions: BlockchainTransaction[] }
 
@@ -124,9 +125,9 @@ export const tokenInfo = (fx: Fixture, tokenPool: Address | null = fx.pool, toke
   })
 
 export const entryAddress = (fx: Fixture, token = fx.token) =>
-  namespace.deriveAddress(
+  deployable.deriveAddress(
     fx.registry.address,
-    namespace.CCIPNamespace.TokenRegistry,
+    Namespaces.TokenRegistry,
     beginCell().storeAddress(token),
     fx.deployableCode,
   )

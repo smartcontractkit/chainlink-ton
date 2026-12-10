@@ -2,8 +2,8 @@ import '@ton/test-utils'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Address, beginCell, Cell, toNano } from '@ton/core'
 
-import { builder as minterBuilder } from '../../../wrappers/jetton/JettonMinter'
-import { JettonWallet } from '../../../wrappers/jetton/JettonWallet'
+import { builder as minterBuilder } from '../../../testing/helpers/jetton/JettonMinter'
+import { JettonWallet } from '../../../testing/helpers/jetton/JettonWallet'
 
 /// The token's own gas estimates, read from the on-chain cost model via a harness getter. These are
 /// the exact constants the wallet/minter fund against; a calibration test asserts measured == these.

@@ -25,6 +25,18 @@ jobs:
       - name: Run build
         run: |
           nix develop .#contracts -c sh -c 'cd contracts && yarn && yarn build'
+      - name: Check published packages stay runtime-only
+        run: |
+          pushd contracts
+          nix develop .#contracts -c yarn typecheck:packages
+      - name: Lint the published packages' imports
+        run: |
+          pushd contracts
+          nix develop .#contracts -c yarn lint:packages
+      - name: Build the published packages and check them as a consumer would
+        run: |
+          pushd contracts
+          nix develop .#contracts -c sh -c 'yarn build:packages && yarn check:packages'
       - name: Run tests
         run: |
           pushd contracts

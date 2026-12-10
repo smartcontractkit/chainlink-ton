@@ -2,19 +2,21 @@ import { Address, beginCell, Cell, Sender, toNano } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
 import { ChainSelectors } from '../../utils/Selectors'
-import { NATIVE_GRAM } from '../../../src/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 import { testSnakeData } from '../../utils/snakeData'
 import * as coverage from '../../coverage/coverage'
 import EVM_ADDRESS from '../../utils/evmAddress'
 
-import * as or from '../../../wrappers/gen/ccip/OnRamp'
-import * as ex from '../../../wrappers/gen/ccip/CCIPSendExecutor'
-import * as dep from '../../../wrappers/libraries/Deployable'
-import { contractCode } from '../../../wrappers/codeLoader'
-import * as on from '../../../wrappers/gen/ccip/OnRamp'
-import generateMessageID, { getMetadataHash } from '../../../src/onramp/generateMessageID'
-import * as tmh from '../../../wrappers/gen/test/TestMsgHasher'
-import { onrampSendCost } from '../../../wrappers/ccip/OnRamp'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import * as ex from '@chainlink/ton-ccip-contracts/bindings/CCIPSendExecutor'
+import * as dep from '../../../testing/helpers/lib/Deployable'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import * as on from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import generateMessageID, {
+  getMetadataHash,
+} from '../../../testing/helpers/ccip/onramp/generateMessageID'
+import * as tmh from '../../../testing/wrappers/lib/TestMsgHasher'
+import { onrampSendCost } from '../../../testing/helpers/ccip/OnRamp'
 import { setup } from './OnRamp.Setup'
 
 describe('OnRamp - generate message id', () => {
@@ -34,7 +36,7 @@ describe('OnRamp - generate message id', () => {
     receiver: EVM_ADDRESS,
     data: [],
     tokenAmounts: [],
-    feeToken: NATIVE_GRAM,
+    feeToken: FeeTokens.native,
     extraArgs: or.GenericExtraArgsV2.create({
       gasLimit: 100n,
       allowOutOfOrderExecution: true,

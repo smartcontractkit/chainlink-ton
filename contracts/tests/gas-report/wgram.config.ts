@@ -1,9 +1,11 @@
 import type { Config } from 'jest'
+import moduleNameMapper from '../../jest.moduleNameMapper.js'
 
 // wGRAM token: mint / transfer / burn calibration + fee-shape invariants.
 const config: Config = {
   rootDir: '../..',
   preset: 'ts-jest',
+  moduleNameMapper,
   testEnvironment: '@ton/sandbox/jest-environment',
   testMatch: ['**/tests/gas-report/token/wgram.spec.ts'],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],

@@ -3,22 +3,22 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
 import { crc32 } from 'zlib'
 import * as coverage from '../../coverage/coverage'
-import { errorCode, facilityId } from '../../../wrappers/utils'
-import { contractCode } from '../../../wrappers/codeLoader'
+import { errorCode, facilityId } from '../../../testing/helpers/common/wrapperUtils'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 
 import * as TypeAndVersionSpec from '../../lib/versioning/TypeAndVersionSpec'
 import * as UpgradeableSpec from '../../lib/versioning/UpgradeableSpec'
 import { newWithdrawableSpec } from '../../lib/funding/WithdrawableSpec'
 import { ownable2StepSpec } from '../../lib/access/Ownable2StepSpec'
-import * as ownable2step from '../../../wrappers/libraries/access/Ownable2Step'
-import * as rt from '../../../wrappers/gen/ccip/Router'
+import * as ownable2step from '../../../testing/helpers/lib/access/Ownable2Step'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import {
   FACILITY_NAME,
   ROUTER_CONTRACT_VERSION,
   SUPPORTED_PREV_VERSIONS,
   FACILITY_ID,
   ERROR_CODE,
-} from '../../../wrappers/ccip/Router'
+} from '../../../testing/helpers/ccip/Router'
 import { contractsCoverageConfig, deployRouterContract, setup } from './Router.Setup'
 import { toNano } from '@ton/core'
 

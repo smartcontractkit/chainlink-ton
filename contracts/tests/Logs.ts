@@ -1,15 +1,15 @@
 import { Address, beginCell, Cell, Message } from '@ton/core'
 import { BlockchainTransaction } from '@ton/sandbox'
-import * as CCIPLogs from '../wrappers/ccip/Logs'
-import * as OCR3Logs from '../wrappers/libraries/ocr/Logs'
-import { fromSnakeData } from '../src/utils/types'
+import * as CCIPLogs from '../testing/helpers/ccip/Logs'
+import * as OCR3Logs from '../testing/helpers/lib/ocr/Logs'
+import { fromSnakeData } from '../testing/helpers/common/utils/types'
 import { prettifyAddressesMap } from './utils/prettyPrint'
 import { crc32 } from 'zlib'
-import * as rt from '../wrappers/gen/ccip/Router'
-import * as on from '../wrappers/gen/ccip/OnRamp'
-import * as of from '../wrappers/gen/ccip/OffRamp'
-import * as fq from '../wrappers/gen/ccip/FeeQuoter'
-import { Decoder } from '../src/utils/codec'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import * as on from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
+import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
+import { Decoder } from '../testing/helpers/common/utils/codec'
 
 // https://github.com/ton-blockchain/liquid-staking-contract/blob/1f4e9badbed52a4cf80cc58e4bb36ed375c6c8e7/utils.ts#L269-L294
 export const getExternals = (transactions: BlockchainTransaction[]) => {

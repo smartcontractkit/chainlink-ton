@@ -2,8 +2,9 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Cell, toNano } from '@ton/core'
 
 import { ChainSelectors } from '../../utils/Selectors'
-import { contractCode } from '../../../wrappers/codeLoader'
-import { generateRandomContractId, LINK_TOKEN, NATIVE_GRAM } from '../../../src/utils'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import { generateRandomContractId, LINK_TOKEN } from '../../../testing/helpers/common/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 import {
   FeeQuoter,
   FeeQuoterDestChainConfig,
@@ -14,7 +15,7 @@ import {
   PriceUpdates,
   Storage,
   TimestampedPrice,
-} from '../../../wrappers/gen/ccip/FeeQuoter'
+} from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
 
 export const setupTestFeeQuoter = async (
   deployer: SandboxContract<TreasuryContract>,
@@ -32,7 +33,7 @@ export const setupTestFeeQuoter = async (
     tokenPriceStalenessThreshold: 1000n,
     usdPerToken: new Map([
       [
-        NATIVE_GRAM,
+        FeeTokens.native,
         TimestampedPrice.create({ value: 123n, timestamp: BigInt(Math.floor(Date.now() / 1000)) }),
       ],
       [
@@ -85,7 +86,7 @@ export const setupTestFeeQuoter = async (
   expect(result.transactions).toHaveTransaction({ to: feeQuoter.address, success: true })
 
   result = await feeQuoter.sendFeeQuoterUpdateFeeTokens(deployer.getSender(), toNano('1'), {
-    add: new Map([[NATIVE_GRAM, FeeToken.create({ premiumMultiplierWeiPerEth: 1n })]]),
+    add: new Map([[FeeTokens.native, FeeToken.create({ premiumMultiplierWeiPerEth: 1n })]]),
     remove: [],
   })
   expect(result.transactions).toHaveTransaction({ to: feeQuoter.address, success: true })

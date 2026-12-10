@@ -1,16 +1,15 @@
-import { Cell, beginCell, Address, toNano } from '@ton/core'
+import { beginCell, Address, toNano } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import '@ton/test-utils'
 import * as fs from 'fs'
 import * as path from 'path'
-import { bigIntToUint8Array } from '../../../src/utils'
-import * as CrossChainAddressCodec from '../../../wrappers/ccip/common/CrossChainAddressCodec'
-import * as of from '../../../wrappers/gen/ccip/OffRamp'
+import * as CrossChainAddressCodec from '../../../testing/helpers/ccip/CrossChainAddressCodec'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
 import { ChainSelectors } from '../../utils/Selectors'
-import generateMessageID, { getMetadataHash } from '../../../src/offramp/generateMessageID'
+import { any2tvm } from '@chainlink/ton-ccip-contracts'
 import { EVM_ONRAMP_ADDRESS_TEST, EVM_SENDER_ADDRESS_TEST } from './OffRamp.Setup'
-import * as tmh from '../../../wrappers/gen/test/TestMsgHasher'
-import { contractCode } from '../../../wrappers/codeLoader'
+import * as tmh from '../../../testing/wrappers/lib/TestMsgHasher'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 
 // Single source of truth for the expected MessageIDs of the fixed messages below, shared
 // with the Go implementation (cciplib/ccip/codec/msghasher_test.go). Golden values are
@@ -127,14 +126,14 @@ describe('OffRamp - Message ID', () => {
         tokenAmounts,
       })
 
-      const metadataHash = getMetadataHash(
+      const metadataHash = any2tvm.metadataHash(
         BigInt(header.sourceChainSelector),
         BigInt(header.destChainSelector),
         EVM_ONRAMP_ADDRESS_TEST,
       )
 
       // Local TypeScript calculation, independent of the contract
-      const localMessageId = generateMessageID(message, metadataHash)
+      const localMessageId = any2tvm.messageId(message, metadataHash)
 
       // On-chain calculation via the real Tolk implementation (msg_hasher.tolk wraps
       // Any2TVMRampMessage.generateMessageId from ccip/offramp/types.tolk)
@@ -171,12 +170,12 @@ describe('OffRamp - Message ID', () => {
     }
   })
 
-  it('getMetadataHash matches the on-chain msg_hasher implementation', async () => {
+  it('any2tvm.metadataHash matches the on-chain msg_hasher implementation', async () => {
     const sourceChainSelector = ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001
     const destChainSelector = ChainSelectors.testnet.ton
 
     // Local TypeScript calculation, independent of the contract
-    const localMetadataHash = getMetadataHash(
+    const localMetadataHash = any2tvm.metadataHash(
       sourceChainSelector,
       destChainSelector,
       EVM_ONRAMP_ADDRESS_TEST,

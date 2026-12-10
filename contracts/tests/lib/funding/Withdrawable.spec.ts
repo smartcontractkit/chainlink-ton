@@ -1,4 +1,4 @@
-import * as withdrawable from '../../../wrappers/libraries/funding/Withdrawable'
+import * as withdrawable from '../../../testing/helpers/lib/funding/Withdrawable'
 import { crc32 } from 'zlib'
 
 describe('Withdrawable', () => {

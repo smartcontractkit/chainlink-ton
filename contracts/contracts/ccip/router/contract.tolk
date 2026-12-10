@@ -46,7 +46,7 @@ contract Router {
 
     storage: Storage
     incomingMessages: Router_InMsg | Ownable2Step_Messages
-    forceAbiExport: (AccessControl_InMessage | Router_GetValidatedFeeContext)
+    forceAbiExport: (AccessControl_InMessage | Router_GetValidatedFeeContext | Router_FeeTokens, Router_Topic, RMNRemote_Topic)
     thrownErrors: Router_Error
 }
 

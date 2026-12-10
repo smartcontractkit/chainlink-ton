@@ -5,9 +5,9 @@ import { Cell, toNano } from '@ton/core'
 import { crc32 } from 'zlib'
 import * as coverage from '../coverage/coverage'
 
-import { mcms } from '../../wrappers/mcms'
-import { errorCode } from '../../wrappers/utils'
-import { generateRandomContractId } from '../../src/utils'
+import { mcms } from '../../testing/helpers/mcms'
+import { errorCode } from '../../testing/helpers/common/wrapperUtils'
+import { generateRandomContractId } from '../../testing/helpers/common/utils'
 
 describe('MCMS', () => {
   let blockchain: Blockchain

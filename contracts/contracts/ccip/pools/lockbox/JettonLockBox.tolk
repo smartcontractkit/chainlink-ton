@@ -31,6 +31,7 @@ contract JettonLockBox {
     storage: Storage
     incomingMessages: JettonLockBox_InMessage
     outgoingMessages: JettonLockBox_OutMessage
+    forceAbiExport: JettonLockBox_Topic
 }
 
 const CONTRACT_VERSION = "0.1.0".literalSlice();
