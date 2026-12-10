@@ -494,6 +494,24 @@ type dagBranch struct {
 	Right *cell.Cell `tlb:"^"`
 }
 
+func TestDecodeTLBDefaultExpandsSharedCells(t *testing.T) {
+	tlbs := tvm.MustNewTLBMap([]any{dagLeaf{}, dagBranch{}})
+	leaf := mustToCell(dagLeaf{})
+	root := mustToCell(dagBranch{Left: leaf, Right: leaf})
+
+	_, full, err := codec.DecodeTLBValToJSON(root, tlbs)
+	require.NoError(t, err)
+	fullJSON, err := json.Marshal(full)
+	require.NoError(t, err)
+	require.NotContains(t, string(fullJSON), `"$cell"`, "default decoding must stay lossless for tooling")
+
+	_, bounded, err := codec.DecodeTLBValToJSONBounded(root, tlbs)
+	require.NoError(t, err)
+	boundedJSON, err := json.Marshal(bounded)
+	require.NoError(t, err)
+	require.Contains(t, string(boundedJSON), `"$cell"`, "bounded decoding must reference repeated cells")
+}
+
 func TestDecodeTLBSharedCellDAGIsBounded(t *testing.T) {
 	tlbs := tvm.MustNewTLBMap([]any{dagLeaf{}, dagBranch{}})
 
@@ -514,7 +532,7 @@ func TestDecodeTLBSharedCellDAGIsBounded(t *testing.T) {
 	}
 	done := make(chan result, 1)
 	go func() {
-		typeName, out, err := codec.DecodeTLBValToJSON(root, tlbs)
+		typeName, out, err := codec.DecodeTLBValToJSONBounded(root, tlbs)
 		done <- result{typeName: typeName, out: out, err: err}
 	}()
 
@@ -546,7 +564,7 @@ func TestDecodeTLBSharedUnknownCellIsElided(t *testing.T) {
 		root = mustToCell(dagBranch{Left: payload, Right: root})
 	}
 
-	_, out, err := codec.DecodeTLBValToJSON(root, tlbs)
+	_, out, err := codec.DecodeTLBValToJSONBounded(root, tlbs)
 	require.NoError(t, err)
 
 	raw, err := json.Marshal(out)
@@ -578,7 +596,7 @@ func TestDecodeTLBSharedUnknownSubtreeIsBounded(t *testing.T) {
 		root = mustToCell(dagBranch{Left: payload, Right: root})
 	}
 
-	_, out, err := codec.DecodeTLBValToJSON(root, tlbs)
+	_, out, err := codec.DecodeTLBValToJSONBounded(root, tlbs)
 	require.NoError(t, err)
 
 	raw, err := json.Marshal(out)
