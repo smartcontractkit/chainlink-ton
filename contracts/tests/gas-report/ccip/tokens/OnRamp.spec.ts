@@ -307,8 +307,8 @@ describe('CCIP OnRamp Token Transfer Gas Estimation', () => {
 
     const sendRetains: BalanceRule[] = onRampRetains.tokenSend.successful(kind)
     const poolRejectedRetains = onRampRetains.tokenSend.poolRejected
-    const withdrawFailedRetains = onRampRetains.tokenSend.withdrawFailed(kind)
-    const onRampRejectedRetains = onRampRetains.tokenSend.onRampRejected(kind)
+    const withdrawFailedRetains = onRampRetains.tokenSend.withdrawFailed
+    const onRampRejectedRetains = onRampRetains.tokenSend.onRampRejected
     const sendFlow = (data: bigint[]) => ({
       run: () => ccipSend(token, data),
       book,
@@ -410,8 +410,8 @@ describe('CCIP OnRamp Token Transfer Gas Estimation', () => {
     })
 
     // The OnRamp rejects the pool's prepared dest data after pool admission. The executor is
-    // settled by the OnRamp directly and the refund-only TP notification is relayed through the
-    // Router; this exercises OnRamp.settleWithdrawFailure's reserve/send ordering.
+    // settled by the OnRamp directly; the rate limit is consumed only on custody delivery, so
+    // there is no pool refund to relay.
     it('should measure a token transfer rejected by OnRamp validation', async () => {
       const badToken = await deployRegisteredToken(kind, FromBuffer(Buffer.alloc(20, 0xab)))
       const { book: badBook, senderAccount: badSenderAccount } = await addressBook(badToken)
@@ -431,11 +431,6 @@ describe('CCIP OnRamp Token Transfer Gas Estimation', () => {
         to: onRamp.address,
         op: or.OnRamp_ExecutorRequestsWithdraw.PREFIX,
         success: true,
-      })
-      expect(result.transactions).toHaveTransaction({
-        from: onRamp.address,
-        to: router.address,
-        op: rt.Router_LockOrBurnWithdrawFailedForwardTP.PREFIX,
       })
       expectNACK(result)
     })

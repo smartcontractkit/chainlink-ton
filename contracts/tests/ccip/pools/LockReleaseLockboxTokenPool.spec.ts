@@ -1559,7 +1559,8 @@ describe('LockReleaseLockboxTokenPool', () => {
         expect(operation.prepared.feeAmount).toEqual(toNano('1'))
         expect(operation.prepared.destTokenAmount).toEqual(toNano('9'))
         const rateLimitAdmitted = await pool.getCurrentRateLimiterState(remoteChainSelector, false)
-        expect(rateLimitAdmitted.outbound.tokens).toBeLessThan(rateLimitBefore.outbound.tokens)
+        // Admission is a read-only check; the bucket is consumed when custody arrives.
+        expect(rateLimitAdmitted.outbound.tokens).toEqual(rateLimitBefore.outbound.tokens)
         await pool.sendTokenPoolLockOrBurn(
           deployer.getSender(),
           toNano('0.5'),
@@ -1662,14 +1663,15 @@ describe('LockReleaseLockboxTokenPool', () => {
         expect(await accountWallet.getJettonBalance()).toEqual(toNano('10'))
         expect(await poolWallet.getJettonBalance()).toEqual(0n)
         expect(await (await userWallet(jettonLockBox.address)).getJettonBalance()).toEqual(0n)
+        // The notification consumes the admitted amount, and the rejected deposit refunds it;
+        // the second admission (which never receives custody) does not consume.
         expect(
           (await pool.getCurrentRateLimiterState(remoteChainSelector, false)).outbound.tokens,
-        ).toEqual(rateLimitBefore.outbound.tokens - toNano('18'))
+        ).toEqual(rateLimitBefore.outbound.tokens)
         expect(
           (await blockchain.getContract(jettonLockBox.address)).balance,
         ).toBeGreaterThanOrEqual(lockboxBalance)
-        // Excess is refunded to the sender; the pool finances the flow from the message value and
-        // must not dip into its own balance.
+        // Excess is refunded to the sender; the pool must not spend its own balance.
         expect(
           (await blockchain.getContract(lockReleaseLockboxPool.address)).balance,
         ).toBeGreaterThanOrEqual(poolBalance)

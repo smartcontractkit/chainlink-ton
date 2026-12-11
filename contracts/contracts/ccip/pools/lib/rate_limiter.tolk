@@ -99,6 +99,48 @@ fun RateLimiter_TokenBucket.consume(mutate self, requestTokens: uint256, tokenAd
     self.tokens = tokens as uint128;
 }
 
+/// Read-only counterpart to `consume`: throws the same errors if `requestTokens` could not be
+/// consumed right now, but reserves nothing (the bucket is left untouched). Used to fail an
+/// outbound lock/burn before custody moves; the authoritative consume happens when the tokens
+/// actually arrive at the pool (see `TokenPool.consumeLockOrBurnRateLimit`).
+/// @param requestTokens The total tokens that would be consumed from the bucket.
+/// @param tokenAddress The token to check capacity for.
+fun RateLimiter_TokenBucket.assertCanConsume(self, requestTokens: uint256, tokenAddress: address) {
+    // If there is no value to remove or rate limiting is turned off, skip this step to reduce gas usage.
+    if (!self.isEnabled || requestTokens == 0) {
+        return;
+    }
+
+    val tokens = self.tokens as uint256;
+    val capacity = self.capacity as uint256;
+    val timeDiff = blockchain.now() - self.lastUpdated;
+
+    if (timeDiff != 0 && tokens > capacity) {
+        throw RateLimiter_Error.BucketOverfilled;
+    }
+    // Refill for the elapsed time without storing the result.
+    val available = _calculateRefill(capacity, tokens, timeDiff, self.rate);
+
+    if (capacity < requestTokens) {
+        val errArgs = RateLimiter_Error_TokenMaxCapacityExceeded { capacity, requested: requestTokens, tokenAddress};
+        throw (RateLimiter_Error.TokenMaxCapacityExceeded, errArgs);
+    }
+
+    if (available < requestTokens) {
+        val rate = self.rate;
+        if (rate == 0) {
+            // No tokens will ever be refilled. Check is required to avoid division by zero later.
+            val minWaitInSeconds = MAX_UINT256;
+            val errArg = RateLimiter_Error_TokenRateLimitReached { minWaitInSeconds, available, tokenAddress };
+            throw (RateLimiter_Error.TokenRateLimitReached, errArg);
+        }
+        // Wait required until the bucket is refilled enough to accept this value, round up to next higher second.
+        val minWaitInSeconds = ((requestTokens - available) + (rate - 1)) / rate;
+        val errArgs = RateLimiter_Error_TokenRateLimitReached { minWaitInSeconds, available, tokenAddress };
+        throw (RateLimiter_Error.TokenRateLimitReached, errArgs);
+    }
+}
+
 /// Returns previously consumed tokens to the bucket. Used when an async
 /// operation that consumed capacity at admission later fails (e.g. a transfer bounces), so
 /// the reserved capacity must be made available again.

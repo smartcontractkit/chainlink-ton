@@ -128,19 +128,10 @@ export const onRampRetains = (() => {
     ]
     // The withdraw-failed flow: the withdraw bounces after admission, so the executor holds the
     // custody value until the Router reports WithdrawFailed and it drains; the pool and
-    // message-sent hops are gone. The withdraw hop itself is a pass-through (the bounce returns
-    // its value), so it needs no rule.
-    const poolRefund = (kind: PoolKind): BalanceRule => ({
-      contract: `${kind}Pool`,
-      op: 'TokenPool_LockOrBurnWithdrawFailed',
-      kind: 'deltaRange',
-      min: 0n,
-      max: toNano('0.005'), // The pool keeps the refund notification after compute/event fees.
-    })
-
-    const withdrawFailed = (kind: PoolKind): BalanceRule[] => [
+    // message-sent hops are gone. Admission is read-only for the rate limit, so there is no pool
+    // refund notification.
+    const withdrawFailed: BalanceRule[] = [
       ...upToTokenInfo,
-      poolRefund(kind),
       {
         contract: 'SendExecutor',
         op: 'Router_LockOrBurnWithdrawFailed',
@@ -148,12 +139,9 @@ export const onRampRetains = (() => {
       },
     ]
 
-    // The OnRamp-validation failure settles the executor directly and forwards a refund-only
-    // notification through the Router. The Router forwards its full inbound value to the pool and
-    // must never keep a relay remainder or fund this hop from its own balance.
-    const onRampRejected = (kind: PoolKind): BalanceRule[] => [
+    // The OnRamp-validation failure settles the executor directly; no pool refund hop remains.
+    const onRampRejected: BalanceRule[] = [
       ...upToTokenInfo,
-      poolRefund(kind),
       {
         contract: 'SendExecutor',
         op: 'Router_LockOrBurnWithdrawFailed',

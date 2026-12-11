@@ -1,7 +1,7 @@
 [
   {
     "label": "current",
-    "createdAt": "2026-11-21T14:31:07.034Z",
+    "createdAt": "2026-12-11T11:38:07.609Z",
     "result": {
       "JettonLockBox": {
         "sendDeploy": {
@@ -11,25 +11,25 @@
           },
           "cells": {
             "kind": "init",
-            "value": "91"
+            "value": "88"
           },
           "bits": {
             "kind": "init",
-            "value": "36918"
+            "value": "36270"
           }
         },
         "send": {
           "gasUsed": {
             "kind": "init",
-            "value": "3912"
+            "value": "3828"
           },
           "cells": {
             "kind": "init",
-            "value": "91"
+            "value": "88"
           },
           "bits": {
             "kind": "init",
-            "value": "36918"
+            "value": "36270"
           }
         },
         "sendJettonLockBoxInit": {
@@ -39,25 +39,25 @@
           },
           "cells": {
             "kind": "init",
-            "value": "91"
+            "value": "88"
           },
           "bits": {
             "kind": "init",
-            "value": "36918"
+            "value": "36270"
           }
         },
         "0xffa6eeb9": {
           "gasUsed": {
             "kind": "init",
-            "value": "28618"
+            "value": "28573"
           },
           "cells": {
             "kind": "init",
-            "value": "91"
+            "value": "88"
           },
           "bits": {
             "kind": "init",
-            "value": "36918"
+            "value": "36270"
           }
         },
         "0xbd7e8bce": {
@@ -67,11 +67,11 @@
           },
           "cells": {
             "kind": "init",
-            "value": "91"
+            "value": "88"
           },
           "bits": {
             "kind": "init",
-            "value": "36918"
+            "value": "36270"
           }
         },
         "0xcf3ca837": {
@@ -81,11 +81,11 @@
           },
           "cells": {
             "kind": "init",
-            "value": "98"
+            "value": "95"
           },
           "bits": {
             "kind": "init",
-            "value": "38441"
+            "value": "37793"
           }
         },
         "0xe9f4e311": {
@@ -95,11 +95,11 @@
           },
           "cells": {
             "kind": "init",
-            "value": "91"
+            "value": "88"
           },
           "bits": {
             "kind": "init",
-            "value": "36918"
+            "value": "36270"
           }
         },
         "sendJettonLockBoxWithdraw": {
@@ -109,25 +109,25 @@
           },
           "cells": {
             "kind": "init",
-            "value": "91"
+            "value": "88"
           },
           "bits": {
             "kind": "init",
-            "value": "36918"
+            "value": "36270"
           }
         },
         "0xd065c306": {
           "gasUsed": {
             "kind": "init",
-            "value": "17165"
+            "value": "17055"
           },
           "cells": {
             "kind": "init",
-            "value": "91"
+            "value": "88"
           },
           "bits": {
             "kind": "init",
-            "value": "36918"
+            "value": "36270"
           }
         },
         "0xf8a7ea5": {
@@ -137,11 +137,11 @@
           },
           "cells": {
             "kind": "init",
-            "value": "91"
+            "value": "88"
           },
           "bits": {
             "kind": "init",
-            "value": "36918"
+            "value": "36270"
           }
         },
         "0x178d4519": {
@@ -151,11 +151,11 @@
           },
           "cells": {
             "kind": "init",
-            "value": "91"
+            "value": "88"
           },
           "bits": {
             "kind": "init",
-            "value": "36918"
+            "value": "36270"
           }
         },
         "0x7362d09c": {
@@ -165,25 +165,25 @@
           },
           "cells": {
             "kind": "init",
-            "value": "91"
+            "value": "88"
           },
           "bits": {
             "kind": "init",
-            "value": "36918"
+            "value": "36270"
           }
         },
         "0xd53276db": {
           "gasUsed": {
             "kind": "init",
-            "value": "3137"
+            "value": "3053"
           },
           "cells": {
             "kind": "init",
-            "value": "91"
+            "value": "88"
           },
           "bits": {
             "kind": "init",
-            "value": "36918"
+            "value": "36270"
           }
         }
       }
