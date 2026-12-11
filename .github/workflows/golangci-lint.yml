@@ -56,10 +56,11 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v5
 
-      - name: Install Nix
-        uses: cachix/install-nix-action@02a151ada4993995686f9ed4f1be7cfbb229e56f # v31
+      - name: Setup CI
+        uses: ./.github/actions/setup-ci
         with:
-          nix_path: nixpkgs=channel:nixos-unstable
+          job-group: lint-${{ steps.vars.outputs.MODULE_ID }}
+          caches: go-modules,go-build,nix
 
       - name: Print golangci-lint version
         run: nix develop -c golangci-lint --version
@@ -99,3 +100,7 @@ jobs:
         with:
           name: ${{ steps.vars.outputs.MODULE_ID }}-lint-report
           path: ${{ steps.vars.outputs.REPORT_PATH }}
+
+      - name: Save CI caches
+        if: always()
+        uses: ./.github/actions/save-ci-caches

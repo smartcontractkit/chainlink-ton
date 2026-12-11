@@ -1,0 +1,215 @@
+name: Setup CI
+description: >-
+  Installs Nix and restores the caches this job asked for.
+
+  Every job that runs `nix develop` or `nix build` starts with this step, so the
+  Nix installation, the cache keys and the paths they cover are defined in one
+  place. The caches are restored here and saved by the save-ci-caches action,
+  which runs as the job's last step and reads the keys from the environment this
+  action exports.
+
+inputs:
+  job-group:
+    description: >-
+      Job group this job belongs to, used as the cache namespace so a job only
+      ever restores entries built for the same set of packages: `integration`,
+      `deployment`, `root`, `check-tidy`, `build-pkgs`, or `lint-<module>` for
+      each entry of the lint matrix.
+    required: true
+  caches:
+    description: >-
+      Comma-separated caches to restore. `go-modules` is the shared Go module
+      cache, `go-build` the Go build and golangci-lint caches for this job
+      group, and `nix` the Nix binary cache. Leave empty to restore nothing.
+    required: false
+    default: ""
+  nix-cache-dir:
+    description: >-
+      Directory of the Nix binary cache. It has to be a fixed path: the
+      substituter is written into nix.conf at install time, before this action
+      can compute anything. The default is the runner user's home on GitHub's
+      Ubuntu images.
+    required: false
+    default: /home/runner/.cache/nix-ci
+
+runs:
+  using: composite
+  steps:
+    - name: Install Nix
+      uses: cachix/install-nix-action@02a151ada4993995686f9ed4f1be7cfbb229e56f # v31
+      with:
+        nix_path: nixpkgs=channel:nixos-unstable
+        # `trusted=true` because the paths in this cache are the ones CI built,
+        # so cache.nixos.org never signed them. The GitHub Actions cache scoping
+        # is the integrity boundary instead: an entry written by a PR is only
+        # readable by that PR, so a poisoned cache cannot reach main or another
+        # PR. Written at install time because nix.conf cannot reference $HOME.
+        extra_nix_config: |
+          extra-substituters = file://${{ inputs.nix-cache-dir }}?trusted=true
+
+    # The Nix cache has to be in place before anything below runs `nix develop`,
+    # which both computes the Go keys and realises the shell.
+    #
+    # The key covers flake.lock and the .nix files, which are what decide which
+    # paths exist. The second restore key lets a run whose flake inputs changed
+    # reuse the previous entry anyway: store paths are addressed by their inputs,
+    # so an older entry can only contribute paths that are still correct.
+    - name: Compute the Nix cache key
+      id: nix-key
+      if: contains(inputs.caches, 'nix')
+      shell: bash
+      run: |
+        set -euo pipefail
+
+        os=$(echo "$RUNNER_OS" | tr '[:upper:]' '[:lower:]')
+        nix_inputs=$(find . \( -name flake.lock -o -name '*.nix' \) -print0 \
+          | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16)
+        key="nix-${os}-${nix_inputs}-${GITHUB_RUN_ID}"
+
+        # Create the directory before any Nix command runs, so the substituter
+        # configured at install time points at something that exists even when
+        # the restore misses.
+        mkdir -p "${{ inputs.nix-cache-dir }}"
+
+        {
+          echo "key=${key}"
+          echo "inputs-prefix=nix-${os}-${nix_inputs}-"
+          echo "os-prefix=nix-${os}-"
+        } >>"$GITHUB_OUTPUT"
+        {
+          echo "NIX_CACHE_KEY=${key}"
+          echo "NIX_CACHE_DIR=${{ inputs.nix-cache-dir }}"
+          echo "NIX_CACHE_ADDED_FILE=$RUNNER_TEMP/nix-cache-added"
+          echo "NIX_CACHE_SELECTED_FILE=$RUNNER_TEMP/nix-cache-selected"
+        } >>"$GITHUB_ENV"
+
+    - name: Restore Nix binary cache
+      if: contains(inputs.caches, 'nix')
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        key: ${{ steps.nix-key.outputs.key }}
+        restore-keys: |
+          ${{ steps.nix-key.outputs.inputs-prefix }}
+          ${{ steps.nix-key.outputs.os-prefix }}
+        path: ${{ inputs.nix-cache-dir }}
+
+    # Explicit paths so the caches are in the same place inside and outside
+    # `nix develop`, and so they don't follow whatever defaults the runner image
+    # happens to ship.
+    - name: Point Go at the cache directories
+      if: contains(inputs.caches, 'go-')
+      shell: bash
+      run: |
+        set -euo pipefail
+        {
+          echo "GOCACHE=$HOME/.cache/go-build"
+          echo "GOMODCACHE=$HOME/go/pkg/mod"
+          echo "GOLANGCI_LINT_CACHE=$HOME/.cache/golangci-lint"
+          echo "GO_CACHE_MARKER=$RUNNER_TEMP/go-cache-marker"
+          echo "GO_CACHE_FILELIST=$RUNNER_TEMP/go-cache-entries"
+        } >>"$GITHUB_ENV"
+        mkdir -p "$HOME/.cache/go-build" "$HOME/go/pkg/mod" "$HOME/.cache/golangci-lint"
+
+    - name: Compute Go cache keys
+      id: keys
+      if: contains(inputs.caches, 'go-')
+      shell: bash
+      # Through the environment, so a job group derived from a directory name is
+      # data to the script and never shell syntax.
+      env:
+        JOB_GROUP: ${{ inputs.job-group }}
+      run: |
+        set -euo pipefail
+
+        os=$(echo "$RUNNER_OS" | tr '[:upper:]' '[:lower:]')
+
+        # flake.lock pins nixpkgs and with it the Go toolchain, so hashing it
+        # rolls the build cache when the compiler changes. Asking the dev shell
+        # for the version instead would build the default shell here, which in
+        # the integration job the disk-cache GC then deletes.
+        toolchain=$(sha256sum flake.lock | cut -c1-16)
+
+        # Every go.sum in the tree, so the shared module entry changes only when
+        # some module's dependencies change. The toolchain is left out of this
+        # key: a compiler upgrade does not invalidate downloaded sources.
+        go_sums=$(find . -name go.sum -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16)
+
+        # A new run id per push gives every run its own build entry; the prefix
+        # is what restores the newest one for this job group. The attempt keeps
+        # a re-run from colliding with the entry the first attempt saved.
+        #
+        # The group ends in `:`, a character no module path contains, because
+        # restore keys match by prefix: with `-` the prefix for `lint-cciplib`
+        # would also match `lint-cciplib-ccip-bindings-...` and restore that
+        # nested module's entry whenever it is the newer one.
+        build_prefix="go-build-${os}-${toolchain}-${JOB_GROUP}:"
+
+        {
+          echo "go-modules-key=go-mod-${os}-${go_sums}"
+          echo "go-build-key=${build_prefix}${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          echo "go-build-prefix=${build_prefix}"
+        } >>"$GITHUB_OUTPUT"
+
+    # One shared entry: the key depends on go.sum alone, so every job in the run
+    # restores the same download. No restore keys, because a partial module tree
+    # is not worth restoring over an exact miss.
+    - name: Restore Go module cache
+      id: go-modules
+      if: contains(inputs.caches, 'go-modules')
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        key: ${{ steps.keys.outputs.go-modules-key }}
+        path: ${{ env.GOMODCACHE }}
+
+    # One entry per job group, so a job never restores a cache built for other
+    # packages. The golangci-lint cache rides along: it is only ever written by
+    # a lint job, whose group is its own.
+    - name: Restore Go build cache
+      if: contains(inputs.caches, 'go-build')
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        key: ${{ steps.keys.outputs.go-build-key }}
+        restore-keys: ${{ steps.keys.outputs.go-build-prefix }}
+        path: |
+          ${{ env.GOCACHE }}
+          ${{ env.GOLANGCI_LINT_CACHE }}
+
+    # What save-ci-caches needs to write the entries: the keys to write them
+    # under, and whether the module entry already exists with the right content.
+    - name: Record the restore state
+      if: contains(inputs.caches, 'go-')
+      shell: bash
+      env:
+        MODULES_KEY: ${{ steps.keys.outputs.go-modules-key }}
+        BUILD_KEY: ${{ steps.keys.outputs.go-build-key }}
+        MODULES_HIT: ${{ steps.go-modules.outputs.cache-hit }}
+      run: |
+        set -euo pipefail
+        {
+          echo "GO_MODULES_CACHE_KEY=$MODULES_KEY"
+          echo "GO_BUILD_CACHE_KEY=$BUILD_KEY"
+          echo "GO_MODULES_CACHE_HIT=$MODULES_HIT"
+        } >>"$GITHUB_ENV"
+
+    # The archive's own mtimes are not relied on: they are reset unconditionally
+    # so a later "newer than the marker" test means "used by this run". Go
+    # refreshes an entry's mtime only if it is at least an hour old, so two
+    # hours guarantees the refresh. The age stays far below the five days after
+    # which every go command's closing trim deletes an entry: that trim runs on
+    # most jobs, because `trim.txt` is pruned with the other unused files, and an
+    # older date would let the first go command delete every restored entry it
+    # did not use itself before the later commands get to them.
+    #
+    # The file names are also recorded here. Go refreshes the mtime of every
+    # entry it uses, so "newer than the marker" cannot distinguish an entry the
+    # run wrote from one it merely reused; comparing names against this list
+    # can, and that is what decides whether a PR has anything to save.
+    - name: Age the restored build cache
+      if: contains(inputs.caches, 'go-build')
+      shell: bash
+      run: |
+        set -euo pipefail
+        find "$GOCACHE" -type f -exec touch -d '2 hours ago' {} +
+        touch "$GO_CACHE_MARKER"
+        find "$GOCACHE" -type f | LC_ALL=C sort >"$GO_CACHE_FILELIST"
+        echo "Go build cache restored: $(du -sh "$GOCACHE" | cut -f1), $(wc -l <"$GO_CACHE_FILELIST" | tr -d ' ') entries"

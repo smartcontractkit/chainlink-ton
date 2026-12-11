@@ -17,10 +17,11 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v5
 
-      - name: Install Nix
-        uses: cachix/install-nix-action@02a151ada4993995686f9ed4f1be7cfbb229e56f # v31
+      - name: Setup CI
+        uses: ./.github/actions/setup-ci
         with:
-          nix_path: nixpkgs=channel:nixos-unstable
+          job-group: deployment
+          caches: go-modules,go-build,nix
 
       - name: Build contracts
         run: |
@@ -35,3 +36,7 @@ jobs:
       - name: Run unit tests
         run: nix develop -c go test -v -count=1 -p=1 ./...
         working-directory: deployment
+
+      - name: Save CI caches
+        if: always()
+        uses: ./.github/actions/save-ci-caches

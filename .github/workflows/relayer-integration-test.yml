@@ -35,10 +35,11 @@ jobs:
           sudo mount --bind /mnt/nix /nix
           df -h /nix /mnt
 
-      - name: Install Nix
-        uses: cachix/install-nix-action@02a151ada4993995686f9ed4f1be7cfbb229e56f # v31
+      - name: Setup CI
+        uses: ./.github/actions/setup-ci
         with:
-          nix_path: nixpkgs=channel:nixos-unstable
+          job-group: integration
+          caches: go-modules,go-build,nix
 
       # TODO: Contract packages should be made an explicit dependency inside a shell
       # where we run tests that depend on these packages.
@@ -48,6 +49,13 @@ jobs:
           nix develop .#contracts -c yarn 
           nix develop .#contracts -c yarn build
           popd
+          # Publish the contracts-shell builds before the GC drops them from the
+          # store. The cache directory is outside /nix, so the GC leaves it. This
+          # is not the final export: it leaves the restored paths in place,
+          # because the test shells need to substitute them straight after the
+          # GC. A failure here must not take the contracts step down with it.
+          ./.github/scripts/export-nix-cache.sh \
+            || echo "::warning::could not export the Nix cache; continuing without it"
           ./scripts/disk-cache-gc.sh
 
       - name: Run integration tests
@@ -62,3 +70,13 @@ jobs:
             echo "Running all tests..."
             nix develop .#ccip-e2e -c go test -v -count=1 -p=1 -timeout 30m ./...
           fi
+
+      # This job owns the shared entries: every job keys the module cache on the
+      # same go.sum hash, and the Nix cache key carries the run id, so a second
+      # saver would only write the same entries again.
+      - name: Save CI caches
+        if: always()
+        uses: ./.github/actions/save-ci-caches
+        with:
+          go-modules: true
+          nix: true
