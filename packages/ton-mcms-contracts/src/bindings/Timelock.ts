@@ -1083,45 +1083,45 @@ export const Timelock_BypasserCallExecuted = {
 }
 
 /**
- > struct (0x580e80f2) Timelock_Canceled {
+ > struct (0xddfcddb2) Timelock_Cancelled {
  >     queryId: uint64
  >     id: uint256
  > }
  */
-export interface Timelock_Canceled {
-    readonly $: 'Timelock_Canceled'
+export interface Timelock_Cancelled {
+    readonly $: 'Timelock_Cancelled'
     queryId: uint64
     id: uint256
 }
 
-export const Timelock_Canceled = {
-    PREFIX: 0x580e80f2,
+export const Timelock_Cancelled = {
+    PREFIX: 0xddfcddb2,
 
     create(args: {
         queryId?: uint64
         id: uint256
-    }): Timelock_Canceled {
+    }): Timelock_Cancelled {
         return {
-            $: 'Timelock_Canceled',
+            $: 'Timelock_Cancelled',
             ...args,
             queryId: args.queryId ?? 0n
         }
     },
-    fromSlice(s: c.Slice): Timelock_Canceled {
-        loadAndCheckPrefix32(s, 0x580e80f2, 'Timelock_Canceled');
+    fromSlice(s: c.Slice): Timelock_Cancelled {
+        loadAndCheckPrefix32(s, 0xddfcddb2, 'Timelock_Cancelled');
         return {
-            $: 'Timelock_Canceled',
+            $: 'Timelock_Cancelled',
             queryId: s.loadUintBig(64),
             id: s.loadUintBig(256),
         }
     },
-    store(self: Timelock_Canceled, b: c.Builder): void {
-        b.storeUint(0x580e80f2, 32);
+    store(self: Timelock_Cancelled, b: c.Builder): void {
+        b.storeUint(0xddfcddb2, 32);
         b.storeUint(self.queryId, 64);
         b.storeUint(self.id, 256);
     },
-    toCell(self: Timelock_Canceled): c.Cell {
-        return makeCellFrom<Timelock_Canceled>(self, Timelock_Canceled.store);
+    toCell(self: Timelock_Cancelled): c.Cell {
+        return makeCellFrom<Timelock_Cancelled>(self, Timelock_Cancelled.store);
     }
 }
 

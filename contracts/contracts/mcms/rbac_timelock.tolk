@@ -318,7 +318,7 @@ type Timelock_OutMessage =
     | Timelock_CallExecuted
     | Timelock_BypasserBatchExecuted
     | Timelock_BypasserCallExecuted
-    | Timelock_Canceled
+    | Timelock_Cancelled
     | Timelock_MinDelayChange
     | Timelock_OpFinalizationTimeoutChange
     | Timelock_FunctionSelectorBlocked
@@ -397,7 +397,7 @@ struct (0x9c7f3010) Timelock_BypasserCallExecuted {
 }
 
 /// Replied to sender when operation `id` is cancelled.
-struct (0x580e80f2) Timelock_Canceled {
+struct (0xddfcddb2) Timelock_Cancelled {
     /// Query ID of the change request.
     queryId: uint64;
 
@@ -909,7 +909,7 @@ fun Timelock<T>.cancel(mutate self, sender: address, _value: coins, queryId: uin
         bounce: BounceMode.NoBounce,
         value: 0,
         dest: sender,
-        body: Timelock_Canceled{queryId, id}
+        body: Timelock_Cancelled{queryId, id}
     });
     reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }

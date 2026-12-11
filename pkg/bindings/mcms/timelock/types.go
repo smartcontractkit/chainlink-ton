@@ -258,7 +258,7 @@ type BypasserCallExecuted struct {
 
 // Emitted when operation `id` is cancelled.
 type Cancelled struct {
-	_ tlb.Magic `tlb:"#580e80f2" json:"-"` //nolint:revive // (opcode) should stay uninitialized
+	_ tlb.Magic `tlb:"#ddfcddb2" json:"-"` //nolint:revive // (opcode) should stay uninitialized
 	// Query ID of the change request.
 	QueryID uint64 `tlb:"## 64"`
 

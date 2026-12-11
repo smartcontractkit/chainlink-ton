@@ -13,9 +13,5 @@ func TestTimelockMessageOpcodes(t *testing.T) {
 	tvmtest.CheckOpcodes(t, TLBs, tvmtest.OpcodeSpec{
 		Prefix:  "Timelock_",
 		Package: reflect.TypeFor[Data]().PkgPath(),
-		TolkNames: map[string]string{
-			// The Tolk struct is spelled with a single "l".
-			"Cancelled": "Timelock_Canceled",
-		},
 	})
 }

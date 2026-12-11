@@ -206,7 +206,7 @@ describe('MCMS - RBACTimelockCancelTest', () => {
       success: true,
     })
 
-    // Check for Canceled confirmation
+    // Check for Cancelled confirmation
     const cancelTx = cancelResult.transactions.filter((t) => {
       const src = t.inMessage?.info.src! as Address
       return src && src.equals(baseTest.bind.timelock.address)
@@ -217,13 +217,13 @@ describe('MCMS - RBACTimelockCancelTest', () => {
 
     const cancelMsg = cancelTx[0].inMessage!
     const opcode = cancelMsg.body.beginParse().preloadUint(32)
-    const canceledConfirmation = rbactl.builder.message.out.canceled.load(
+    const cancelledConfirmation = rbactl.builder.message.out.cancelled.load(
       cancelMsg.body.beginParse(),
     )
 
-    expect(opcode.toString(16)).toEqual(rbactl.opcodes.out.Canceled.toString(16))
-    expect(canceledConfirmation.queryId).toEqual(1)
-    expect(canceledConfirmation.id).toEqual(operationId)
+    expect(opcode.toString(16)).toEqual(rbactl.opcodes.out.Cancelled.toString(16))
+    expect(cancelledConfirmation.queryId).toEqual(1)
+    expect(cancelledConfirmation.id).toEqual(operationId)
 
     // Verify operation no longer exists
     expect(await baseTest.bind.timelock.isOperation(operationId)).toBe(false)
