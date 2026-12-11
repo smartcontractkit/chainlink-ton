@@ -36,3 +36,7 @@ jobs:
       - name: Run unit tests
         run: nix develop -c go test -v -count=1 -p=1 ./...
         working-directory: deployment
+
+      - name: Save CI caches
+        if: always()
+        uses: ./.github/actions/save-ci-caches

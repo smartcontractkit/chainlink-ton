@@ -1,0 +1,86 @@
+name: Save CI caches
+description: >-
+  Saves the caches setup-ci restored, once the job has stopped writing to them.
+
+  Run as the job's last step, after everything that compiles, lints or builds.
+  Prunes the Go build cache to the entries this run used, drops the module zips
+  and writes one entry per cache. The keys and the restore state come from the
+  environment setup-ci exports, so a cache the job did not ask for is skipped
+  without the workflow having to say anything.
+
+inputs:
+  go-modules:
+    description: >-
+      Save the shared Go module cache entry. Only one job per run may set this:
+      every job keys that entry on the same go.sum hash, so a second saver would
+      write the same entry again.
+    required: false
+    default: "false"
+  nix:
+    description: >-
+      Publish this job's Nix builds to the restored binary cache and save it.
+      Only one job per run may set this: the key carries the run id.
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    # Runs even when the job failed: the log line is how you tell a cache that
+    # was pruned from one that was skipped, and a flaked test should not cost
+    # every later run its caches. Not on a cancelled run, where the module
+    # listing could burn minutes for a result that is thrown away.
+    # `continue-on-error` because a cache is not worth failing a green job over.
+    - name: Prepare the Go caches for saving
+      id: prepare
+      if: ${{ !cancelled() && env.GOCACHE != '' }}
+      continue-on-error: true
+      shell: bash
+      env:
+        SAVE_GO_MODULES: ${{ inputs.go-modules }}
+        JOB_STATUS: ${{ job.status }}
+      run: ./.github/scripts/prepare-go-cache-save.sh
+
+    # The module entry is complete when the job listed every module's
+    # dependencies, which the script proves before it says to save it; the build
+    # entry is only offered from a successful run. Both decisions are made in the
+    # script; `!cancelled()` is here so a cancelled run writes nothing.
+    - name: Save Go module cache
+      if: ${{ !cancelled() && steps.prepare.outputs.save-modules == 'true' }}
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        key: ${{ env.GO_MODULES_CACHE_KEY }}
+        path: ${{ env.GOMODCACHE }}
+
+    - name: Save Go build cache
+      if: ${{ !cancelled() && steps.prepare.outputs.save-build == 'true' }}
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        key: ${{ env.GO_BUILD_CACHE_KEY }}
+        path: |
+          ${{ env.GOCACHE }}
+          ${{ env.GOLANGCI_LINT_CACHE }}
+
+    # Also runs when the job failed: a path is only in the cache if it built, so
+    # there is nothing false to publish, and the log is where a first main run
+    # shows what the cache holds. Not on a cancelled run, whose store is
+    # half-written.
+    - name: Export the Nix builds
+      id: nix
+      if: ${{ !cancelled() && inputs.nix == 'true' }}
+      continue-on-error: true
+      shell: bash
+      run: ./.github/scripts/export-nix-cache.sh --final
+
+    # main only, never PRs. An entry is written only when this job added paths
+    # the restored one did not have, so a commit that changes nothing about the
+    # Nix inputs leaves the cache alone.
+    - name: Save Nix binary cache
+      if: >-
+        !cancelled() && inputs.nix == 'true'
+        && github.ref == 'refs/heads/main'
+        && steps.nix.outputs.added == 'true'
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        key: ${{ env.NIX_CACHE_KEY }}
+        path: ${{ env.NIX_CACHE_DIR }}

@@ -100,3 +100,7 @@ jobs:
         with:
           name: ${{ steps.vars.outputs.MODULE_ID }}-lint-report
           path: ${{ steps.vars.outputs.REPORT_PATH }}
+
+      - name: Save CI caches
+        if: always()
+        uses: ./.github/actions/save-ci-caches
