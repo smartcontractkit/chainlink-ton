@@ -9,15 +9,15 @@ import { Address, beginCell, Cell, toNano } from '@ton/core'
 import { findTransactionRequired } from '@ton/test-utils'
 import { crc32 } from 'zlib'
 
-import { generateRandomTonAddress } from '../../../src/utils'
+import { generateRandomTonAddress } from '../../../testing/helpers/common/utils'
 import * as coverage from '../../coverage/coverage'
 
-import * as of from '../../../wrappers/gen/ccip/OffRamp'
-import * as rx from '../../../wrappers/gen/ccip/ReceiveExecutor'
-import { TransferNotificationForRecipient } from '../../../wrappers/gen/ccip/pools/TokenPool'
-import { Jetton_ForwardPayloadWrap } from '../../../wrappers/gen/ccip/DepositAccount'
-import { JettonLockBox_Withdraw } from '../../../wrappers/gen/ccip/pools/JettonLockBox'
-import { contractCode } from '../../../wrappers/codeLoader'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
+import * as rx from '@chainlink/ton-ccip-contracts/bindings/ReceiveExecutor'
+import { TransferNotificationForRecipient } from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
+import { Jetton_ForwardPayloadWrap } from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
+import { JettonLockBox_Withdraw } from '@chainlink/ton-ccip-contracts/bindings/pool/JettonLockBox'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import {
   createTestMessage,
   createTestMessageWithToken,
@@ -28,8 +28,8 @@ import {
   OFFRAMP_NOTIFY_COST,
   OFFRAMP_RELEASE_OR_MINT_COST,
   Costs,
-} from '../../../wrappers/ccip/OffRamp'
-import { Costs as RegistryCosts } from '../../../wrappers/ccip/TokenAdminRegistry'
+} from '../../../testing/helpers/ccip/OffRamp'
+import { Costs as RegistryCosts } from '../../../testing/helpers/ccip/TokenAdminRegistry'
 import { snakeData } from '../../utils/snakeData'
 
 const toMessageRef = ({

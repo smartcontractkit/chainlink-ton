@@ -43,7 +43,7 @@ contract OffRamp {
     incomingMessages: OffRamp_InMessage | Ownable2Step_Messages
     thrownErrors: OffRamp_Error | Ownable2Step_Error | Upgradeable_Error | Withdrawable_Error | Utils_Error | MerkleMultiProof_Error | MultiOCR3Base_Error
 
-    forceAbiExport: (Any2TVMMessageV1Metadata, Any2TVMRampMessageIDData)
+    forceAbiExport: (Any2TVMMessageV1Metadata, Any2TVMRampMessageIDData, OffRamp_Topic, OCR3Base_Topic)
 }
 
 

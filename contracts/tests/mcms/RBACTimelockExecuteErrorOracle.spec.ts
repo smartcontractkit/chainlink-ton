@@ -3,12 +3,12 @@ import '@ton/test-utils'
 import { toNano, Cell } from '@ton/core'
 import { SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import * as rbactl from '../../wrappers/mcms/RBACTimelock'
-import * as counter from '../../wrappers/examples/Counter'
-import * as ac from '../../wrappers/lib/access/AccessControl'
+import * as rbactl from '../../testing/helpers/mcms/RBACTimelock'
+import * as counter from '../../testing/helpers/examples/Counter'
+import * as ac from '../../testing/helpers/lib/access/AccessControl'
 
 import { BaseTestSetup, TestCode } from './BaseTest'
-import { generateRandomContractId } from '../../src/utils'
+import { generateRandomContractId } from '../../testing/helpers/common/utils'
 
 describe('MCMS - RBACTimelockExecuteErrorOracleTest', () => {
   let baseTest: BaseTestSetup

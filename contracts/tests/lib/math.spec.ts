@@ -2,8 +2,8 @@ import '@ton/test-utils'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Cell, contractAddress, toNano } from '@ton/core'
 
-import { TestLibMath, Math_Result } from '../../wrappers/gen/test/TestLibMath'
-import { contractCode } from '../../wrappers/codeLoader'
+import { TestLibMath, Math_Result } from '../../testing/wrappers/lib/TestLibMath'
+import { contractCode } from '../../testing/helpers/common/codeLoader'
 
 // Extends the generated wrapper to expose a public factory for deployment,
 // since the base constructor is protected.

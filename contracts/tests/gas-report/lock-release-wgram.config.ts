@@ -1,9 +1,11 @@
 import type { Config } from 'jest'
+import moduleNameMapper from '../../jest.moduleNameMapper.js'
 
 // LockRelease token pool with wGRAM: lock + release calibration.
 const config: Config = {
   rootDir: '../..',
   preset: 'ts-jest',
+  moduleNameMapper,
   testEnvironment: '@ton/sandbox/jest-environment',
   testMatch: ['**/tests/gas-report/pools/lock_release_wgram.spec.ts'],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],

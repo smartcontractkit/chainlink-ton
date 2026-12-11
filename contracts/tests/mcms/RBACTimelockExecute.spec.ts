@@ -2,13 +2,13 @@ import '@ton/test-utils'
 import { toNano, beginCell, Cell } from '@ton/core'
 import { internal, SandboxContract, SendMessageResult, TreasuryContract } from '@ton/sandbox'
 
-import * as rbactl from '../../wrappers/mcms/RBACTimelock'
-import { Timelock_BounceHandled } from '../../wrappers/gen/mcms/Timelock'
-import * as counter from '../../wrappers/examples/Counter'
-import * as ac from '../../wrappers/lib/access/AccessControl'
+import * as rbactl from '../../testing/helpers/mcms/RBACTimelock'
+import { Timelock_BounceHandled } from '@chainlink/ton-mcms-contracts/bindings/Timelock'
+import * as counter from '../../testing/helpers/examples/Counter'
+import * as ac from '../../testing/helpers/lib/access/AccessControl'
 
 import { BaseTestSetup } from './BaseTest'
-import { asSnakedCell, generateRandomContractId } from '../../src/utils'
+import { asSnakedCell, generateRandomContractId } from '../../testing/helpers/common/utils'
 
 describe('MCMS - RBACTimelockExecuteTest', () => {
   let baseTest: BaseTestSetup

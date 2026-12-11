@@ -2,24 +2,24 @@ import { toNano, Cell, Address, beginCell } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { crc32 } from 'zlib'
 
-import { LogTypes } from '../../../wrappers/ccip/Logs'
+import { LogTypes } from '../../../testing/helpers/ccip/Logs'
 import { assertLog, getExternals } from '../../Logs'
 import * as coverage from '../../coverage/coverage'
 import {
   verifyBodyIsRouterMessageSent,
   verifyBodyIsRouterCCIPSendACK,
 } from '../../utils/verifyMessageBody'
-import { NATIVE_GRAM } from '../../../src/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 
-import { getValidatedFee } from '../../../src/ccipSend/fee'
-import * as fq from '../../../wrappers/gen/ccip/FeeQuoter'
-import * as or from '../../../wrappers/gen/ccip/OnRamp'
-import * as rt from '../../../wrappers/gen/ccip/Router'
+import { getValidatedFee } from '../../../testing/helpers/ccip/ccipSend/fee'
+import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import { sendGetValidatedFee } from '../onramp/OnChainGetValidatedFee'
 import { setup, contractsCoverageConfig } from '../router/Router.Setup'
 import EVM_ADDRESS from '../../utils/evmAddress'
 import { ChainSelectors } from '../../utils/Selectors'
-import { ccipSendCost } from '../../../wrappers/ccip/Router'
+import { ccipSendCost } from '../../../testing/helpers/ccip/Router'
 
 describe('Router', () => {
   let blockchain: Blockchain
@@ -57,7 +57,7 @@ describe('Router', () => {
       receiver: EVM_ADDRESS,
       data: [],
       tokenAmounts: [],
-      feeToken: NATIVE_GRAM,
+      feeToken: FeeTokens.native,
       extraArgs: rt.GenericExtraArgsV2.create({ gasLimit: 100n, allowOutOfOrderExecution: true }),
     })
 
@@ -204,7 +204,7 @@ describe('Router', () => {
       receiver: EVM_ADDRESS,
       data: [],
       tokenAmounts: [],
-      feeToken: NATIVE_GRAM,
+      feeToken: FeeTokens.native,
       extraArgs: rt.GenericExtraArgsV2.create({
         gasLimit: null,
         allowOutOfOrderExecution: true,

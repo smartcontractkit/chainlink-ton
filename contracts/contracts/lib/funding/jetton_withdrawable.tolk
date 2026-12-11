@@ -167,7 +167,7 @@ fun JettonWithdrawable.onWithdraw(
             dest: transfer.wallet,
             body: taggedAsk.toCell(),
         });
-        relay.send(SEND_MODE_REGULAR | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+        relay.send(SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 
         emit(TOPIC_FEE_TOKEN_WITHDRAWN, JettonWithdrawable_FeeTokenWithdrawn {
             wallet: transfer.wallet,

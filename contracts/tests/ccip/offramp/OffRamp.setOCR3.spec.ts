@@ -1,12 +1,12 @@
 import { toNano } from '@ton/core'
 import { Blockchain } from '@ton/sandbox'
 
-import { generateMockTonAddress } from '../../../src/utils'
+import { generateMockTonAddress } from '../../../testing/helpers/common/utils'
 import * as coverage from '../../coverage/coverage'
 
-import * as ocr from '../../../wrappers/libraries/ocr/MultiOCR3Base'
+import * as ocr from '../../../testing/helpers/lib/ocr/MultiOCR3Base'
 
-import * as of from '../../../wrappers/gen/ccip/OffRamp'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
 
 import * as s from './OffRamp.Setup'
 

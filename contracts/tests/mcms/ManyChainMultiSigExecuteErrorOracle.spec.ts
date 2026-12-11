@@ -2,9 +2,9 @@ import '@ton/test-utils'
 import { toNano } from '@ton/core'
 import { SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import { DUMMY_ADDRESS } from '../../src/utils'
-import * as mcms from '../../wrappers/mcms/MCMS'
-import * as ownable2step from '../../wrappers/libraries/access/Ownable2Step'
+import { DUMMY_ADDRESS } from '../../testing/helpers/common/utils'
+import * as mcms from '../../testing/helpers/mcms/MCMS'
+import * as ownable2step from '../../testing/helpers/lib/access/Ownable2Step'
 
 import { MCMSBaseSetRootAndExecuteTestSetup, MCMSTestCode } from './ManyChainMultiSigBaseTest'
 

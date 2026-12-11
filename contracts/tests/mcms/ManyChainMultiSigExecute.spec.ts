@@ -2,8 +2,8 @@ import '@ton/test-utils'
 import { internal, SendMessageResult } from '@ton/sandbox'
 import { beginCell, Cell, toNano } from '@ton/core'
 
-import * as mcms from '../../wrappers/mcms/MCMS'
-import { MCMS_BounceHandled } from '../../wrappers/gen/mcms/MCMS'
+import * as mcms from '../../testing/helpers/mcms/MCMS'
+import { MCMS_BounceHandled } from '@chainlink/ton-mcms-contracts/bindings/MCMS'
 
 import { MCMSBaseSetRootAndExecuteTestSetup, MCMSTestCode } from './ManyChainMultiSigBaseTest'
 

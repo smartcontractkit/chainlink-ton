@@ -22,7 +22,7 @@ struct NamespacedDeployableDataProps<T> {
 }
 
 fun NamespacedDeployableData<T>(props: NamespacedDeployableDataProps<T>): cell {
-    return Deployable<Namespaced<T>> {
+    return DeployableInit<Namespaced<T>> {
         owner: props.owner,
         id: Namespaced<T> {
             namespace: props.namespace,

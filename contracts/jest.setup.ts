@@ -1,6 +1,4 @@
 import { expect } from '@jest/globals'
-import { tonEquals } from './src/utils'
-import { setupGenBindings } from './wrappers/gen'
+import { tonEquals } from './testing/helpers/common/utils'
 
 expect.addEqualityTesters([tonEquals])
-setupGenBindings()

@@ -2,7 +2,7 @@ import { toNano, Address, Cell, CommonMessageInfoInternal } from '@ton/core'
 import { Blockchain, BlockchainTransaction, internal } from '@ton/sandbox'
 import { findTransactionRequired, flattenTransaction } from '@ton/test-utils'
 
-import { generateMockTonAddress } from '../../../src/utils'
+import { generateMockTonAddress } from '../../../testing/helpers/common/utils'
 import * as coverage from '../../coverage/coverage'
 import { assertLog } from '../../Logs'
 import { filterMessagesByType, findMessageRequiredByType } from '../../utils/messages'
@@ -15,13 +15,13 @@ import {
 import { sendBouncedMessage } from '../../utils/sendInternalMessage'
 import { TolkError } from '../../utils/tvmErrors'
 import { ChainSelectors } from '../../utils/Selectors'
-import generateMessageID from '../../../src/offramp/generateMessageID'
+import { any2tvm } from '@chainlink/ton-ccip-contracts'
 
-import * as of from '../../../wrappers/gen/ccip/OffRamp'
-import * as fq from '../../../wrappers/gen/ccip/FeeQuoter'
-import * as rx from '../../../wrappers/gen/ccip/ReceiveExecutor'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
+import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
+import * as rx from '@chainlink/ton-ccip-contracts/bindings/ReceiveExecutor'
 
-import * as CCIPLogs from '../../../wrappers/ccip/Logs'
+import * as CCIPLogs from '../../../testing/helpers/ccip/Logs'
 
 import { OffRampTestSetup, getDefaultMetadataHash } from './OffRamp.Setup'
 
@@ -75,7 +75,7 @@ describe('OffRamp - Commit and Execute', () => {
       const metadataHash = getDefaultMetadataHash(
         ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       )
-      const rootBytes = generateMessageID(message, metadataHash)
+      const rootBytes = any2tvm.messageId(message, metadataHash)
       const root = setup.createMerkleRoot(1n, 1n, rootBytes)
 
       await setup.commitReport([root])
@@ -129,7 +129,7 @@ describe('OffRamp - Commit and Execute', () => {
       // Try committing the same root twice. This should normally never happen because the seqNr
       // would not match, but we can intentionally build a commit report with correct seqNr
       const message1 = setup.createTestMessage(1n, 1n, setup.receiver.address)
-      const rootBytes = generateMessageID(
+      const rootBytes = any2tvm.messageId(
         message1,
         getDefaultMetadataHash(ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001),
       )
@@ -188,7 +188,7 @@ describe('OffRamp - Commit and Execute', () => {
           },
         )
         const message = setup.createTestMessage(1n, 1n, setup.receiver.address)
-        const rootBytes = generateMessageID(
+        const rootBytes = any2tvm.messageId(
           message,
           getDefaultMetadataHash(ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001),
         )

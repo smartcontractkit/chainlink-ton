@@ -639,7 +639,7 @@ fun AccessControl<T>.sendReply<B>(
 
     val reply = createMessage({bounce: BounceMode.NoBounce, value, dest: sender, body });
     reply.send((returnExcess
-        ? SEND_MODE_REGULAR | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE
+        ? SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE
         : SEND_MODE_PAY_FEES_SEPARATELY) | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 

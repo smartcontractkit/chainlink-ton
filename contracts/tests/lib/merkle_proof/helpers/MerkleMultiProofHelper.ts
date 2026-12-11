@@ -1,5 +1,5 @@
 import { keccak256 } from '@ethersproject/keccak256'
-import { uint8ArrayToBigInt } from '../../../../src/utils'
+import { uint8ArrayToBigInt } from '../../../../testing/helpers/common/utils'
 import { beginCell } from '@ton/core'
 
 // Internal domain separator for Merkle internal nodes, represented as a 256-bit BigInt (0x01)

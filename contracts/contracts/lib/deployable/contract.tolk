@@ -5,7 +5,7 @@ import "../utils"
 const CONTRACT_VERSION = "1.0.0";
 
 fun onInternalMessage(in: InMessage) {
-    val st = Deployable<RemainingBitsAndRefs>.load();
+    val st = DeployableInit<RemainingBitsAndRefs>.load();
     assert(in.senderAddress == st.owner) throw (Deployable_Error.NotOwner);
     val inMsg = lazy Deployable_InMessage.fromSlice(in.body);
     match (inMsg) {

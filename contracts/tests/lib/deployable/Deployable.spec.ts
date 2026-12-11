@@ -3,11 +3,11 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { crc32 } from 'zlib'
 
 import * as coverage from '../../coverage/coverage'
-import { generateRandomContractId } from '../../../src/utils'
+import { generateRandomContractId } from '../../../testing/helpers/common/utils'
 
-import * as counter from '../../../wrappers/examples/Counter'
-import * as dep from '../../../wrappers/libraries/Deployable'
-import { errorCode, facilityId } from '../../../wrappers/utils'
+import * as counter from '../../../testing/helpers/examples/Counter'
+import * as dep from '../../../testing/helpers/lib/Deployable'
+import { errorCode, facilityId } from '../../../testing/helpers/common/wrapperUtils'
 
 describe('Deployable - Opcodes', () => {
   it('should match opcodes', () => {

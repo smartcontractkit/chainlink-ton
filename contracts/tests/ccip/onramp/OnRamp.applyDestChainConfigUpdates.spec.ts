@@ -3,8 +3,8 @@ import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
 import * as coverage from '../../coverage/coverage'
 
-import * as or from '../../../wrappers/gen/ccip/OnRamp'
-import { contractCode } from '../../../wrappers/codeLoader'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { setup } from './OnRamp.Setup'
 import { ChainSelectors } from '../../utils/Selectors'
 

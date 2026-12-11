@@ -2,18 +2,22 @@ import { Dictionary, beginCell, toNano, Cell, Address, contractAddress } from '@
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
 import { assertLog } from '../../Logs'
-import { LogTypes } from '../../../wrappers/ccip/Logs'
-import { generateRandomContractId, LINK_TOKEN, NATIVE_GRAM } from '../../../src/utils'
+import { LogTypes } from '../../../testing/helpers/ccip/Logs'
+import { generateRandomContractId, LINK_TOKEN } from '../../../testing/helpers/common/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 import * as Decimals from '../../lib/pricing/Decimals'
 import { ContractCoverageConfig } from '../../coverage/coverage'
 
-import { contractCode } from '../../../wrappers/codeLoader'
-import { createCursePolicy, createRMNAccessControl } from '../../../wrappers/ccip/Router'
-import * as fq from '../../../wrappers/gen/ccip/FeeQuoter'
-import * as or from '../../../wrappers/gen/ccip/OnRamp'
-import * as of from '../../../wrappers/gen/ccip/OffRamp'
-import * as rt from '../../../wrappers/gen/ccip/Router'
-import { DEFAULT_MIN_GASLIMIT, DEFAULT_MIN_TT_GASLIMIT } from '../../../wrappers/ccip/OffRamp'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import { createCursePolicy, createRMNAccessControl } from '../../../testing/helpers/ccip/Router'
+import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import {
+  DEFAULT_MIN_GASLIMIT,
+  DEFAULT_MIN_TT_GASLIMIT,
+} from '../../../testing/helpers/ccip/OffRamp'
 import { ChainFamilySelectors, ChainSelectors } from '../../utils/Selectors'
 import EVM_ADDRESS from '../../utils/evmAddress'
 
@@ -221,7 +225,7 @@ async function deployFeeQuoterInstance(
         gasPriceUpdates: [],
         tokenPriceUpdates: [
           fq.TokenPriceUpdate.create({
-            sourceToken: NATIVE_GRAM,
+            sourceToken: FeeTokens.native,
             usdPerToken: Decimals.TESTING_VALUES.tokenPrice.eth,
           }),
           fq.TokenPriceUpdate.create({
@@ -301,7 +305,7 @@ async function deployFeeQuoterInstance(
 
   {
     const result = await feeQuoter.sendFeeQuoterUpdateFeeTokens(deployer.getSender(), toNano('1'), {
-      add: new Map([[NATIVE_GRAM, fq.FeeToken.create({ premiumMultiplierWeiPerEth: 1n })]]),
+      add: new Map([[FeeTokens.native, fq.FeeToken.create({ premiumMultiplierWeiPerEth: 1n })]]),
       remove: [],
     })
     expect(result.transactions).toHaveTransaction({
@@ -537,7 +541,7 @@ export async function deployRouterContract(
       rt.Ownable2Step.create({ owner: owner.address, pendingOwner: null }),
       data,
     )
-    data.storeAddress(NATIVE_GRAM)
+    data.storeAddress(FeeTokens.native)
     data.storeDict(null)
     data.storeDict(null)
     data.storeRef(legacyRMN.endCell())

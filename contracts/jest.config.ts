@@ -1,8 +1,10 @@
 import type { Config } from 'jest'
+import moduleNameMapper from './jest.moduleNameMapper.js'
 
 const config: Config = {
   preset: 'ts-jest',
   testEnvironment: '@ton/sandbox/jest-environment',
+  moduleNameMapper,
   modulePathIgnorePatterns: ['/node_modules/', '/dist/', '/vendor/'],
   testPathIgnorePatterns: ['/node_modules/', '/tests/gas-report/'], // exclude gas report tests (run separately with yarn gas-report-ccip)
   reporters: [

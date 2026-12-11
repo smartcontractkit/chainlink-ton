@@ -3,8 +3,8 @@ import '@ton/test-utils'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { beginCell, Cell, toNano } from '@ton/core'
 import { SigningKey, randomBytes, computeAddress } from 'ethers'
-import { secp256k1_verifier } from '../../wrappers/test/lib'
-import { contractCode } from '../../wrappers/codeLoader'
+import { secp256k1_verifier } from '../../testing/helpers/lib/secp256k1'
+import { contractCode } from '../../testing/helpers/common/codeLoader'
 
 describe('secp256k1_verifier', () => {
   let blockchain: Blockchain

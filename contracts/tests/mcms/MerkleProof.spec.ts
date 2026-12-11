@@ -9,7 +9,7 @@ import {
   toUtf8Bytes,
 } from 'ethers'
 
-import { merkleProof } from '../../src/mcms'
+import { merkleProof } from '../../testing/helpers/mcms/utils'
 
 function leavesFor(count: number): bigint[] {
   return Array.from({ length: count }, (_, i) => BigInt(keccak256(toUtf8Bytes(`leaf-${i}`))))

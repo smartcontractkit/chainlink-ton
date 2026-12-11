@@ -1,7 +1,7 @@
 import { Contract } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import '@ton/test-utils'
-import * as typeAndVersion from '../../../wrappers/libraries/versioning/TypeAndVersion'
+import * as typeAndVersion from '../../../testing/helpers/lib/versioning/TypeAndVersion'
 import { ContractCoverageConfig, generateCoverageArtifacts } from '../../coverage/coverage'
 
 /**

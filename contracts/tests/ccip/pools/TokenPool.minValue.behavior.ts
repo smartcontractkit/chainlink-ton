@@ -6,9 +6,9 @@ import {
   TokenPool_LockOrBurnInV1,
   TokenPool_Transfer,
   TokenPool_TransferDetails,
-} from '../../../wrappers/gen/ccip/pools/TokenPool'
+} from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
 import { TokenPoolBehaviorContext, deliveryTo, releaseRequest } from './TokenPool.behavior'
-import { CCIPNamespace } from '../../../wrappers/ccip/NameSpace'
+import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
 
 const MIN_RENT = toNano('0.05')
 const INSUFFICIENT_MESSAGE_VALUE = TokenPool.Errors['TokenPool_Error.InsufficientMessageValue']
@@ -134,7 +134,7 @@ export function runTokenPoolMinValueBehaviorTests(
           tokenArgs: null,
           replyTo: ctx.deployer.address,
           finalizationValue,
-          onRampNamespaces: new Set([BigInt(CCIPNamespace.SenderAccount)]),
+          onRampNamespaces: new Set([Namespaces.SenderAccount]),
         },
       )
 

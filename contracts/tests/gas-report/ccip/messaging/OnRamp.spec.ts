@@ -1,12 +1,12 @@
 import { Blockchain, SandboxContract, SendMessageResult, TreasuryContract } from '@ton/sandbox'
 import { toNano, Address, Cell } from '@ton/core'
-import * as or from '../../../../wrappers/gen/ccip/OnRamp'
-import * as rt from '../../../../wrappers/gen/ccip/Router'
-import { Costs, createCursePolicy } from '../../../../wrappers/ccip/Router'
-import * as fq from '../../../../wrappers/gen/ccip/FeeQuoter'
-import * as deployable from '../../../../wrappers/libraries/Deployable'
+import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import { Costs, createCursePolicy } from '../../../../testing/helpers/ccip/Router'
+import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
+import * as deployable from '../../../../testing/helpers/lib/Deployable'
 import '@ton/test-utils'
-import { NATIVE_GRAM } from '../../../../src/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 import { setupTestFeeQuoter } from '../../../ccip/helpers/SetUp'
 import {
   createExtraArgs,
@@ -15,8 +15,8 @@ import {
   SEND_DATA_SIZE_SWEEP,
 } from './config'
 import { AddressBook, GasReport, gasReportConfig } from '../../utils'
-import { getValidatedFee } from '../../../../src/ccipSend/fee'
-import { contractCode } from '../../../../wrappers/codeLoader'
+import { getValidatedFee } from '../../../../testing/helpers/ccip/ccipSend/fee'
+import { contractCode } from '../../../../testing/helpers/common/codeLoader'
 import { ChainFamilySelectors, ChainSelectors } from '../../../utils/Selectors'
 import EVM_ADDRESS from '../../../utils/evmAddress'
 import { onRampRetains } from '../onRampRetains'
@@ -172,7 +172,7 @@ describe('CCIP OnRamp Gas Estimation', () => {
       receiver: EVM_ADDRESS,
       data,
       tokenAmounts: [],
-      feeToken: NATIVE_GRAM,
+      feeToken: FeeTokens.native,
       extraArgs,
     })
   }

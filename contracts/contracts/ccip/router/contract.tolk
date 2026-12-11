@@ -46,7 +46,7 @@ contract Router {
 
     storage: Storage
     incomingMessages: Router_InMsg | Ownable2Step_Messages
-    forceAbiExport: (AccessControl_InMessage | Router_GetValidatedFeeContext)
+    forceAbiExport: (AccessControl_InMessage | Router_GetValidatedFeeContext | Router_FeeTokens, Router_Topic, RMNRemote_Topic)
     thrownErrors: Router_Error
 }
 
@@ -518,7 +518,7 @@ fun onGetSenderAccount(msg: Router_GetSenderAccount, sender: address) {
             },
         },
     });
-    deploy.send(SEND_MODE_PAY_FEES_SEPARATELY + SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    deploy.send(SEND_MODE_PAY_FEES_SEPARATELY | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 
     // The remaining value should be at least DepositAccount_MIN_GRAM_TO_INIT
     reserveGramsOnBalance(0, RESERVE_MODE_INCREASE_BY_ORIGINAL_BALANCE | RESERVE_MODE_BOUNCE_ON_ACTION_FAIL);
@@ -535,7 +535,7 @@ fun onGetSenderAccount(msg: Router_GetSenderAccount, sender: address) {
         },
     });
     // SAFETY: reserveGramsOnBalance is called before sending the init message, ensuring the account has enough balance to cover the reserved grams.
-    init.send(SEND_MODE_CARRY_ALL_BALANCE + SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    init.send(SEND_MODE_CARRY_ALL_BALANCE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
 /// Hands the sender account to the user once it confirmed initialization.
@@ -589,7 +589,7 @@ fun settleWithdrawFailure(
             errorCode: 0,
         },
     });
-    refund.send(SEND_MODE_REGULAR | SEND_MODE_IGNORE_ERRORS);
+    refund.send(SEND_MODE_IGNORE_ERRORS);
 
     val failed = createMessage({
         bounce: BounceMode.NoBounce,
@@ -1075,7 +1075,7 @@ fun RMNRemote.forwardCursedSubjects(self) {
             dest: entry.getKey(),
             body: OffRamp_UpdateCursedSubjects { cursedSubjects: self.policy.cursedSubjects },
         });
-        sendMsg.send(SEND_MODE_REGULAR + SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+        sendMsg.send(SEND_MODE_BOUNCE_ON_ACTION_FAIL);
         entry = self.forwardUpdates.iterateNext(entry);
     }
 }
@@ -1218,7 +1218,7 @@ fun onRelayReleaseOrMint(msg: Router_RelayReleaseOrMint) {
             },
         },
     });
-    deploy.send(SEND_MODE_PAY_FEES_SEPARATELY + SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    deploy.send(SEND_MODE_PAY_FEES_SEPARATELY | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 
     // The rest of the inbound value funds the init and the relay that follows it.
     reserveGramsOnBalance(0, RESERVE_MODE_INCREASE_BY_ORIGINAL_BALANCE | RESERVE_MODE_BOUNCE_ON_ACTION_FAIL);
@@ -1232,7 +1232,7 @@ fun onRelayReleaseOrMint(msg: Router_RelayReleaseOrMint) {
         },
     });
     // SAFETY: reserveGramsOnBalance keeps the Router's original balance, only the inbound value is sent.
-    init.send(SEND_MODE_CARRY_ALL_BALANCE + SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    init.send(SEND_MODE_CARRY_ALL_BALANCE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
 /// Routes a `DepositAccount_Initialized` to the leg that initiated the deployment, told apart by the

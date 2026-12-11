@@ -1221,6 +1221,11 @@
   dependencies:
     node-inspect-extracted "^2.0.0"
 
+"@ton/tolk-abi-to-typescript@0.5.0":
+  version "0.5.0"
+  resolved "https://registry.npmjs.org/@ton/tolk-abi-to-typescript/-/tolk-abi-to-typescript-0.5.0.tgz#74d3e45863c84972f77449a5a8874f7300808428"
+  integrity sha512-/eS8bwMoGBT+S3KJrB/5DXJatoixLKGxe9BQEqzb3TJXnAOPNWyuGvS/WEz6Y8D3cR8XFJjTCvaE5aNwzstoww==
+
 "@ton/tolk-js@1.5.0":
   version "1.5.0"
   resolved "https://registry.npmjs.org/@ton/tolk-js/-/tolk-js-1.5.0.tgz#08d0742934c3e601059e8aa3fdd5fcf35ff3449d"

@@ -1,13 +1,13 @@
 import { toNano, Cell } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
-import { LogTypes } from '../../../wrappers/ccip/Logs'
+import { LogTypes } from '../../../testing/helpers/ccip/Logs'
 import { assertLog } from '../../Logs'
 import * as coverage from '../../coverage/coverage'
-import { NATIVE_GRAM } from '../../../src/utils'
+import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 
-import * as rt from '../../../wrappers/gen/ccip/Router'
-import { ccipSendCost, RMNREMOTE_GLOBAL_CURSE_SUBJECT } from '../../../wrappers/ccip/Router'
+import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
+import { ccipSendCost, RMNREMOTE_GLOBAL_CURSE_SUBJECT } from '../../../testing/helpers/ccip/Router'
 import { setup, contractsCoverageConfig } from './Router.Setup'
 import EVM_ADDRESS from '../../utils/evmAddress'
 import { ChainSelectors } from '../../utils/Selectors'
@@ -50,7 +50,7 @@ describe('Router.cursing', () => {
       receiver: EVM_ADDRESS,
       data: [],
       tokenAmounts: [],
-      feeToken: NATIVE_GRAM,
+      feeToken: FeeTokens.native,
       extraArgs: rt.GenericExtraArgsV2.create({ gasLimit: 100n, allowOutOfOrderExecution: true }),
     }
 

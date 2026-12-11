@@ -60,6 +60,18 @@ var GetOnRamp = tvm.Getter[uint64, *address.Address]{
 	}),
 }
 
+// GetOffRamp gets the offRamp address for a given source chain selector
+var GetOffRamp = tvm.Getter[uint64, *address.Address]{
+	Name: "offRamp",
+	Decoder: tvm.NewResultDecoder(func(r *ton.ExecutionResult) (*address.Address, error) {
+		offRampSlice, err := r.Slice(0)
+		if err != nil {
+			return nil, err
+		}
+		return offRampSlice.LoadAddr()
+	}),
+}
+
 // GetDestChainSelectors gets all destination chain selectors
 var GetDestChainSelectors = tvm.NewNoArgsGetter(tvm.NoArgsOpts[[]uint64]{
 	Name: "destChainSelectors",

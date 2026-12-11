@@ -1,9 +1,11 @@
 import type { Config } from 'jest'
+import moduleNameMapper from '../../jest.moduleNameMapper.js'
 
 // BurnMint token pool with CCT: LockOrBurn (burn) + ReleaseOrMint (mint) calibration.
 const config: Config = {
   rootDir: '../..',
   preset: 'ts-jest',
+  moduleNameMapper,
   testEnvironment: '@ton/sandbox/jest-environment',
   testMatch: ['**/tests/gas-report/pools/burn_mint_cct.spec.ts'],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],

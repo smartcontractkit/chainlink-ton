@@ -1,8 +1,8 @@
 import { toNano } from '@ton/core'
 import '@ton/test-utils'
 
-import * as mcms from '../../wrappers/mcms/MCMS'
-import * as ownable2Step from '../../wrappers/libraries/access/Ownable2Step'
+import * as mcms from '../../testing/helpers/mcms/MCMS'
+import * as ownable2Step from '../../testing/helpers/lib/access/Ownable2Step'
 
 import { MCMSBaseTestSetup, MCMSTestCode, TestSigner } from './ManyChainMultiSigBaseTest'
 

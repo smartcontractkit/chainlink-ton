@@ -35,7 +35,7 @@ contract OnRamp {
 
     storage: OnRamp_Storage
     incomingMessages: OnRamp_InMessage | Ownable2Step_Messages
-    forceAbiExport: (TVM2AnyRampMessageV1Metadata, TVM2AnyRampMessageIDData, OnRamp_GetValidatedFeeContext)
+    forceAbiExport: (TVM2AnyRampMessageV1Metadata, TVM2AnyRampMessageIDData, OnRamp_GetValidatedFeeContext, OnRamp_Topic)
     thrownErrors: OnRamp_Error | Upgradeable_Error | Ownable2Step_Error
 }
 
@@ -493,7 +493,7 @@ fun settleWithdrawFailure(
             forwardPayload: withdrawRequest.forwardPayload,
         },
     });
-    refund.send(SEND_MODE_REGULAR | SEND_MODE_IGNORE_ERRORS);
+    refund.send(SEND_MODE_IGNORE_ERRORS);
 
     val executorFailure = createMessage({
         bounce: BounceMode.NoBounce,
@@ -538,7 +538,7 @@ fun onExecutorReserveFee(mutate st: OnRamp_Storage, msg: OnRamp_ExecutorReserveF
         },
     });
     // SAFETY: reserveGramsOnBalance ensures that the necessary funds are reserved before sending the confirmation message.
-    confirmation.send(SEND_MODE_CARRY_ALL_BALANCE + SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    confirmation.send(SEND_MODE_CARRY_ALL_BALANCE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
 /*

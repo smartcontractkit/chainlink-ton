@@ -19,6 +19,7 @@ contract Timelock {
 
     storage: Timelock_Data
     incomingMessages: Timelock_InMessage
+    forceAbiExport: Timelock_Topic
 }
 
 /**
@@ -574,6 +575,15 @@ const TOPIC_CALL_SCHEDULED = "Timelock_CallScheduled".crc32();
 const TOPIC_CALL_EXECUTED = "Timelock_CallExecuted".crc32();
 const TOPIC_BOUNCE_HANDLED = "Timelock_BounceHandled".crc32();
 
+// The Typescript generator doesn't expose constants, so the topics are exposed through this enum.
+/// `Timelock_Topic` lists the topics (`crc32` of the event name) of the events emitted by the Timelock.
+enum Timelock_Topic: uint32 {
+    Timelock_BypasserCallExecuted = TOPIC_BYPASSER_CALL_EXECUTED as int
+    Timelock_CallScheduled = TOPIC_CALL_SCHEDULED as int
+    Timelock_CallExecuted = TOPIC_CALL_EXECUTED as int
+    Timelock_BounceHandled = TOPIC_BOUNCE_HANDLED as int
+}
+
 /// Notice: role constants are kept as original Ethereum implementation (keccak256)
 const ADMIN_ROLE = 0xa49807205ce4d355092ef5a8a18f56e8913cf4a201fbe287825b095693c21775;     // keccak256('ADMIN_ROLE')
 const PROPOSER_ROLE = 0xb09aa5aeb3702cfd50b6b62bc4532604938f21248a27a1d5ca736082b6819cc1;  // keccak256('PROPOSER_ROLE')
@@ -904,7 +914,7 @@ fun Timelock<T>.cancel(mutate self, sender: address, _value: coins, queryId: uin
         dest: sender,
         body: Timelock_Canceled{queryId, id}
     });
-    reply.send(SEND_MODE_REGULAR | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
 /// Execute an (ready) operation containing a batch of transactions.
@@ -1042,7 +1052,7 @@ fun Timelock<T>.updateDelay(
             newDuration: newDelay
         }
     });
-    reply.send(SEND_MODE_REGULAR | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 
     // Update the minimum delay
     self.data.minDelay = newDelay;
@@ -1081,7 +1091,7 @@ fun Timelock<T>.updateOpFinalizationTimeout(
         dest: sender,
         body: Timelock_OpFinalizationTimeoutChange{queryId, oldDuration, newDuration: newOpFinalizationTimeout}
     });
-    reply.send(SEND_MODE_REGULAR | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
 /// Blocks a function selector from being used, i.e. schedule
@@ -1123,7 +1133,7 @@ fun Timelock<T>.blockFunctionSelector(
         dest: sender,
         body,
     });
-    reply.send(SEND_MODE_REGULAR | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 
     return updated;
 }
@@ -1161,7 +1171,7 @@ fun Timelock<T>.unblockFunctionSelector(
         dest: sender,
         body,
     });
-    reply.send(SEND_MODE_REGULAR | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 
     return updated;
 }
@@ -1246,7 +1256,7 @@ fun Timelock<T>.updateExecutorRoleCheck(
         dest: sender,
         body: Timelock_ExecutorRoleCheckUpdated{queryId, enabled}
     });
-    reply.send(SEND_MODE_REGULAR | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
 /// Submit an oracle error report, which marks the current operation in error state.
@@ -1297,7 +1307,7 @@ fun Timelock<T>.submitErrorReport(
             matchesPendingOp,
         }
     });
-    reply.send(SEND_MODE_REGULAR | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
 /// Returns whether the contract is initialized.

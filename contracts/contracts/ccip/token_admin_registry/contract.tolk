@@ -30,6 +30,7 @@ contract TokenAdminRegistry {
 
     storage: TokenAdminRegistry_Storage
     incomingMessages: TokenAdminRegistry_InMessage | Ownable2Step_Messages
+    forceAbiExport: TokenAdminRegistry_Topic
     thrownErrors: Ownable2Step_Error | TokenAdminRegistry_Error | Upgradeable_Error | Withdrawable_Error
 }
 
@@ -324,7 +325,7 @@ fun registerToken(msg: TokenAdminRegistry_RegisterToken) {
             },
         },
     });
-    deployMsg.send(SEND_MODE_REGULAR | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    deployMsg.send(SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
 /// Replaces an unaccepted administrator proposal. The shard enforces that no

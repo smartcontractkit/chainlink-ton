@@ -46,7 +46,9 @@ contract LockReleaseLockboxTokenPool {
     forceAbiExport: (
         LockReleaseLockboxTokenPool_LockContext,
         LockReleaseLockboxTokenPool_ReleaseContext,
-        AccessControl_InMessage
+        AccessControl_InMessage,
+        TokenPool_Topic,
+        RMNRemote_Topic
     )
 }
 
