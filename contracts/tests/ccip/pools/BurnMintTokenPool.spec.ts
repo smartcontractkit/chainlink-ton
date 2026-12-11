@@ -740,7 +740,8 @@ describe('BurnMintTokenPool', () => {
         success: true,
       })
       const drained = await pool.getCurrentRateLimiterState(remoteChainSelector, false)
-      expect(drained.outbound.tokens).toEqual(0n)
+      // Admission no longer consumes; the invariant is that an unauthorized deposit neither
+      // consumes nor refunds capacity.
       const attackerWallet = await userWallet(unauthorized.address)
       const poolWallet = await userWallet(pool.address)
       const attackerBalance = await attackerWallet.getJettonBalance()

@@ -1573,59 +1573,6 @@ export const Router_LockOrBurnWithdrawFailed = {
 }
 
 /**
- > struct (0x1b2d6c58) Router_LockOrBurnWithdrawFailedForwardTP {
- >     queryId: uint64
- >     destChainSelector: uint64
- >     tokenPool: address
- >     forwardPayload: Cell<TokenPool_LockOrBurnForwardPayload>
- > }
- */
-export interface Router_LockOrBurnWithdrawFailedForwardTP {
-    readonly $: 'Router_LockOrBurnWithdrawFailedForwardTP'
-    queryId: uint64
-    destChainSelector: uint64
-    tokenPool: c.Address
-    forwardPayload: TokenPool_LockOrBurnForwardPayload
-}
-
-export const Router_LockOrBurnWithdrawFailedForwardTP = {
-    PREFIX: 0x1b2d6c58,
-
-    create(args: {
-        queryId?: uint64
-        destChainSelector: uint64
-        tokenPool: c.Address
-        forwardPayload: TokenPool_LockOrBurnForwardPayload
-    }): Router_LockOrBurnWithdrawFailedForwardTP {
-        return {
-            $: 'Router_LockOrBurnWithdrawFailedForwardTP',
-            ...args,
-            queryId: args.queryId ?? 0n
-        }
-    },
-    fromSlice(s: c.Slice): Router_LockOrBurnWithdrawFailedForwardTP {
-        loadAndCheckPrefix32(s, 0x1b2d6c58, 'Router_LockOrBurnWithdrawFailedForwardTP');
-        return {
-            $: 'Router_LockOrBurnWithdrawFailedForwardTP',
-            queryId: s.loadUintBig(64),
-            destChainSelector: s.loadUintBig(64),
-            tokenPool: s.loadAddress(),
-            forwardPayload: loadCellRef<TokenPool_LockOrBurnForwardPayload>(s, TokenPool_LockOrBurnForwardPayload.fromSlice),
-        }
-    },
-    store(self: Router_LockOrBurnWithdrawFailedForwardTP, b: c.Builder): void {
-        b.storeUint(0x1b2d6c58, 32);
-        b.storeUint(self.queryId, 64);
-        b.storeUint(self.destChainSelector, 64);
-        b.storeAddress(self.tokenPool);
-        storeCellRef<TokenPool_LockOrBurnForwardPayload>(self.forwardPayload, b, TokenPool_LockOrBurnForwardPayload.store);
-    },
-    toCell(self: Router_LockOrBurnWithdrawFailedForwardTP): c.Cell {
-        return makeCellFrom<Router_LockOrBurnWithdrawFailedForwardTP>(self, Router_LockOrBurnWithdrawFailedForwardTP.store);
-    }
-}
-
-/**
  > struct (0x5eee82b8) FeeQuoter_GetValidatedFee {
  >     msg: Cell<Router_CCIPSend>
  >     context: cell?
@@ -3202,7 +3149,6 @@ export const OnRamp_ExecutorFinishedSuccessfully = {
  >     sender: address
  >     errorCode: int32
  >     refund: Cell<coins>?
- >     failedWithdraw: Cell<Router_WithdrawRequest>?
  > }
  */
 export interface OnRamp_ExecutorFinishedWithError {
@@ -3213,7 +3159,6 @@ export interface OnRamp_ExecutorFinishedWithError {
     sender: c.Address
     errorCode: int32
     refund: coins | null
-    failedWithdraw: Router_WithdrawRequest | null
 }
 
 export const OnRamp_ExecutorFinishedWithError = {
@@ -3226,7 +3171,6 @@ export const OnRamp_ExecutorFinishedWithError = {
         sender: c.Address
         errorCode: int32
         refund: coins | null
-        failedWithdraw: Router_WithdrawRequest | null
     }): OnRamp_ExecutorFinishedWithError {
         return {
             $: 'OnRamp_ExecutorFinishedWithError',
@@ -3246,7 +3190,6 @@ export const OnRamp_ExecutorFinishedWithError = {
             refund: s.loadBoolean() ? loadCellRef<coins>(s,
                 (s) => s.loadCoins()
             ) : null,
-            failedWithdraw: s.loadBoolean() ? loadCellRef<Router_WithdrawRequest>(s, Router_WithdrawRequest.fromSlice) : null,
         }
     },
     store(self: OnRamp_ExecutorFinishedWithError, b: c.Builder): void {
@@ -3260,9 +3203,6 @@ export const OnRamp_ExecutorFinishedWithError = {
             (v,b) => { storeCellRef<coins>(v, b,
                 (v,b) => b.storeCoins(v)
             ); }
-        );
-        storeTolkNullable<Router_WithdrawRequest>(self.failedWithdraw, b,
-            (v,b) => storeCellRef<Router_WithdrawRequest>(v, b, Router_WithdrawRequest.store)
         );
     },
     toCell(self: OnRamp_ExecutorFinishedWithError): c.Cell {
@@ -4109,7 +4049,6 @@ export class OnRamp implements c.Contract {
         sender: c.Address
         errorCode: int32
         refund: coins | null
-        failedWithdraw: Router_WithdrawRequest | null
     }) {
         return OnRamp_ExecutorFinishedWithError.toCell(OnRamp_ExecutorFinishedWithError.create(body));
     }
@@ -4292,7 +4231,6 @@ export class OnRamp implements c.Contract {
         sender: c.Address
         errorCode: int32
         refund: coins | null
-        failedWithdraw: Router_WithdrawRequest | null
     }, extraOptions?: ExtraSendOptions) {
         return provider.internal(via, {
             value: msgValue,

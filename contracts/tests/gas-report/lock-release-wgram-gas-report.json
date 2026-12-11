@@ -1,7 +1,7 @@
 [
   {
     "label": "current",
-    "createdAt": "2026-11-21T15:58:01.217Z",
+    "createdAt": "2026-12-11T11:38:15.082Z",
     "result": {
       "JettonMinter": {
         "sendTopUpTons": {
@@ -97,25 +97,25 @@
           },
           "cells": {
             "kind": "init",
-            "value": "91"
+            "value": "88"
           },
           "bits": {
             "kind": "init",
-            "value": "36918"
+            "value": "36270"
           }
         },
         "send": {
           "gasUsed": {
             "kind": "init",
-            "value": "3912"
+            "value": "3828"
           },
           "cells": {
             "kind": "init",
-            "value": "91"
+            "value": "88"
           },
           "bits": {
             "kind": "init",
-            "value": "36918"
+            "value": "36270"
           }
         },
         "sendJettonLockBoxInit": {
@@ -125,25 +125,25 @@
           },
           "cells": {
             "kind": "init",
-            "value": "91"
+            "value": "88"
           },
           "bits": {
             "kind": "init",
-            "value": "36918"
+            "value": "36270"
           }
         },
         "0xffa6eeb9": {
           "gasUsed": {
             "kind": "init",
-            "value": "28618"
+            "value": "28573"
           },
           "cells": {
             "kind": "init",
-            "value": "91"
+            "value": "88"
           },
           "bits": {
             "kind": "init",
-            "value": "36918"
+            "value": "36270"
           }
         },
         "0xbd7e8bce": {
@@ -153,11 +153,11 @@
           },
           "cells": {
             "kind": "init",
-            "value": "91"
+            "value": "88"
           },
           "bits": {
             "kind": "init",
-            "value": "36918"
+            "value": "36270"
           }
         },
         "0xcf3ca837": {
@@ -167,11 +167,11 @@
           },
           "cells": {
             "kind": "init",
-            "value": "91"
+            "value": "88"
           },
           "bits": {
             "kind": "init",
-            "value": "36918"
+            "value": "36270"
           }
         },
         "0xe9f4e311": {
@@ -181,11 +181,11 @@
           },
           "cells": {
             "kind": "init",
-            "value": "91"
+            "value": "88"
           },
           "bits": {
             "kind": "init",
-            "value": "36918"
+            "value": "36270"
           }
         }
       },
@@ -197,25 +197,25 @@
           },
           "cells": {
             "kind": "init",
-            "value": "402"
+            "value": "407"
           },
           "bits": {
             "kind": "init",
-            "value": "211180"
+            "value": "212517"
           }
         },
         "send": {
           "gasUsed": {
             "kind": "init",
-            "value": "10366"
+            "value": "10283"
           },
           "cells": {
             "kind": "init",
-            "value": "402"
+            "value": "407"
           },
           "bits": {
             "kind": "init",
-            "value": "211180"
+            "value": "212517"
           }
         },
         "sendTokenPoolInit": {
@@ -225,39 +225,39 @@
           },
           "cells": {
             "kind": "init",
-            "value": "402"
+            "value": "407"
           },
           "bits": {
             "kind": "init",
-            "value": "211180"
+            "value": "212517"
           }
         },
         "0xf5e23895": {
           "gasUsed": {
             "kind": "init",
-            "value": "16102"
+            "value": "16132"
           },
           "cells": {
             "kind": "init",
-            "value": "402"
+            "value": "407"
           },
           "bits": {
             "kind": "init",
-            "value": "211180"
+            "value": "212517"
           }
         },
         "0xf25b3b9a": {
           "gasUsed": {
             "kind": "init",
-            "value": "13444"
+            "value": "13332"
           },
           "cells": {
             "kind": "init",
-            "value": "402"
+            "value": "407"
           },
           "bits": {
             "kind": "init",
-            "value": "211180"
+            "value": "212517"
           }
         }
       },
@@ -265,15 +265,15 @@
         "0xc6ac6ade": {
           "gasUsed": {
             "kind": "init",
-            "value": "7061"
+            "value": "5552"
           },
           "cells": {
             "kind": "init",
-            "value": "402"
+            "value": "407"
           },
           "bits": {
             "kind": "init",
-            "value": "211180"
+            "value": "212517"
           }
         },
         "sendTokenPoolApplyChainUpdates": {
@@ -283,25 +283,25 @@
           },
           "cells": {
             "kind": "init",
-            "value": "410"
+            "value": "415"
           },
           "bits": {
             "kind": "init",
-            "value": "212539"
+            "value": "213876"
           }
         },
         "0x56f73d37": {
           "gasUsed": {
             "kind": "init",
-            "value": "30298"
+            "value": "30136"
           },
           "cells": {
             "kind": "init",
-            "value": "410"
+            "value": "415"
           },
           "bits": {
             "kind": "init",
-            "value": "212539"
+            "value": "213876"
           }
         },
         "0xad7833d7": {
@@ -311,11 +311,11 @@
           },
           "cells": {
             "kind": "init",
-            "value": "410"
+            "value": "415"
           },
           "bits": {
             "kind": "init",
-            "value": "212539"
+            "value": "213876"
           }
         },
         "sendTokenPoolLockOrBurn": {
@@ -325,25 +325,25 @@
           },
           "cells": {
             "kind": "init",
-            "value": "412"
+            "value": "416"
           },
           "bits": {
             "kind": "init",
-            "value": "212996"
+            "value": "213916"
           }
         },
         "0xfa7da444": {
           "gasUsed": {
             "kind": "init",
-            "value": "34322"
+            "value": "29797"
           },
           "cells": {
             "kind": "init",
-            "value": "412"
+            "value": "416"
           },
           "bits": {
             "kind": "init",
-            "value": "212996"
+            "value": "213916"
           }
         },
         "0xe7a35041": {
@@ -353,11 +353,11 @@
           },
           "cells": {
             "kind": "init",
-            "value": "412"
+            "value": "416"
           },
           "bits": {
             "kind": "init",
-            "value": "212996"
+            "value": "213916"
           }
         },
         "sendTokenPoolReleaseOrMint": {
@@ -367,39 +367,39 @@
           },
           "cells": {
             "kind": "init",
-            "value": "411"
+            "value": "416"
           },
           "bits": {
             "kind": "init",
-            "value": "212956"
+            "value": "214293"
           }
         },
         "0x351f77e3": {
           "gasUsed": {
             "kind": "init",
-            "value": "48696"
+            "value": "49254"
           },
           "cells": {
             "kind": "init",
-            "value": "411"
+            "value": "416"
           },
           "bits": {
             "kind": "init",
-            "value": "212956"
+            "value": "214293"
           }
         },
         "0xd065c306": {
           "gasUsed": {
             "kind": "init",
-            "value": "18302"
+            "value": "18192"
           },
           "cells": {
             "kind": "init",
-            "value": "411"
+            "value": "416"
           },
           "bits": {
             "kind": "init",
-            "value": "212956"
+            "value": "214293"
           }
         },
         "0xf8a7ea5": {
@@ -409,11 +409,11 @@
           },
           "cells": {
             "kind": "init",
-            "value": "411"
+            "value": "416"
           },
           "bits": {
             "kind": "init",
-            "value": "212956"
+            "value": "214293"
           }
         },
         "0x178d4519": {
@@ -423,11 +423,11 @@
           },
           "cells": {
             "kind": "init",
-            "value": "411"
+            "value": "416"
           },
           "bits": {
             "kind": "init",
-            "value": "212956"
+            "value": "214293"
           }
         },
         "0x7362d09c": {
@@ -437,11 +437,11 @@
           },
           "cells": {
             "kind": "init",
-            "value": "411"
+            "value": "416"
           },
           "bits": {
             "kind": "init",
-            "value": "212956"
+            "value": "214293"
           }
         },
         "0xd53276db": {
@@ -451,11 +451,11 @@
           },
           "cells": {
             "kind": "init",
-            "value": "411"
+            "value": "416"
           },
           "bits": {
             "kind": "init",
-            "value": "212956"
+            "value": "214293"
           }
         }
       },
@@ -505,7 +505,7 @@
         "0x7362d09c": {
           "gasUsed": {
             "kind": "init",
-            "value": "13282"
+            "value": "13186"
           },
           "cells": {
             "kind": "init",

@@ -393,7 +393,7 @@ fun onExecutorRequestsWithdraw(st: OnRamp_Storage, msg: OnRamp_ExecutorRequestsW
     try {
         processPoolReturnData(msg);
     } catch (e) {
-        settleWithdrawFailure(sender, destChainConfig.router, msg.queryId, msg.destChainSelector, msg.withdrawRequest, e);
+        settleWithdrawFailure(sender, msg.queryId, msg.withdrawRequest, e);
         return;
     }
 
@@ -433,7 +433,7 @@ fun onBouncedMessage(in: InMessageBounced) {
             sendLockOrBurnFailed(bounced.executorAddress, bounced.tokenPool, bounced.queryId, rich.exitCode);
         }
         Router_WithdrawToTokenPool => {
-            settleWithdrawFailure(bounced.executor, in.senderAddress, bounced.queryId, bounced.destChainSelector, bounced.withdrawRequest, rich.exitCode);
+            settleWithdrawFailure(bounced.executor, bounced.queryId, bounced.withdrawRequest, rich.exitCode);
         }
         else => {
             return;
@@ -468,22 +468,18 @@ fun sendLockOrBurnFailed(executor: address, tokenPool: address, queryId: uint64,
     failed.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
-/// Settles a pre-custody withdraw failure. The executor is notified directly; the pool refund is
-/// a separate best-effort request through the Router, which is the only contract the pool accepts
-/// the refund-only notification from. The inbound message value funds both sends.
+/// Settles a pre-custody withdraw failure with an executor failure. The outbound rate limit is
+/// consumed only when custody arrives, so no pool refund is needed here. The inbound message value
+/// funds the executor notification.
 fun settleWithdrawFailure(
     executor: address,
-    router: address,
     queryId: uint64,
-    destChainSelector: uint64,
     withdrawRequestCell: Cell<Router_WithdrawRequest>,
     errorCode: int32,
 ) {
     val withdrawRequest = lazy withdrawRequestCell.load();
 
     reserveGramsOnBalance(0, RESERVE_MODE_INCREASE_BY_ORIGINAL_BALANCE | RESERVE_MODE_BOUNCE_ON_ACTION_FAIL);
-    requestTokenPoolRefund(router, queryId, destChainSelector, withdrawRequestCell);
-
     val executorFailure = createMessage({
         bounce: BounceMode.NoBounce,
         value: 0,
@@ -495,31 +491,6 @@ fun settleWithdrawFailure(
         },
     });
     executorFailure.send(SEND_MODE_CARRY_ALL_BALANCE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
-}
-
-/// Asks the Router to relay a refund-only notification to the pool of a withdraw that never ran,
-/// so the pool reinstates the outbound rate limit it consumed at admission. Best effort: a failed
-/// send must not block the executor's settlement. The caller's settlement keeps the OnRamp's
-/// original balance, so the inbound value pays for it.
-fun requestTokenPoolRefund(
-    router: address,
-    queryId: uint64,
-    destChainSelector: uint64,
-    withdrawRequestCell: Cell<Router_WithdrawRequest>,
-) {
-    val withdrawRequest = lazy withdrawRequestCell.load();
-    val refund = createMessage({
-        bounce: BounceMode.NoBounce,
-        value: Router_Costs.tokenPoolRefund(),
-        dest: router,
-        body: Router_LockOrBurnWithdrawFailedForwardTP {
-            queryId,
-            destChainSelector,
-            tokenPool: withdrawRequest.tokenPool,
-            forwardPayload: withdrawRequest.forwardPayload,
-        },
-    });
-    refund.send(SEND_MODE_IGNORE_ERRORS);
 }
 
 fun processPoolReturnData(msg: OnRamp_ExecutorRequestsWithdraw) {
@@ -649,9 +620,6 @@ fun onExecutorFinishedWithError(mutate st: OnRamp_Storage, msg: OnRamp_ExecutorF
     // the counter (which would inflate the spendable balance).
     st.pendingFeeReservations = max(st.pendingFeeReservations - refund, 0);
 
-    if (msg.failedWithdraw != null) {
-        requestTokenPoolRefund(router, msg.queryId, msg.destChainSelector, msg.failedWithdraw);
-    }
     rejectMessage(msg.errorCode, router, msg.queryId, msg.destChainSelector, msg.sender, refund);
 }
 

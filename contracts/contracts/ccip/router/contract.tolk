@@ -117,23 +117,6 @@ fun onInternalMessage(in: InMessage) {
             assertSenderIsOnRamp(st, msg.destChainSelector, in.senderAddress);
             onWithdrawToTokenPool(msg);
         }
-        // OnRamp refund-only request: forward the full inbound value to the pool.
-        Router_LockOrBurnWithdrawFailedForwardTP => {
-            val st = lazy Storage.load();
-            assertSenderIsOnRamp(st, msg.destChainSelector, in.senderAddress);
-
-            val refund = createMessage({
-                bounce: BounceMode.NoBounce,
-                value: 0,
-                dest: msg.tokenPool,
-                body: TokenPool_LockOrBurnWithdrawFailed {
-                    queryId: 0,
-                    forwardPayload: msg.forwardPayload,
-                    errorCode: 0,
-                },
-            });
-            refund.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_IGNORE_ERRORS);
-        }
         // Permissionless (authorization is handle at the ReceiverExecutor)
         Router_CCIPReceiveConfirm => {
             // Check that the amount sent by the receiver is enough to cover confirmation trace costs. 
@@ -446,7 +429,8 @@ fun onRouteMessage(msg: Router_RouteMessage, message: Cell<Any2TVMMessage>, offr
 
 /// Asks the sender's sender account to transfer the jettons to the pool. A rejected or bounced
 /// transfer fails the CCIPSend through `failWithdrawToTokenPool`, which settles the executor
-/// directly and asks the pool to refund the outbound rate limit.
+/// directly. The outbound rate limit is consumed only when custody arrives, so no pool refund is
+/// needed for a pre-custody failure.
 fun onWithdrawToTokenPool(msg: Router_WithdrawToTokenPool) {
     val withdrawRequest = lazy msg.withdrawRequest.load();
     val account = withdrawRequest.senderAccount.load();
@@ -457,7 +441,6 @@ fun onWithdrawToTokenPool(msg: Router_WithdrawToTokenPool) {
             msg.executor,
             msg.queryId,
             withdrawRequest.tokenPool,
-            withdrawRequest.forwardPayload,
             Router_Error.WithdrawExecutorMismatch as int32,
         );
         return;
@@ -569,27 +552,15 @@ fun onDepositAccountWithdrawFailed(msg: DepositAccount_WithdrawFailed, sender: a
     failWithdrawToTokenPool(request, Router_Error.SenderAccountWithdrawFailed as int32);
 }
 
-/// Settles a pre-custody withdraw failure with a fixed pool refund and an executor failure.
+/// Settles a pre-custody withdraw failure with an executor failure. The outbound rate limit is
+/// consumed only when custody arrives, so there is no pool refund to send here.
 fun settleWithdrawFailure(
     executor: address,
     queryId: uint64,
     tokenPool: address,
-    forwardPayload: Cell<TokenPool_LockOrBurnForwardPayload>,
     errorCode: int32,
 ) {
     reserveGramsOnBalance(0, RESERVE_MODE_INCREASE_BY_ORIGINAL_BALANCE | RESERVE_MODE_BOUNCE_ON_ACTION_FAIL);
-
-    val refund = createMessage({
-        bounce: BounceMode.NoBounce,
-        value: Router_Costs.tokenPoolRefund(),
-        dest: tokenPool,
-        body: TokenPool_LockOrBurnWithdrawFailed {
-            queryId: 0,
-            forwardPayload,
-            errorCode: 0,
-        },
-    });
-    refund.send(SEND_MODE_IGNORE_ERRORS);
 
     val failed = createMessage({
         bounce: BounceMode.NoBounce,
@@ -603,17 +574,14 @@ fun settleWithdrawFailure(
 /// Fails the CCIPSend whose withdraw from the sender's sender account did not go through. `ask`
 /// was built by `onWithdrawToTokenPool`, which checked that its forward payload names the executor.
 /// The executor is notified directly (it is the only one that can release the fee reservation),
-/// and the pool is asked separately to refund the bucket. The pool is third-party code, so it must
-/// not be on the critical path for executor settlement.
+/// so the pool is not on the critical path for send settlement.
 fun failWithdrawToTokenPool(request: DepositAccount_Withdraw, errorCode: int32) {
-    val fwpCell = loadForwardPayloadAsCell(request.ask.forwardPayload)!;
-    val fwdp = lazy TokenPool_LockOrBurnForwardPayload.fromCell(fwpCell);
+    val fwdp = lazy TokenPool_LockOrBurnForwardPayload.fromCell(loadForwardPayloadAsCell(request.ask.forwardPayload)!);
     val lockOrBurn = lazy fwdp.requestMsg.load();
     settleWithdrawFailure(
         lockOrBurn.replyTo,
         lockOrBurn.queryId,
         request.ask.transferRecipient,
-        fwpCell as Cell<TokenPool_LockOrBurnForwardPayload>,
         errorCode,
     );
 }

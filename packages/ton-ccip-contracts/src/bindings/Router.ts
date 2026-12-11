@@ -2953,54 +2953,6 @@ export const TokenPool_DeliveredTransfer = {
 }
 
 /**
- > struct (0x9643c08d) TokenPool_LockOrBurnWithdrawFailed {
- >     queryId: uint64
- >     forwardPayload: Cell<TokenPool_LockOrBurnForwardPayload>
- >     errorCode: int32
- > }
- */
-export interface TokenPool_LockOrBurnWithdrawFailed {
-    readonly $: 'TokenPool_LockOrBurnWithdrawFailed'
-    queryId: uint64
-    forwardPayload: TokenPool_LockOrBurnForwardPayload
-    errorCode: int32
-}
-
-export const TokenPool_LockOrBurnWithdrawFailed = {
-    PREFIX: 0x9643c08d,
-
-    create(args: {
-        queryId?: uint64
-        forwardPayload: TokenPool_LockOrBurnForwardPayload
-        errorCode: int32
-    }): TokenPool_LockOrBurnWithdrawFailed {
-        return {
-            $: 'TokenPool_LockOrBurnWithdrawFailed',
-            ...args,
-            queryId: args.queryId ?? 0n
-        }
-    },
-    fromSlice(s: c.Slice): TokenPool_LockOrBurnWithdrawFailed {
-        loadAndCheckPrefix32(s, 0x9643c08d, 'TokenPool_LockOrBurnWithdrawFailed');
-        return {
-            $: 'TokenPool_LockOrBurnWithdrawFailed',
-            queryId: s.loadUintBig(64),
-            forwardPayload: loadCellRef<TokenPool_LockOrBurnForwardPayload>(s, TokenPool_LockOrBurnForwardPayload.fromSlice),
-            errorCode: s.loadIntBig(32),
-        }
-    },
-    store(self: TokenPool_LockOrBurnWithdrawFailed, b: c.Builder): void {
-        b.storeUint(0x9643c08d, 32);
-        b.storeUint(self.queryId, 64);
-        storeCellRef<TokenPool_LockOrBurnForwardPayload>(self.forwardPayload, b, TokenPool_LockOrBurnForwardPayload.store);
-        b.storeInt(self.errorCode, 32);
-    },
-    toCell(self: TokenPool_LockOrBurnWithdrawFailed): c.Cell {
-        return makeCellFrom<TokenPool_LockOrBurnWithdrawFailed>(self, TokenPool_LockOrBurnWithdrawFailed.store);
-    }
-}
-
-/**
  > struct TokenPool_LockOrBurnPrepared {
  >     feeAmount: coins
  >     destTokenAmount: coins
@@ -5034,59 +4986,6 @@ export const Router_LockOrBurnWithdrawFailed = {
 }
 
 /**
- > struct (0x1b2d6c58) Router_LockOrBurnWithdrawFailedForwardTP {
- >     queryId: uint64
- >     destChainSelector: uint64
- >     tokenPool: address
- >     forwardPayload: Cell<TokenPool_LockOrBurnForwardPayload>
- > }
- */
-export interface Router_LockOrBurnWithdrawFailedForwardTP {
-    readonly $: 'Router_LockOrBurnWithdrawFailedForwardTP'
-    queryId: uint64
-    destChainSelector: uint64
-    tokenPool: c.Address
-    forwardPayload: TokenPool_LockOrBurnForwardPayload
-}
-
-export const Router_LockOrBurnWithdrawFailedForwardTP = {
-    PREFIX: 0x1b2d6c58,
-
-    create(args: {
-        queryId?: uint64
-        destChainSelector: uint64
-        tokenPool: c.Address
-        forwardPayload: TokenPool_LockOrBurnForwardPayload
-    }): Router_LockOrBurnWithdrawFailedForwardTP {
-        return {
-            $: 'Router_LockOrBurnWithdrawFailedForwardTP',
-            ...args,
-            queryId: args.queryId ?? 0n
-        }
-    },
-    fromSlice(s: c.Slice): Router_LockOrBurnWithdrawFailedForwardTP {
-        loadAndCheckPrefix32(s, 0x1b2d6c58, 'Router_LockOrBurnWithdrawFailedForwardTP');
-        return {
-            $: 'Router_LockOrBurnWithdrawFailedForwardTP',
-            queryId: s.loadUintBig(64),
-            destChainSelector: s.loadUintBig(64),
-            tokenPool: s.loadAddress(),
-            forwardPayload: loadCellRef<TokenPool_LockOrBurnForwardPayload>(s, TokenPool_LockOrBurnForwardPayload.fromSlice),
-        }
-    },
-    store(self: Router_LockOrBurnWithdrawFailedForwardTP, b: c.Builder): void {
-        b.storeUint(0x1b2d6c58, 32);
-        b.storeUint(self.queryId, 64);
-        b.storeUint(self.destChainSelector, 64);
-        b.storeAddress(self.tokenPool);
-        storeCellRef<TokenPool_LockOrBurnForwardPayload>(self.forwardPayload, b, TokenPool_LockOrBurnForwardPayload.store);
-    },
-    toCell(self: Router_LockOrBurnWithdrawFailedForwardTP): c.Cell {
-        return makeCellFrom<Router_LockOrBurnWithdrawFailedForwardTP>(self, Router_LockOrBurnWithdrawFailedForwardTP.store);
-    }
-}
-
-/**
  > struct (0xb980cb4e) Router_TokenPoolReleaseOrMintFailed {
  >     queryId: uint64
  >     sourceChainSelector: uint64
@@ -5889,15 +5788,6 @@ export class Router implements c.Contract {
         return Router_WithdrawToTokenPool.toCell(Router_WithdrawToTokenPool.create(body));
     }
 
-    static createCellOfRouterLockOrBurnWithdrawFailedForwardTP(body: {
-        queryId?: uint64
-        destChainSelector: uint64
-        tokenPool: c.Address
-        forwardPayload: TokenPool_LockOrBurnForwardPayload
-    }) {
-        return Router_LockOrBurnWithdrawFailedForwardTP.toCell(Router_LockOrBurnWithdrawFailedForwardTP.create(body));
-    }
-
     static createCellOfRouterCCIPReceiveConfirm(body: {
         queryId?: uint64
         execId: ReceiveExecutionID
@@ -6201,19 +6091,6 @@ export class Router implements c.Contract {
         return provider.internal(via, {
             value: msgValue,
             body: Router_WithdrawToTokenPool.toCell(Router_WithdrawToTokenPool.create(body)),
-            ...extraOptions
-        });
-    }
-
-    async sendRouterLockOrBurnWithdrawFailedForwardTP(provider: ContractProvider, via: Sender, msgValue: coins, body: {
-        queryId?: uint64
-        destChainSelector: uint64
-        tokenPool: c.Address
-        forwardPayload: TokenPool_LockOrBurnForwardPayload
-    }, extraOptions?: ExtraSendOptions) {
-        return provider.internal(via, {
-            value: msgValue,
-            body: Router_LockOrBurnWithdrawFailedForwardTP.toCell(Router_LockOrBurnWithdrawFailedForwardTP.create(body)),
             ...extraOptions
         });
     }

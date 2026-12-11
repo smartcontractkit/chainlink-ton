@@ -29,7 +29,6 @@ type Router_InMsg =
     | OnRamp_MessageValidationFailed
     | Router_RouteMessage
     | Router_WithdrawToTokenPool
-    | Router_LockOrBurnWithdrawFailedForwardTP
     | Router_CCIPReceiveConfirm
     | Router_CCIPReceiveConfirmRejectedByExecutor
     | Upgradeable_Upgrade
@@ -342,16 +341,6 @@ struct (0x7b2c2b80) Router_LockOrBurnWithdrawFailed {
     errorCode: int32;
 }
 
-/// Sent by the OnRamp to the Router to relay a refund-only rate-limit notification to the
-/// token pool. Executor settlement is handled by the OnRamp directly; the Router only needs to
-/// authenticate the lane and forward the payload to the pool.
-struct (0x1b2d6c58) Router_LockOrBurnWithdrawFailedForwardTP {
-    queryId: uint64;
-    destChainSelector: uint64;
-    tokenPool: address;
-    forwardPayload: Cell<TokenPool_LockOrBurnForwardPayload>;
-}
-
 /// Canonical Router failure for an inbound release/mint that the Router could
 /// not complete (lane cursed, or the pool bounced the relay).
 ///
@@ -421,13 +410,6 @@ fun Router_Costs.routeMessage(): int {
 fun Router_Costs.receiveConfirm(): int {
     val baseFee = ROUTER_RECEIVE_CONFIRM_FEE;
     return baseFee + OffRamp_Costs.receiveConfirmOrDeny();
-}
-
-/// Value attached to the refund-only pool notification sent on a pre-custody withdraw failure.
-/// Covers the pool's compute and the best-effort rate-limit refund event; the executor is settled
-/// by the Router directly, so a non-cooperative pool cannot strand the send.
-fun Router_Costs.tokenPoolRefund(): int {
-    return grams("0.005");
 }
 
 // Minimum value for calling Router_GetSenderAccount: the Router's own compute and the two
