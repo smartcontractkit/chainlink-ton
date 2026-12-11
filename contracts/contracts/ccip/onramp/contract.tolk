@@ -469,8 +469,8 @@ fun sendLockOrBurnFailed(executor: address, tokenPool: address, queryId: uint64,
 }
 
 /// Settles a pre-custody withdraw failure with an executor failure. The outbound rate limit is
-/// consumed only when custody arrives, so no pool refund is needed here. The inbound message value
-/// funds the executor notification.
+/// consumed only when custody arrives, so no pool refund is needed here. A single message leaves,
+/// so the inbound value can be carried directly.
 fun settleWithdrawFailure(
     executor: address,
     queryId: uint64,
@@ -478,8 +478,6 @@ fun settleWithdrawFailure(
     errorCode: int32,
 ) {
     val withdrawRequest = lazy withdrawRequestCell.load();
-
-    reserveGramsOnBalance(0, RESERVE_MODE_INCREASE_BY_ORIGINAL_BALANCE | RESERVE_MODE_BOUNCE_ON_ACTION_FAIL);
     val executorFailure = createMessage({
         bounce: BounceMode.NoBounce,
         value: 0,
@@ -490,7 +488,7 @@ fun settleWithdrawFailure(
             errorCode,
         },
     });
-    executorFailure.send(SEND_MODE_CARRY_ALL_BALANCE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    executorFailure.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
 fun processPoolReturnData(msg: OnRamp_ExecutorRequestsWithdraw) {
