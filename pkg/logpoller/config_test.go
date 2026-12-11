@@ -86,6 +86,9 @@ func validConfig() *Config {
 		PruningBatchSize:  1000,
 		PruningStartDelay: config.MustNewDuration(1 * time.Minute),
 
+		MCBlockResolveMaxRetries: 3,
+		MCBlockResolveBaseDelay:  config.MustNewDuration(100 * time.Millisecond),
+
 		LogPollerStartingLookback: config.MustNewDuration(24 * time.Hour),
 	}
 }
@@ -108,7 +111,11 @@ func TestConfig_ValidateConfig(t *testing.T) {
 		{"base config", func(c *Config) {}},
 		{"PollPeriod at min boundary", func(c *Config) { c.PollPeriod = config.MustNewDuration(100 * time.Millisecond) }},
 		{"PollPeriod at max boundary", func(c *Config) { c.PollPeriod = config.MustNewDuration(10 * time.Minute) }},
+		{"BlockTime at max boundary", func(c *Config) { c.BlockTime = config.MustNewDuration(maxBlockTime) }},
 		{"LogPollerStartingLookback at zero", func(c *Config) { c.LogPollerStartingLookback = config.MustNewDuration(0) }},
+		{"MCBlockResolveBaseDelay at minimum positive value", func(c *Config) {
+			c.MCBlockResolveBaseDelay = config.MustNewDuration(time.Nanosecond)
+		}},
 		{"PruningStartDelay at zero", func(c *Config) { c.PruningStartDelay = config.MustNewDuration(0) }},
 		// the block count is capped, so any lookback is accepted: a huge one reaches back to genesis
 		{"lookback block count beyond uint32", func(c *Config) {
@@ -141,7 +148,11 @@ func TestConfig_ValidateConfig(t *testing.T) {
 		{"PollPeriod too large", func(c *Config) { c.PollPeriod = config.MustNewDuration(20 * time.Minute) }},
 		{"BlockTime is nil", func(c *Config) { c.BlockTime = nil }},
 		{"BlockTime is zero", func(c *Config) { c.BlockTime = config.MustNewDuration(0) }},
+		{"BlockTime too large", func(c *Config) { c.BlockTime = config.MustNewDuration(maxBlockTime + time.Second) }},
 		{"LogPollerStartingLookback is nil", func(c *Config) { c.LogPollerStartingLookback = nil }},
+		{"MCBlockResolveMaxRetries is zero", func(c *Config) { c.MCBlockResolveMaxRetries = 0 }},
+		{"MCBlockResolveBaseDelay is nil", func(c *Config) { c.MCBlockResolveBaseDelay = nil }},
+		{"MCBlockResolveBaseDelay is zero", func(c *Config) { c.MCBlockResolveBaseDelay = config.MustNewDuration(0) }},
 		{"PruningInterval is nil", func(c *Config) { c.PruningInterval = nil }},
 		{"PruningInterval too small", func(c *Config) { c.PruningInterval = config.MustNewDuration(30 * time.Second) }},
 		{"PruningInterval too large", func(c *Config) { c.PruningInterval = config.MustNewDuration(2 * time.Hour) }},
