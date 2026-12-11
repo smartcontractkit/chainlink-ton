@@ -101,6 +101,13 @@ func TestSendTx(t *testing.T) {
 	}{
 		{name: "valid with body", msg: tontypes.Message{ToAddress: to.String(), Amount: "0.5", Body: body}},
 		{name: "valid without body and state init", msg: tontypes.Message{ToAddress: to.String(), Amount: "1"}},
+		{name: "valid with allowed mode", msg: tontypes.Message{ToAddress: to.String(), Amount: "1", Mode: wallet.PayGasSeparately | wallet.IgnoreErrors}},
+		{name: "valid with pay gas separately", msg: tontypes.Message{ToAddress: to.String(), Amount: "1", Mode: wallet.PayGasSeparately}},
+		{name: "carry all remaining balance", msg: tontypes.Message{ToAddress: to.String(), Amount: "1", Mode: wallet.CarryAllRemainingBalance}, wantErr: "msg.Mode 128 not allowed"},
+		{name: "carry all remaining balance with allowed flags", msg: tontypes.Message{ToAddress: to.String(), Amount: "1", Mode: wallet.PayGasSeparately | wallet.IgnoreErrors | wallet.CarryAllRemainingBalance}, wantErr: "msg.Mode 131 not allowed"},
+		{name: "carry all remaining incoming value", msg: tontypes.Message{ToAddress: to.String(), Amount: "1", Mode: wallet.CarryAllRemainingIncomingValue}, wantErr: "msg.Mode 64 not allowed"},
+		{name: "destroy account if zero", msg: tontypes.Message{ToAddress: to.String(), Amount: "1", Mode: wallet.DestroyAccountIfZero}, wantErr: "msg.Mode 32 not allowed"},
+		{name: "unknown mode flag", msg: tontypes.Message{ToAddress: to.String(), Amount: "1", Mode: 16}, wantErr: "msg.Mode 16 not allowed"},
 		{name: "malformed amount", msg: tontypes.Message{ToAddress: to.String(), Amount: "abc"}, wantErr: "failed parsing msg.Amount"},
 		{name: "empty amount", msg: tontypes.Message{ToAddress: to.String(), Amount: ""}, wantErr: "failed parsing msg.Amount"},
 		{name: "negative amount", msg: tontypes.Message{ToAddress: to.String(), Amount: "-1"}, wantErr: "must be positive"},
@@ -122,6 +129,7 @@ func TestSendTx(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, tm.enqueued, 1)
 			require.Equal(t, tlb.MustFromTON(tt.msg.Amount).Nano(), tm.enqueued[0].Amount.Nano())
+			require.Equal(t, tt.msg.Mode, tm.enqueued[0].Mode)
 			require.Nil(t, tm.enqueued[0].StateInit)
 		})
 	}
