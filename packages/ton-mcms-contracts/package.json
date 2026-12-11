@@ -1,6 +1,6 @@
 {
   "name": "@chainlink/ton-mcms-contracts",
-  "version": "0.0.0",
+  "version": "0.1.0-rc.1",
   "private": true,
   "description": "TypeScript bindings for the Chainlink MCMS contracts on TON",
   "license": "BUSL-1.1",

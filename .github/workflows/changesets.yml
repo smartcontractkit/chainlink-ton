@@ -31,3 +31,27 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
           aws-role-arn: ${{ secrets.AWS_OIDC_CHAINLINK_TON_CHANGESETS_TOKEN_ISSUER_ROLE_ARN }}
           aws-lambda-url: ${{ secrets.AWS_LAMBDA_URL_GATI_CHANGESETS }}
+
+  # Changesets pushes all new tags in one `git push --tags`, and GitHub creates no push event when
+  # more than three tags are pushed at once, so the TypeScript package publisher is dispatched
+  # explicitly, once per package tag that this run created (the tags on this commit). A
+  # workflow_dispatch from GITHUB_TOKEN starts a run.
+  publish-ts-packages:
+    name: Dispatch the TypeScript package publisher
+    needs: changesets
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write # gh workflow run
+      contents: read
+    steps:
+      - name: Dispatch publish-ts-packages.yml for each package tag on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tags=$(gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/@chainlink/ton-" \
+            --jq ".[] | select(.object.sha == \"$GITHUB_SHA\") | .ref | ltrimstr(\"refs/tags/\")")
+          for tag in $tags; do
+            echo "Dispatching publish-ts-packages.yml on $tag"
+            gh workflow run publish-ts-packages.yml --ref "$tag"
+          done

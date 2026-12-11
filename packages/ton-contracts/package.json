@@ -1,6 +1,6 @@
 {
   "name": "@chainlink/ton-contracts",
-  "version": "0.0.0",
+  "version": "0.1.0-rc.1",
   "private": true,
   "description": "TypeScript bindings and helpers for the Chainlink contract libraries on TON",
   "license": "MIT",
