@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/smartcontractkit/chainlink-common/pkg/config"
 )
@@ -113,12 +114,12 @@ func TestConfig_ValidateConfig(t *testing.T) {
 		t.Run(field.name+" is nil", func(t *testing.T) {
 			cfg := valid()
 			field.set(&cfg, nil)
-			assert.ErrorContains(t, cfg.ValidateConfig(), field.name)
+			require.ErrorContains(t, cfg.ValidateConfig(), field.name)
 		})
 		t.Run(field.name+" is zero", func(t *testing.T) {
 			cfg := valid()
 			field.set(&cfg, config.MustNewDuration(0))
-			assert.ErrorContains(t, cfg.ValidateConfig(), field.name)
+			require.ErrorContains(t, cfg.ValidateConfig(), field.name)
 		})
 	}
 
@@ -134,7 +135,7 @@ func TestConfig_ValidateConfig(t *testing.T) {
 		cfg.SendRetryDelay = config.MustNewDuration(5 * time.Second)
 		cfg.MaxSendRetryDelay = config.MustNewDuration(time.Second)
 		err := cfg.ValidateConfig()
-		assert.ErrorContains(t, err, "MaxSendRetryDelay")
-		assert.ErrorContains(t, err, "SendRetryDelay")
+		require.ErrorContains(t, err, "MaxSendRetryDelay")
+		require.ErrorContains(t, err, "SendRetryDelay")
 	})
 }
