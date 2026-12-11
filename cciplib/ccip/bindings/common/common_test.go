@@ -839,3 +839,90 @@ func TestMaxArrayLength_Validation(t *testing.T) {
 		require.NotNil(t, c)
 	})
 }
+
+func TestCheckDecodableTree(t *testing.T) {
+	t.Run("accepts canonical snake", func(t *testing.T) {
+		c, err := SnakeBytes(make([]byte, 1024)).ToCell()
+		require.NoError(t, err)
+		require.NoError(t, CheckDecodableTree(c))
+	})
+
+	t.Run("rejects shared-cell DAG", func(t *testing.T) {
+		// Each level references the previous cell twice, so 21 unique cells encode
+		// 2^21-1 reference paths. This is valid on TVM, but expanding every path
+		// would materialize millions of nodes; the decode budget rejects it.
+		c := cell.BeginCell().EndCell()
+		for i := 0; i < 20; i++ {
+			c = cell.BeginCell().MustStoreRef(c).MustStoreRef(c).EndCell()
+		}
+		err := CheckDecodableTree(c)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "exceeds budget")
+	})
+
+	t.Run("rejects non-ordinary cell", func(t *testing.T) {
+		err := CheckDecodableTree(makeLibraryRefCell(t))
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "library-reference")
+	})
+}
+
+func TestCheckDecodableTreeRejectsDeepChain(t *testing.T) {
+	c := cell.BeginCell().EndCell()
+	for i := 0; i < 3; i++ {
+		c = cell.BeginCell().MustStoreRef(c).EndCell()
+	}
+
+	err := CheckDecodableTreeWithLimits(c, DecodeLimits{MaxDepth: 2})
+	require.Error(t, err)
+	require.ErrorIs(t, err, ErrDecodeDepth)
+}
+
+func TestCheckDecodableTreeRejectsDeepSharedPath(t *testing.T) {
+	leaf := cell.BeginCell().EndCell()
+	shared := cell.BeginCell().MustStoreRef(leaf).EndCell()
+	wrapper := cell.BeginCell().MustStoreRef(shared).EndCell()
+
+	// Both orders contain a root -> wrapper -> shared -> leaf path of depth 3.
+	for _, order := range [][]*cell.Cell{
+		{shared, wrapper},
+		{wrapper, shared},
+	} {
+		root := cell.BeginCell().MustStoreRef(order[0]).MustStoreRef(order[1]).EndCell()
+
+		err := CheckDecodableTreeWithLimits(root, DecodeLimits{MaxDepth: 2})
+		require.ErrorIs(t, err, ErrDecodeDepth)
+
+		require.NoError(t, CheckDecodableTreeWithLimits(root, DecodeLimits{MaxDepth: 3}))
+	}
+}
+
+func TestSnakeRefRejectsNonOrdinaryCells(t *testing.T) {
+	root := cell.BeginCell().MustStoreRef(makeLibraryRefCell(t)).EndCell()
+
+	var s SnakeRef[UInt32]
+	err := s.LoadFromCell(root.MustBeginParse())
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "library-reference")
+}
+
+func TestLispListRejectsNonOrdinaryCells(t *testing.T) {
+	t.Run("element", func(t *testing.T) {
+		root := cell.BeginCell().
+			MustStoreRef(cell.BeginCell().EndCell()).
+			MustStoreRef(makeLibraryRefCell(t)).
+			EndCell()
+
+		var l LispList[UInt32]
+		err := l.LoadFromCell(root.MustBeginParse())
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "library-reference")
+	})
+
+	t.Run("root", func(t *testing.T) {
+		var l LispList[UInt32]
+		err := l.LoadFromCell(makeLibraryRefCell(t).MustBeginParse())
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "library-reference")
+	})
+}

@@ -79,3 +79,33 @@ func TestCellRejectsPointerTypes(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "must be a value type, not a pointer type")
 }
+
+func TestToCellNamedAndBuiltinIntegers(t *testing.T) {
+	type namedUint64 uint64
+	type namedUint8 uint8
+
+	tests := []struct {
+		name string
+		v    any
+	}{
+		{"uint", uint(42)},
+		{"int", int(-42)},
+		{"named uint64", namedUint64(42)},
+		{"named uint8", namedUint8(42)},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var c *cell.Cell
+			var err error
+			require.NotPanics(t, func() { c, err = ToCell(tt.v) })
+			require.NoError(t, err)
+			require.NotNil(t, c)
+		})
+	}
+
+	t.Run("nil", func(t *testing.T) {
+		_, err := ToCell(nil)
+		require.Error(t, err)
+	})
+}
