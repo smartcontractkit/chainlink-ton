@@ -1625,7 +1625,7 @@ fun TokenPool<T>.validateLockOrBurn(
     }
 
     // Build prepared data (out contains destTokenAddress + destPoolData needed by destination chain).
-    // NOTE: `fastFinalityConsumed` keeps its default (false) here; `consumeLockOrBurnRateLimit` sets
+    // NOTE: `fastFinalityConsumed` keeps its default (false) here; `processLockOrBurnTransfer` sets
     // it on the custody notification when the bucket is actually consumed.
     val prepared = TokenPool_LockOrBurnPrepared {
         feeAmount,
@@ -1781,38 +1781,6 @@ fun TokenPool<T>.onLockOrBurnTransfer(
     }
 }
 
-/// Consumes the outbound rate limit for an admitted lock/burn once authenticated custody has
-/// arrived. Returns the forward payload with the selected bucket recorded, so a later failure
-/// restores the same bucket. This is the authoritative consume; `validateLockOrBurn` only performs
-/// a read-only check, so a sender that cannot deliver tokens can never occupy the bucket.
-fun TokenPool<T>.consumeLockOrBurnRateLimit(
-    mutate self,
-    forwardPayload: TokenPool_LockOrBurnForwardPayload,
-): TokenPool_LockOrBurnForwardPayload {
-    val requestMsg = lazy forwardPayload.requestMsg.load();
-    val details = lazy requestMsg.request.load().transfer.details.load();
-    val prepared = lazy forwardPayload.prepared.load();
-
-    var fastFinalityConsumed = false;
-    if (requestMsg.requestedFinalityConfig != TOKEN_POOL_WAIT_FOR_FINALITY_FLAG) {
-        fastFinalityConsumed = self.consumeFastFinalityOutboundRateLimit(details.remoteChainSelector, prepared.destTokenAmount);
-    } else {
-        self.consumeOutboundRateLimit(details.remoteChainSelector, prepared.destTokenAmount);
-    }
-
-    val consumedPrepared = TokenPool_LockOrBurnPrepared {
-        feeAmount: prepared.feeAmount,
-        destTokenAmount: prepared.destTokenAmount,
-        out: prepared.out,
-        fastFinalityConsumed,
-    };
-    return TokenPool_LockOrBurnForwardPayload {
-        initiator: forwardPayload.initiator,
-        requestMsg: forwardPayload.requestMsg,
-        prepared: consumedPrepared.toCell(),
-    };
-}
-
 /// Process a decoded Jetton transfer notification after its sender has been authenticated.
 fun TokenPool<T>.processLockOrBurnTransfer(
     mutate self,
@@ -1841,10 +1809,25 @@ fun TokenPool<T>.processLockOrBurnTransfer(
         val prepared = lazy fwdp.prepared.load();
         assert (prepared.feeAmount + prepared.destTokenAmount == details.amount) throw (TokenPool_Error.AmountMismatch);
 
-        // Authenticated custody with a matching amount: consume the bucket now. This is the last
-        // throwing statement in this try block, so a rejected consume cannot be "refunded" into
-        // extra capacity (nothing was stored).
-        payload = self.consumeLockOrBurnRateLimit(fwdp);
+        // Authenticated custody with a matching amount: consume the bucket now (the last throwing
+        // statement in this block) and record the bucket used, so a later failure restores the same
+        // one. A rejected consume cannot be "refunded" into extra capacity because nothing is stored.
+        var fastFinalityConsumed = false;
+        if (requestMsg.requestedFinalityConfig != TOKEN_POOL_WAIT_FOR_FINALITY_FLAG) {
+            fastFinalityConsumed = self.consumeFastFinalityOutboundRateLimit(details.remoteChainSelector, prepared.destTokenAmount);
+        } else {
+            self.consumeOutboundRateLimit(details.remoteChainSelector, prepared.destTokenAmount);
+        }
+        payload = TokenPool_LockOrBurnForwardPayload {
+            initiator: fwdp.initiator,
+            requestMsg: fwdp.requestMsg,
+            prepared: TokenPool_LockOrBurnPrepared {
+                feeAmount: prepared.feeAmount,
+                destTokenAmount: prepared.destTokenAmount,
+                out: prepared.out,
+                fastFinalityConsumed,
+            }.toCell(),
+        };
     } catch (errorCode) {
         // No capacity was consumed (or the custody check failed first): return without touching it.
         val custodyReturn = TokenPool<T>.buildReturnTransfer(msg);
@@ -2409,15 +2392,15 @@ fun TokenPool<T>.consumeOutboundRateLimit(mutate self, remoteChainSelector: uint
     });
 }
 
-/// Read-only counterpart to `consumeOutboundRateLimit`: throws if the outbound bucket cannot
-/// currently serve `amount`, but reserves nothing. This is an advisory pre-check for admission;
-/// the authoritative consume happens when custody arrives. Competing sends can still consume
-/// capacity between this check and the custody notification.
+/// Read-only counterpart to `consumeOutboundRateLimit`: dry-runs the consume on a loaded copy
+/// that is never stored, so it throws the same errors without reserving capacity. Advisory only:
+/// the authoritative consume happens when custody arrives.
 /// @param remoteChainSelector The remote chain selector.
 /// @param amount The amount of tokens that would be consumed.
 fun TokenPool<T>.assertCanConsumeOutboundRateLimit(self, remoteChainSelector: uint64, amount: coins) {
     val config = self.data.remoteChainConfigs.mustGet(remoteChainSelector, TokenPool_Error.NonExistentChain as int);
-    config.rateLimiters.load().outbound.load().assertCanConsume(amount as uint256, self.data.token());
+    var bucket = config.rateLimiters.load().outbound.load();
+    bucket.consume(amount as uint256, self.data.token());
 }
 
 /// Consumes inbound rate limiting capacity in this pool.
@@ -2560,19 +2543,18 @@ fun TokenPool<T>.consumeFastFinalityOutboundRateLimit(mutate self, remoteChainSe
     return true;
 }
 
-/// Read-only counterpart to `consumeFastFinalityOutboundRateLimit`: throws if the selected
-/// outbound bucket cannot currently serve `amount`, but reserves nothing. Falls back to the
-/// default bucket when the fast-finality limiter is disabled, mirroring the consume.
+/// Read-only counterpart to `consumeFastFinalityOutboundRateLimit`: dry-runs the consume on a
+/// loaded copy, falling back to the default bucket when the fast-finality limiter is disabled.
 /// @param remoteChainSelector The remote chain selector.
 /// @param amount The amount of tokens that would be consumed.
 fun TokenPool<T>.assertCanConsumeFastFinalityOutboundRateLimit(self, remoteChainSelector: uint64, amount: coins) {
     val config = self.data.remoteChainConfigs.mustGet(remoteChainSelector, TokenPool_Error.NonExistentChain as int);
-    val fastBucket = config.fastFinalityRateLimiters.load().outbound.load();
+    var fastBucket = config.fastFinalityRateLimiters.load().outbound.load();
     if (!fastBucket.isEnabled) {
         self.assertCanConsumeOutboundRateLimit(remoteChainSelector, amount);
         return;
     }
-    fastBucket.assertCanConsume(amount as uint256, self.data.token());
+    fastBucket.consume(amount as uint256, self.data.token());
 }
 
 /// Consumes fast finality inbound rate limiting capacity in this pool.
