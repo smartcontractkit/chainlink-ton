@@ -1271,7 +1271,6 @@ export const Timelock_ExecutorRoleCheckUpdated = {
  >     opTxHash: uint256
  >     errorTxHash: uint256
  >     errorCode: uint32
- >     matchesPendingOp: bool
  > }
  */
 export interface Timelock_ErrorReportSubmitted {
@@ -1281,7 +1280,6 @@ export interface Timelock_ErrorReportSubmitted {
     opTxHash: uint256
     errorTxHash: uint256
     errorCode: uint32
-    matchesPendingOp: boolean
 }
 
 export const Timelock_ErrorReportSubmitted = {
@@ -1293,7 +1291,6 @@ export const Timelock_ErrorReportSubmitted = {
         opTxHash: uint256
         errorTxHash: uint256
         errorCode: uint32
-        matchesPendingOp: boolean
     }): Timelock_ErrorReportSubmitted {
         return {
             $: 'Timelock_ErrorReportSubmitted',
@@ -1310,7 +1307,6 @@ export const Timelock_ErrorReportSubmitted = {
             opTxHash: s.loadUintBig(256),
             errorTxHash: s.loadUintBig(256),
             errorCode: s.loadUintBig(32),
-            matchesPendingOp: s.loadBoolean(),
         }
     },
     store(self: Timelock_ErrorReportSubmitted, b: c.Builder): void {
@@ -1320,7 +1316,6 @@ export const Timelock_ErrorReportSubmitted = {
         b.storeUint(self.opTxHash, 256);
         b.storeUint(self.errorTxHash, 256);
         b.storeUint(self.errorCode, 32);
-        b.storeBit(self.matchesPendingOp);
     },
     toCell(self: Timelock_ErrorReportSubmitted): c.Cell {
         return makeCellFrom<Timelock_ErrorReportSubmitted>(self, Timelock_ErrorReportSubmitted.store);

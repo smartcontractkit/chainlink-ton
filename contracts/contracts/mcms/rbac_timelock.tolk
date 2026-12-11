@@ -468,9 +468,6 @@ struct (0xdbd4c8ee) Timelock_ErrorReportSubmitted {
     errorTxHash: uint256;
     /// The error code.
     errorCode: uint32;
-
-    /// Whether the operation that was pending was the one for which the error was reported.
-    matchesPendingOp: bool;
 }
 
 // --- Storage ---
@@ -1285,8 +1282,7 @@ fun Timelock<T>.submitErrorReport(
     // Only the current pending operation can be errored. This matches the bounce
     // handler's scope and prevents the oracle from retroactively invalidating
     // historical operations.
-    val matchesPendingOp = self.data.opPendingInfo.opPendingId == id;
-    assert(matchesPendingOp) throw (Timelock_Error.OperationNotPending);
+    assert(self.data.opPendingInfo.opPendingId == id) throw (Timelock_Error.OperationNotPending);
 
     assert(self.isOperationDone(id)) throw (Timelock_Error.OperationNotDone);
 
@@ -1304,7 +1300,6 @@ fun Timelock<T>.submitErrorReport(
             opTxHash,
             errorTxHash,
             errorCode,
-            matchesPendingOp,
         }
     });
     reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
