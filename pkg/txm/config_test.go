@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/smartcontractkit/chainlink-common/pkg/config"
 )
@@ -70,29 +71,71 @@ func TestConfig_ApplyDefaults(t *testing.T) {
 	})
 }
 
-func TestConfig_ValidateTxExpiration(t *testing.T) {
+func TestConfig_ValidateConfig(t *testing.T) {
 	valid := func() Config {
 		cfg := Config{}
 		cfg.ApplyDefaults()
 		return cfg
 	}
 
-	for name, d := range map[string]time.Duration{
-		"zero":    0,
-		"default": 5 * time.Minute,
-		// any duration is accepted: no TxExpiration can make the expiration timestamp overflow
-		"max duration": math.MaxInt64,
-	} {
-		t.Run("accepts "+name, func(t *testing.T) {
+	t.Run("default config passes", func(t *testing.T) {
+		cfg := valid()
+		assert.NoError(t, cfg.ValidateConfig())
+	})
+
+	t.Run("accepts positive durations", func(t *testing.T) {
+		for name, d := range map[string]time.Duration{
+			"default": DefaultConfigSet.TxExpiration.Duration(),
+			// any positive duration is accepted: no TxExpiration can make the expiration timestamp overflow
+			"max duration": math.MaxInt64,
+		} {
+			t.Run(name, func(t *testing.T) {
+				cfg := valid()
+				cfg.TxExpiration = config.MustNewDuration(d)
+				assert.NoError(t, cfg.ValidateConfig())
+			})
+		}
+	})
+
+	durationFields := []struct {
+		name string
+		set  func(*Config, *config.Duration)
+	}{
+		{"ConfirmPollInterval", func(c *Config, d *config.Duration) { c.ConfirmPollInterval = d }},
+		{"SendRetryDelay", func(c *Config, d *config.Duration) { c.SendRetryDelay = d }},
+		{"MaxSendRetryDelay", func(c *Config, d *config.Duration) { c.MaxSendRetryDelay = d }},
+		{"TxExpiration", func(c *Config, d *config.Duration) { c.TxExpiration = d }},
+		{"CleanupInterval", func(c *Config, d *config.Duration) { c.CleanupInterval = d }},
+		{"SendTimeout", func(c *Config, d *config.Duration) { c.SendTimeout = d }},
+		{"TraceTimeout", func(c *Config, d *config.Duration) { c.TraceTimeout = d }},
+	}
+
+	for _, field := range durationFields {
+		t.Run(field.name+" is nil", func(t *testing.T) {
 			cfg := valid()
-			cfg.TxExpiration = config.MustNewDuration(d)
-			assert.NoError(t, cfg.ValidateConfig())
+			field.set(&cfg, nil)
+			require.ErrorContains(t, cfg.ValidateConfig(), field.name)
+		})
+		t.Run(field.name+" is zero", func(t *testing.T) {
+			cfg := valid()
+			field.set(&cfg, config.MustNewDuration(0))
+			require.ErrorContains(t, cfg.ValidateConfig(), field.name)
 		})
 	}
 
-	t.Run("rejects nil", func(t *testing.T) {
+	t.Run("MaxSendRetryDelay equal to SendRetryDelay is accepted", func(t *testing.T) {
 		cfg := valid()
-		cfg.TxExpiration = nil
-		assert.ErrorContains(t, cfg.ValidateConfig(), "TxExpiration")
+		cfg.SendRetryDelay = config.MustNewDuration(5 * time.Second)
+		cfg.MaxSendRetryDelay = config.MustNewDuration(5 * time.Second)
+		assert.NoError(t, cfg.ValidateConfig())
+	})
+
+	t.Run("MaxSendRetryDelay less than SendRetryDelay is rejected", func(t *testing.T) {
+		cfg := valid()
+		cfg.SendRetryDelay = config.MustNewDuration(5 * time.Second)
+		cfg.MaxSendRetryDelay = config.MustNewDuration(time.Second)
+		err := cfg.ValidateConfig()
+		require.ErrorContains(t, err, "MaxSendRetryDelay")
+		require.ErrorContains(t, err, "SendRetryDelay")
 	})
 }

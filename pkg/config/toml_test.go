@@ -133,6 +133,25 @@ URL = 'http://localhost:8081'
 		assert.InEpsilon(t, ocr.DefaultConfigSet.CommitPriceAndRootCostTON, cfg.ContractTransmitter.CommitPriceAndRootCostTON, 0)
 		assert.InEpsilon(t, ocr.DefaultConfigSet.ExecuteCostTON, cfg.ContractTransmitter.ExecuteCostTON, 0)
 		assert.InEpsilon(t, ocr.DefaultConfigSet.MaxExecuteValueTON, cfg.ContractTransmitter.MaxExecuteValueTON, 0)
+
+		assert.Equal(t, DefaultConfigSet.ClientTTL, cfg.ClientTTL)
+	})
+
+	t.Run("zero ClientTTL gets default", func(t *testing.T) {
+		tomlStr := `
+Enabled = true
+ChainID = '-3'
+NetworkName = 'testnet'
+ClientTTL = 0
+
+[[Nodes]]
+Name = 'ton-testnet-1'
+URL = 'http://localhost:8081'
+`
+
+		cfg, err := NewDecodedTOMLConfig(tomlStr)
+		require.NoError(t, err)
+		assert.Equal(t, DefaultConfigSet.ClientTTL, cfg.ClientTTL)
 	})
 
 	t.Run("partial configs get field-by-field defaults", func(t *testing.T) {
@@ -197,7 +216,19 @@ URL = 'http://localhost:8081'
 		// Disabled config
 		_, err = NewDecodedTOMLConfig("Enabled = false\nChainID = '1'\n[[Nodes]]\nName = 'test'\nURL = 'http://test'")
 		require.Error(t, err)
+
+		// Zero transaction manager cleanup interval would panic time.NewTicker
+		_, err = NewDecodedTOMLConfig("Enabled = true\nChainID = '1'\n[TransactionManager]\nCleanupInterval = '0s'\n[[Nodes]]\nName = 'test'\nURL = 'http://test'")
+		require.ErrorContains(t, err, "CleanupInterval")
 	})
+}
+
+func TestTOMLConfig_ValidateConfig_ClientTTL(t *testing.T) {
+	cfg := &TOMLConfig{ChainID: "1", NetworkName: "testnet"}
+	cfg.SetDefaults()
+	cfg.ClientTTL = -time.Second
+
+	require.ErrorContains(t, cfg.ValidateConfig(), "ClientTTL")
 }
 
 func TestTOMLConfig_SetDefaults(t *testing.T) {
@@ -235,6 +266,7 @@ func TestTOMLConfig_SetDefaults(t *testing.T) {
 		assert.InEpsilon(t, ocr.DefaultConfigSet.ExecuteCostTON, cfg.ContractTransmitter.ExecuteCostTON, 0)
 		assert.InEpsilon(t, ocr.DefaultConfigSet.MaxExecuteValueTON, cfg.ContractTransmitter.MaxExecuteValueTON, 0)
 
+		assert.Equal(t, DefaultConfigSet.ClientTTL, cfg.ClientTTL)
 		assert.Equal(t, "ton-testnet", cfg.NetworkNameFull)
 	})
 
@@ -260,11 +292,13 @@ func TestTOMLConfig_SetDefaults(t *testing.T) {
 				TransactionManager:  customTxm,
 				LogPoller:           customLP,
 				ContractTransmitter: customCT,
+				ClientTTL:           3 * time.Minute,
 			},
 		}
 		cfg.SetDefaults()
 
 		// Verify custom values are preserved
+		assert.Equal(t, 3*time.Minute, cfg.ClientTTL)
 		assert.Equal(t, uint(999), cfg.TransactionManager.BroadcastChanSize)
 		assert.Equal(t, 10*time.Second, cfg.TransactionManager.SendRetryDelay.Duration())
 		assert.Equal(t, uint32(777), cfg.LogPoller.PageSize)

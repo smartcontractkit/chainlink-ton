@@ -58,7 +58,7 @@ func (s *Service) GetBlockData(ctx context.Context, block *tontypes.BlockIDExt) 
 		return nil, err
 	}
 
-	blockData, err := waiter.GetBlockData(ctx, blockIDExt)
+	blockData, err := waiter.GetBlockData(ctx, blockIDExt) //nolint:tonapiwaitlint // waiter is returned by resolveBlockID, which calls WaitForBlock
 	if err != nil {
 		return nil, fmt.Errorf("failed to get block data for chain ID %s: %w", s.chain.ID(), err)
 	}
@@ -82,7 +82,7 @@ func (s *Service) GetAccountBalance(ctx context.Context, address string, block *
 		return nil, err
 	}
 
-	acc, err := waiter.GetAccount(ctx, blockIDExt, addr)
+	acc, err := waiter.GetAccount(ctx, blockIDExt, addr) //nolint:tonapiwaitlint // waiter is returned by resolveBlockID, which calls WaitForBlock
 	if err != nil {
 		return nil, fmt.Errorf("failed to get account for address %s: %w", address, err)
 	}
