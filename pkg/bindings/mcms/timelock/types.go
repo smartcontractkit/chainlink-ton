@@ -315,6 +315,66 @@ type ExecutorRoleCheckUpdated struct {
 	Enabled bool `tlb:"bool"`
 }
 
+// Replied to sender after a batch is scheduled.
+type BatchScheduled struct {
+	_ tlb.Magic `tlb:"#df65b59e" json:"-"` //nolint:revive // (opcode) should stay uninitialized
+	// Query ID of the change request.
+	QueryID uint64 `tlb:"## 64"`
+
+	// ID of the batch that was scheduled.
+	ID *tlbe.Uint256 `tlb:"."`
+	// Delay in seconds before the operation can be executed
+	Delay uint32 `tlb:"## 32"`
+}
+
+// Replied to sender after a batch is executed.
+type BatchExecuted struct {
+	_ tlb.Magic `tlb:"#a941ea1a" json:"-"` //nolint:revive // (opcode) should stay uninitialized
+	// Query ID of the change request.
+	QueryID uint64 `tlb:"## 64"`
+
+	// ID of the batch that was executed.
+	ID *tlbe.Uint256 `tlb:"."`
+}
+
+// Replied to sender after a batch is executed via the bypasser escape hatch.
+type BypasserBatchExecuted struct {
+	_ tlb.Magic `tlb:"#539b4214" json:"-"` //nolint:revive // (opcode) should stay uninitialized
+	// Query ID of the change request.
+	QueryID uint64 `tlb:"## 64"`
+}
+
+// Replied to sender when an error report is successfully submitted.
+type ErrorReportSubmitted struct {
+	_ tlb.Magic `tlb:"#dbd4c8ee" json:"-"` //nolint:revive // (opcode) should stay uninitialized
+	// Query ID of the change request.
+	QueryID uint64 `tlb:"## 64"`
+
+	// The id (hash) of the operation which produced the Timelock_Error.
+	ID *tlbe.Uint256 `tlb:"."`
+	// The hash of the operation execute transaction.
+	OpTxHash *tlbe.Uint256 `tlb:"."`
+
+	// The hash of the transaction which errored.
+	ErrorTxHash *tlbe.Uint256 `tlb:"."`
+	// The error code.
+	ErrorCode uint32 `tlb:"## 32"`
+}
+
+// Emitted when a bounced message is handled.
+type BounceHandled struct {
+	_ tlb.Magic `tlb:"#3ed17038" json:"-"` //nolint:revive // (opcode) should stay uninitialized
+
+	// The sender of the bounced message.
+	Sender *address.Address `tlb:"addr"`
+	// The opcode of the bounced message, if present.
+	Opcode *uint32 `tlb:"maybe ## 32"`
+	// The id of the currently pending operation (Timelock_OperationBatch hash)
+	OpPendingID *tlbe.Uint256 `tlb:"."`
+	// Whether the bounced message matched the pending op (one of the calls).
+	MatchesPendingOp bool `tlb:"bool"`
+}
+
 var TLBs = tvm.MustNewTLBMap([]any{
 	Init{},
 	ScheduleBatch{},
@@ -327,14 +387,20 @@ var TLBs = tvm.MustNewTLBMap([]any{
 	BypasserExecuteBatch{},
 	UpdateExecutorRoleCheck{},
 	SubmitErrorReport{},
+	BatchScheduled{},
 	CallScheduled{},
+	BatchExecuted{},
 	CallExecuted{},
+	BypasserBatchExecuted{},
 	BypasserCallExecuted{},
 	Cancelled{},
 	MinDelayChange{},
+	OpFinalizationTimeoutChange{},
 	FunctionSelectorBlocked{},
 	FunctionSelectorUnblocked{},
 	ExecutorRoleCheckUpdated{},
+	ErrorReportSubmitted{},
+	BounceHandled{},
 }).MustWithStorageType(Data{})
 
 // --- Data (storage & structures) ---
