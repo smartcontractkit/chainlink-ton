@@ -553,22 +553,21 @@ fun onDepositAccountWithdrawFailed(msg: DepositAccount_WithdrawFailed, sender: a
 }
 
 /// Settles a pre-custody withdraw failure with an executor failure. The outbound rate limit is
-/// consumed only when custody arrives, so there is no pool refund to send here.
+/// consumed only when custody arrives, so there is no pool refund to send here. A single message
+/// leaves, so the inbound value can be carried directly.
 fun settleWithdrawFailure(
     executor: address,
     queryId: uint64,
     tokenPool: address,
     errorCode: int32,
 ) {
-    reserveGramsOnBalance(0, RESERVE_MODE_INCREASE_BY_ORIGINAL_BALANCE | RESERVE_MODE_BOUNCE_ON_ACTION_FAIL);
-
     val failed = createMessage({
         bounce: BounceMode.NoBounce,
         value: 0,
         dest: executor,
         body: Router_LockOrBurnWithdrawFailed { queryId, tokenPool, errorCode },
     });
-    failed.send(SEND_MODE_CARRY_ALL_BALANCE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    failed.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
 /// Fails the CCIPSend whose withdraw from the sender's sender account did not go through. `ask`
