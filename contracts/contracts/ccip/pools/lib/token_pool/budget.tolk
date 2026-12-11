@@ -27,9 +27,9 @@ fun TokenPool_Costs.safety(): coins {
 }
 
 /// Gas the custody notification spends consuming the outbound rate limit (consume + event,
-/// measured ~1_475 gas units). Retained from the forwarded custody value so the pool does not
-/// fund it from its own balance.
-fun TokenPool_Costs.lockOrBurnRateLimit(): coins {
+/// measured ~1_475 gas units; 2_000 with headroom). Retained from the forwarded custody value so
+/// the pool does not fund it from its own balance.
+fun TokenPool_Costs.lockOrBurnRateLimitConsume(): coins {
     val w = contract.getAddress().getWorkchain();
     return calculateGasFee(w, 2_000);
 }

@@ -191,9 +191,10 @@ fun onLockOrBurnTransferContinue(
         + TokenPool_Costs.finalization(); // T + max(F0, F1) = T + F
     assert (safety >= minValue) throw (TokenPool_Error.InsufficientMessageValue);
 
-    // Keep the pool neutral: retain the rate-limit consume cost from the carried custody value so
-    // this notification's consume + event gas does not draw on the pool's own balance.
-    reserveGramsOnBalance(TokenPool_Costs.lockOrBurnRateLimit(), RESERVE_MODE_INCREASE_BY_ORIGINAL_BALANCE | RESERVE_MODE_BOUNCE_ON_ACTION_FAIL);
+    // This notification consumes the outbound rate limit and emits an event. `RAWRESERVE` mode +4
+    // reserves `original balance + consumeCost`, so the CARRY_ALL_BALANCE send below forwards the
+    // rest and leaves exactly the consume cost on the pool instead of drawing its own balance.
+    reserveGramsOnBalance(TokenPool_Costs.lockOrBurnRateLimitConsume(), RESERVE_MODE_INCREASE_BY_ORIGINAL_BALANCE | RESERVE_MODE_BOUNCE_ON_ACTION_FAIL);
 
     val transfer = createMessage(transferOpts);
     transfer.send(sendMode);
