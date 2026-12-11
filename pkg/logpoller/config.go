@@ -14,6 +14,14 @@ const (
 	maxPollPeriod = 10 * time.Minute
 )
 
+// Block time operational bounds: BlockTime is used to convert a lookback duration
+// into a block count, so it must be strictly positive. The upper bound catches
+// nonsensical values (e.g. a unit mix-up) that would make the lookback window a
+// single block.
+const (
+	maxBlockTime = 1 * time.Hour
+)
+
 // Pruning operational bounds
 const (
 	minPruningInterval     = 1 * time.Minute
@@ -169,11 +177,29 @@ func (c *Config) ValidateConfig() (err error) {
 	if c.BlockTime == nil {
 		return errors.New("block_time must be set")
 	}
-	if c.BlockTime.Duration() <= 0 {
-		return errors.New("block_time must be positive")
+	blockTime := c.BlockTime.Duration()
+	if blockTime <= 0 {
+		return fmt.Errorf("block_time must be positive, got %v", blockTime)
+	}
+	if blockTime > maxBlockTime {
+		return fmt.Errorf("block_time %v is too large (maximum: %v)", blockTime, maxBlockTime)
 	}
 	if c.LogPollerStartingLookback == nil {
 		return errors.New("log_poller_starting_lookback must be set")
+	}
+	if c.LogPollerStartingLookback.Duration() < 0 {
+		return fmt.Errorf("log_poller_starting_lookback must be non-negative, got %v", c.LogPollerStartingLookback.Duration())
+	}
+
+	// Validate masterchain block resolution retry configuration.
+	if c.MCBlockResolveMaxRetries == 0 {
+		return errors.New("mc_block_resolve_max_retries must be greater than 0")
+	}
+	if c.MCBlockResolveBaseDelay == nil {
+		return errors.New("mc_block_resolve_base_delay must be set")
+	}
+	if c.MCBlockResolveBaseDelay.Duration() <= 0 {
+		return fmt.Errorf("mc_block_resolve_base_delay must be positive, got %v", c.MCBlockResolveBaseDelay.Duration())
 	}
 
 	// Validate pruning configuration
