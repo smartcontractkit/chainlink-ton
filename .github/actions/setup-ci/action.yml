@@ -114,6 +114,10 @@ runs:
       id: keys
       if: contains(inputs.caches, 'go-')
       shell: bash
+      # Through the environment, so a job group derived from a directory name is
+      # data to the script and never shell syntax.
+      env:
+        JOB_GROUP: ${{ inputs.job-group }}
       run: |
         set -euo pipefail
 
@@ -133,7 +137,12 @@ runs:
         # A new run id per push gives every run its own build entry; the prefix
         # is what restores the newest one for this job group. The attempt keeps
         # a re-run from colliding with the entry the first attempt saved.
-        build_prefix="go-build-${os}-${toolchain}-${{ inputs.job-group }}-"
+        #
+        # The group ends in `:`, a character no module path contains, because
+        # restore keys match by prefix: with `-` the prefix for `lint-cciplib`
+        # would also match `lint-cciplib-ccip-bindings-...` and restore that
+        # nested module's entry whenever it is the newer one.
+        build_prefix="go-build-${os}-${toolchain}-${JOB_GROUP}:"
 
         {
           echo "go-modules-key=go-mod-${os}-${go_sums}"
@@ -184,8 +193,12 @@ runs:
 
     # The archive's own mtimes are not relied on: they are reset unconditionally
     # so a later "newer than the marker" test means "used by this run". Go
-    # refreshes an entry's mtime only if it is more than an hour old, which an
-    # old date guarantees.
+    # refreshes an entry's mtime only if it is at least an hour old, so two
+    # hours guarantees the refresh. The age stays far below the five days after
+    # which every go command's closing trim deletes an entry: that trim runs on
+    # most jobs, because `trim.txt` is pruned with the other unused files, and an
+    # older date would let the first go command delete every restored entry it
+    # did not use itself before the later commands get to them.
     #
     # The file names are also recorded here. Go refreshes the mtime of every
     # entry it uses, so "newer than the marker" cannot distinguish an entry the
@@ -196,7 +209,7 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        find "$GOCACHE" -type f -exec touch -t 202001010000 {} +
+        find "$GOCACHE" -type f -exec touch -d '2 hours ago' {} +
         touch "$GO_CACHE_MARKER"
         find "$GOCACHE" -type f | LC_ALL=C sort >"$GO_CACHE_FILELIST"
         echo "Go build cache restored: $(du -sh "$GOCACHE" | cut -f1), $(wc -l <"$GO_CACHE_FILELIST" | tr -d ' ') entries"

@@ -33,8 +33,11 @@ fi
 # not cover then fetch the difference on every run, so a saver that missed the
 # restore lists the test dependencies of every module first. `go mod download`
 # would fetch more than a build needs; `go list -deps -test` fetches exactly what
-# the build, vet and test steps reach for. The listing succeeding is also what
-# makes the entry safe to publish from a job that later failed.
+# the build, vet and test steps reach for. `./...` leaves out the tools a go.mod
+# declares, which check-tidy runs through `go tool`, so the `tool` pattern lists
+# those as well; in a module without tools it only prints a warning. The listing
+# succeeding is also what makes the entry safe to publish from a job that later
+# failed.
 if [[ "$save_modules" == true ]]; then
   module_dirs=()
   while IFS= read -r mod_file; do
@@ -46,7 +49,7 @@ if [[ "$save_modules" == true ]]; then
   if ! nix develop -c bash -c '
     set -euo pipefail
     for dir in "$@"; do
-      (cd "$dir" && go list -deps -test ./... >/dev/null)
+      (cd "$dir" && go list -deps -test ./... >/dev/null && go list -deps tool >/dev/null)
     done
   ' bash "${module_dirs[@]}"; then
     # A partial entry would be restored as an exact hit by every later run and
