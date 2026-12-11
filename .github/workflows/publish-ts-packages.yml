@@ -135,10 +135,11 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: tarball
-          path: tarball
+          path: ${{ runner.temp }}/tarball
 
+      # The tarball path is absolute: npm reads a relative `dir/file.tgz` as a GitHub `owner/repo`.
       - name: Publish ${{ needs.tag.outputs.name }}@${{ needs.tag.outputs.version }}
         env:
           TARBALL: ${{ needs.pack.outputs.tarball }}
           DIST_TAG: ${{ needs.tag.outputs.dist_tag }}
-        run: npm publish "tarball/$TARBALL" --tag "$DIST_TAG" --verbose
+        run: npm publish "$RUNNER_TEMP/tarball/$TARBALL" --tag "$DIST_TAG" --verbose
