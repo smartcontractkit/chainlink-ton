@@ -13,6 +13,6 @@ enum CCIPSendExecutor_Error {
     InvalidValidatedFee
     TokenRegistryBounce
     MissingDestOverhead
-    /// A legacy 256-bit bounce. Only sends whose bounce is not handled yet produce them.
+    /// A legacy 256-bit bounce. Every executor send is RichBounce or NoBounce, so none is expected.
     UnhandledLegacyBounce
 }

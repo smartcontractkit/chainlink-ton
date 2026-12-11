@@ -1408,7 +1408,102 @@ describe('SendExecutor - Unit tests', () => {
           return (
             finished.executorId === 0n &&
             finished.errorCode === 0xffffn && // the Bouncer throws 0xFFFF
-            finished.refund === FeeTokenAmount
+            finished.refund === FeeTokenAmount &&
+            finished.failedWithdraw === null // no withdraw was requested yet
+          )
+        },
+      })
+    } finally {
+      await blockchain.loadFrom(snapshot)
+    }
+  })
+
+  it('should exit with the OnRamp error and refund the charged fee when the OnRamp bounces the withdraw request', async () => {
+    const { sendExecutor, tokenPoolMock } = await afterLockOrBurnRequested()
+    // The OnRamp rejects everything from here on; restored at the end for the following tests.
+    const snapshot = blockchain.snapshot()
+    try {
+      const onRampBalance = (await blockchain.getContract(onRampMock.address)).balance
+      await blockchain.setShardAccount(
+        onRampMock.address,
+        createShardAccount({
+          address: onRampMock.address,
+          code: await contractCode.ccip.local('tests.mock.Bouncer'),
+          data: Cell.EMPTY,
+          balance: onRampBalance,
+        }),
+      )
+
+      const prepared = tp.TokenPool_LockOrBurnPrepared.create({
+        feeAmount: 0n,
+        destTokenAmount: AmountOfTokens,
+        out: tp.TokenPool_LockOrBurnOutV1.create({
+          destTokenAddress: EVM_ADDRESS,
+          destPoolData: Cell.EMPTY,
+        }),
+      })
+      const requestMsg = tp.TokenPool_LockOrBurn.create({
+        queryId: 1n,
+        request: tp.TokenPool_LockOrBurnInV1.create({
+          transfer: tp.TokenPool_Transfer.create({
+            details: tp.TokenPool_TransferDetails.create({
+              receiver: EVM_ADDRESS,
+              remoteChainSelector: ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
+              originalSender: deployer.address,
+              amount: AmountOfTokens,
+              localToken: FeeTokens.native,
+            }),
+          }),
+        }),
+        requestedFinalityConfig: 0n,
+        tokenArgs: null,
+        replyTo: deployer.address,
+        finalizationValue: toNano('0.01'),
+        onRampNamespaces: new Set(),
+      })
+      const forwardPayload = tp.TokenPool_LockOrBurnForwardPayload.create({
+        initiator: deployer.address,
+        requestMsg,
+        prepared,
+      })
+
+      const result = await sendExecutor.sendTokenPoolLockOrBurnWithdraw(
+        tokenPoolMock.getSender(),
+        toNano('0.1'),
+        { queryId: 1n, forwardTonAmount: 0n, forwardPayload },
+      )
+
+      // The withdraw request must be rich-bounceable so the executor can settle on rejection.
+      expect(result.transactions).toHaveTransaction({
+        from: sendExecutor.address,
+        to: onRampMock.address,
+        success: false,
+        op: or.OnRamp_ExecutorRequestsWithdraw.PREFIX,
+      })
+      expect(result.transactions).toHaveTransaction({
+        from: onRampMock.address,
+        to: sendExecutor.address,
+        success: true,
+        op: 0xfffffffe,
+      })
+      // The report itself also reaches the Bouncer; what matters is what the executor sent.
+      expect(result.transactions).toHaveTransaction({
+        from: sendExecutor.address,
+        to: onRampMock.address,
+        op: or.OnRamp_ExecutorFinishedWithError.PREFIX,
+        body(x) {
+          if (!x) return false
+          const finished = or.OnRamp_ExecutorFinishedWithError.fromSlice(x.beginParse())
+          return (
+            finished.executorId === 0n &&
+            finished.errorCode === 0xffffn && // the Bouncer throws 0xFFFF
+            finished.refund === FeeTokenAmount &&
+            // The bounced withdraw request is handed back so the OnRamp has the pool refund its
+            // outbound rate limit.
+            finished.failedWithdraw !== null &&
+            finished.failedWithdraw.tokenPool.equals(tokenPoolMock.address) &&
+            finished.failedWithdraw.amount === AmountOfTokens &&
+            finished.failedWithdraw.forwardPayload.prepared.destTokenAmount === AmountOfTokens
           )
         },
       })

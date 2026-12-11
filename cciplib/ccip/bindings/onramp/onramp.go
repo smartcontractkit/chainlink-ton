@@ -186,6 +186,9 @@ type ExecutorFinishedWithError struct {
 	ErrorCode         int32            `tlb:"## 32"` // TVM exit code (signed)
 	// Fee charged before the failure, refunded to the sender. Nil when nothing was charged.
 	Refund *tlb.Coins `tlb:"maybe ^"`
+	// Router_WithdrawRequest the OnRamp bounced; the OnRamp has the pool refund its outbound
+	// rate limit. Nil on every other failure.
+	FailedWithdraw *cell.Cell `tlb:"maybe ^"`
 }
 
 type SetDynamicConfigMessage struct {
