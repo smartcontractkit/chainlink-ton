@@ -51,7 +51,39 @@ func DecodeTLBCellToAny(c *cell.Cell, tlbs tvm.TLBMap) (any, error) {
 	return inst, nil
 }
 
+// DecodeTLBStructToJSON normalizes a TL-B struct to a JSON-friendly map.
 func DecodeTLBStructToJSON(v any, tlbs tvm.TLBMap) (string, map[string]any, error) {
+	return newDecoder(tlbs).structToJSON(v)
+}
+
+// DecodeTLBValToJSON normalizes a TL-B value to JSON.
+func DecodeTLBValToJSON(v any, tlbs tvm.TLBMap) (string, any, error) {
+	return newDecoder(tlbs).valToJSON(v)
+}
+
+// decodedCell caches the result of decoding one cell.
+type decodedCell struct {
+	typeName string
+	value    any
+	err      error
+}
+
+// decoder carries per-call state. memo avoids decoding the same cell twice; in
+// a parsed BOC all references to a cell share one *cell.Cell, so this also
+// collapses shared-cell DAGs.
+type decoder struct {
+	tlbs tvm.TLBMap
+	memo map[*cell.Cell]decodedCell
+}
+
+func newDecoder(tlbs tvm.TLBMap) *decoder {
+	return &decoder{
+		tlbs: tlbs,
+		memo: make(map[*cell.Cell]decodedCell),
+	}
+}
+
+func (d *decoder) structToJSON(v any) (string, map[string]any, error) {
 	// Checks if a value is nil or if it's a reference type with a nil underlying value.
 	if lo.IsNil(v) {
 		return "", nil, errors.New("can't decode nil as struct")
@@ -59,13 +91,28 @@ func DecodeTLBStructToJSON(v any, tlbs tvm.TLBMap) (string, map[string]any, erro
 
 	switch t := v.(type) {
 	case *cell.Cell:
-		inst, err := DecodeTLBCellToAny(t, tlbs)
-		if err != nil {
-			return "", nil, fmt.Errorf("failed to decode cell to struct type (any): %w", err)
+		if cached, ok := d.memo[t]; ok {
+			if cached.err != nil {
+				return "", nil, cached.err
+			}
+			out, ok := cached.value.(map[string]any)
+			if !ok {
+				return "", nil, fmt.Errorf("cached cell value is %T, not a map", cached.value)
+			}
+			return cached.typeName, out, nil
 		}
 
-		// Now decode loaded struct (internal *cell.Cell) fields recursively
-		return DecodeTLBStructToJSON(inst, tlbs)
+		inst, err := DecodeTLBCellToAny(t, d.tlbs)
+		if err != nil {
+			err = fmt.Errorf("failed to decode cell to struct type (any): %w", err)
+			d.memo[t] = decodedCell{err: err}
+			return "", nil, err
+		}
+
+		// Now decode loaded struct (internal *cell.Cell) fields recursively.
+		typeName, out, err := d.structToJSON(inst)
+		d.memo[t] = decodedCell{typeName: typeName, value: out, err: err}
+		return typeName, out, err
 	default:
 		// Iterate over the fields of the struct (reflect)
 		rv := reflect.ValueOf(v)
@@ -97,7 +144,7 @@ func DecodeTLBStructToJSON(v any, tlbs tvm.TLBMap) (string, map[string]any, erro
 			}
 
 			fv := rv.Field(i)
-			_, decoded, err := DecodeTLBValToJSON(fv.Interface(), tlbs)
+			_, decoded, err := d.valToJSON(fv.Interface())
 			if err != nil {
 				return "", nil, fmt.Errorf("failed to decode TLB value: %w", err)
 			}
@@ -107,7 +154,7 @@ func DecodeTLBStructToJSON(v any, tlbs tvm.TLBMap) (string, map[string]any, erro
 	}
 }
 
-func DecodeTLBValToJSON(v any, tlbs tvm.TLBMap) (string, any, error) {
+func (d *decoder) valToJSON(v any) (string, any, error) {
 	// Checks if a value is nil or if it's a reference type with a nil underlying value.
 	if lo.IsNil(v) {
 		return "<nil>", v, nil
@@ -115,7 +162,7 @@ func DecodeTLBValToJSON(v any, tlbs tvm.TLBMap) (string, any, error) {
 
 	switch t := v.(type) {
 	case *cell.Cell:
-		typeName, decoded, err := DecodeTLBStructToJSON(t, tlbs)
+		typeName, decoded, err := d.structToJSON(t)
 		if err != nil {
 			return "Cell", t, nil // fallback if not a known struct
 		}
@@ -137,7 +184,7 @@ func DecodeTLBValToJSON(v any, tlbs tvm.TLBMap) (string, any, error) {
 
 			out := make([]any, rv.Len())
 			for i := 0; i < rv.Len(); i++ {
-				_, decoded, err := DecodeTLBValToJSON(rv.Index(i).Interface(), tlbs)
+				_, decoded, err := d.valToJSON(rv.Index(i).Interface())
 				if err != nil {
 					return "", nil, err
 				}
@@ -148,7 +195,7 @@ func DecodeTLBValToJSON(v any, tlbs tvm.TLBMap) (string, any, error) {
 			out := map[string]any{}
 			for _, k := range rv.MapKeys() {
 				keyStr := fmt.Sprint(k.Interface())
-				_, decoded, err := DecodeTLBValToJSON(rv.MapIndex(k).Interface(), tlbs)
+				_, decoded, err := d.valToJSON(rv.MapIndex(k).Interface())
 				if err != nil {
 					return "", nil, err
 				}
@@ -157,7 +204,7 @@ func DecodeTLBValToJSON(v any, tlbs tvm.TLBMap) (string, any, error) {
 			return rv.Type().String(), out, nil
 		case reflect.Struct:
 			// recurse on nested struct
-			// create pointer to struct so DecodeTLBStructToJSON can handle exported fields
+			// create pointer to struct so structToJSON can handle exported fields
 			ptr := reflect.New(rv.Type()).Interface()
 			reflect.ValueOf(ptr).Elem().Set(rv)
 
@@ -167,7 +214,7 @@ func DecodeTLBValToJSON(v any, tlbs tvm.TLBMap) (string, any, error) {
 				return "", v, nil
 			}
 
-			typeName, decoded, err := DecodeTLBStructToJSON(ptr, tlbs)
+			typeName, decoded, err := d.structToJSON(ptr)
 			if err != nil {
 				return "", nil, fmt.Errorf("failed to decode TLB struct: %w; val=%v", err, t)
 			}

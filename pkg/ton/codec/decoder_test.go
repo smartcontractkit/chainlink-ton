@@ -478,3 +478,50 @@ func TestDecodeJSONMapFromCellIteratively(t *testing.T) {
 		})
 	}
 }
+
+// dagLeaf and dagBranch form a shared-cell DAG: each dagBranch references the
+// same child twice. Decoding it must visit each distinct cell once rather than
+// expanding 2^depth paths.
+type dagLeaf struct {
+	_ tlb.Magic `tlb:"#0000000a" json:"-"` //nolint:revive // magic opcode field
+}
+
+type dagBranch struct {
+	_     tlb.Magic  `tlb:"#0000000b" json:"-"` //nolint:revive // magic opcode field
+	Left  *cell.Cell `tlb:"^"`
+	Right *cell.Cell `tlb:"^"`
+}
+
+var memoLeafLoads int
+
+type memoLeaf struct {
+	_ tlb.Magic `tlb:"#0000000c" json:"-"` //nolint:revive // magic opcode field
+}
+
+func (m *memoLeaf) LoadFromCell(_ *cell.Slice) error {
+	memoLeafLoads++
+	return nil
+}
+
+func TestDecodeTLBMemoizesDecodedCells(t *testing.T) {
+	tlbs := tvm.MustNewTLBMap([]any{memoLeaf{}, dagBranch{}})
+	leaf := mustToCell(memoLeaf{})
+	root := mustToCell(dagBranch{Left: leaf, Right: leaf})
+
+	memoLeafLoads = 0
+	_, _, err := codec.DecodeTLBValToJSON(root, tlbs)
+	require.NoError(t, err)
+	require.Equal(t, 1, memoLeafLoads, "shared cell must be decoded once")
+}
+
+func TestDecodeTLBDefaultExpandsSharedCells(t *testing.T) {
+	tlbs := tvm.MustNewTLBMap([]any{dagLeaf{}, dagBranch{}})
+	leaf := mustToCell(dagLeaf{})
+	root := mustToCell(dagBranch{Left: leaf, Right: leaf})
+
+	_, full, err := codec.DecodeTLBValToJSON(root, tlbs)
+	require.NoError(t, err)
+	fullJSON, err := json.Marshal(full)
+	require.NoError(t, err)
+	require.NotContains(t, string(fullJSON), `"$cell"`, "default decoding must stay lossless for tooling")
+}

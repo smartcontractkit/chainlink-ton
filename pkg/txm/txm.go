@@ -483,8 +483,12 @@ func (t *Txm) checkUnconfirmed(ctx context.Context) {
 				knownAddresses := map[string]debug.TypeAndVersion{
 					// senderAddress.String():             {Type: "SenderWallet", Version: zeroVersion},
 				}
-				t.logger.Debugf("Msg tree trace:\n%s\n", debug.NewDebuggerTreeTrace(knownAddresses).DumpReceived(&receivedMessage))
-				t.logger.Debugf("Msg sequence diagram:\n%s\n", debug.NewDebuggerSequenceTrace(knownAddresses, sequenceDiagram.OutputFmtURL).DumpReceived(&receivedMessage))
+				t.logger.Debugw("Msg tree trace", "trace", lazyTraceDump(func() string {
+					return debug.NewDebuggerTreeTrace(knownAddresses).DumpReceived(&receivedMessage)
+				}))
+				t.logger.Debugw("Msg sequence diagram", "trace", lazyTraceDump(func() string {
+					return debug.NewDebuggerSequenceTrace(knownAddresses, sequenceDiagram.OutputFmtURL).DumpReceived(&receivedMessage)
+				}))
 			}
 
 			if receivedMessage.TraceStatus() != tracetracking.TraceFinalized {
