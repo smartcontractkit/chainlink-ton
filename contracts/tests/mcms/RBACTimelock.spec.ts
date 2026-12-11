@@ -121,7 +121,7 @@ describe('RBACTimelock', () => {
     expect(rbactl.opcodes.out.CallExecuted).toBe(0x49ea5d0e)
     expect(rbactl.opcodes.out.BypasserBatchExecuted).toBe(0x539b4214)
     expect(rbactl.opcodes.out.BypasserCallExecuted).toBe(0x9c7f3010)
-    expect(rbactl.opcodes.out.Canceled).toBe(0x580e80f2)
+    expect(rbactl.opcodes.out.Cancelled).toBe(0xddfcddb2)
     expect(rbactl.opcodes.out.MinDelayChange).toBe(0x904b14e0)
     expect(rbactl.opcodes.out.FunctionSelectorBlocked).toBe(0x9c4d6d94)
     expect(rbactl.opcodes.out.FunctionSelectorUnblocked).toBe(0xf410a31b)

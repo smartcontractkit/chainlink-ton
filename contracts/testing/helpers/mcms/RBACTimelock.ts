@@ -265,7 +265,7 @@ export type BypasserCallExecuted = {
   data: Cell
 }
 
-export type Canceled = {
+export type Cancelled = {
   queryId: number
   id: bigint
 }
@@ -307,7 +307,7 @@ export const opcodes = {
     CallExecuted: crc32('Timelock_CallExecuted'),
     BypasserBatchExecuted: crc32('Timelock_BypasserBatchExecuted'),
     BypasserCallExecuted: crc32('Timelock_BypasserCallExecuted'),
-    Canceled: crc32('Timelock_Canceled'),
+    Cancelled: crc32('Timelock_Cancelled'),
     MinDelayChange: crc32('Timelock_MinDelayChange'),
     FunctionSelectorBlocked: crc32('Timelock_FunctionSelectorBlocked'),
     FunctionSelectorUnblocked: crc32('Timelock_FunctionSelectorUnblocked'),
@@ -628,14 +628,14 @@ export const builder = {
           }
         },
       }
-      const canceled: CellCodec<Canceled> = {
-        encode: (event: Canceled): Builder => {
+      const cancelled: CellCodec<Cancelled> = {
+        encode: (event: Cancelled): Builder => {
           return beginCell()
-            .storeUint(opcodes.out.Canceled, 32)
+            .storeUint(opcodes.out.Cancelled, 32)
             .storeUint(event.queryId, 64)
             .storeUint(event.id, 256)
         },
-        load: (src: Slice): Canceled => {
+        load: (src: Slice): Cancelled => {
           src.skip(32) // skip opcode
           return {
             queryId: src.loadUint(64),
@@ -695,7 +695,7 @@ export const builder = {
         callScheduled,
         callExecuted,
         bypasserCallExecuted,
-        canceled,
+        cancelled,
         minDelayChange,
         functionSelectorBlocked,
         functionSelectorUnblocked,
@@ -812,6 +812,8 @@ export enum Error {
   InsufficientFee,
   // Thrown when the caller is not the configured initializer.
   UnauthorizedInitializer,
+  // Thrown when trying to report an error for an operation that is not the current pending operation.
+  OperationNotPending,
 }
 
 export class ContractClient implements Contract {

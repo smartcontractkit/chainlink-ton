@@ -159,7 +159,7 @@ type UpdateOpFinalizationTimeout struct {
 // @dev The error oracle can only report errors for the current non-expired root, to avoid reporting
 // stale errors for operations that are no longer valid.
 type SubmitErrorReport struct {
-	_ tlb.Magic `tlb:"#43ebc734" json:"-"` //nolint:revive // (opcode) should stay uninitialized
+	_ tlb.Magic `tlb:"#4b3af0b5" json:"-"` //nolint:revive // (opcode) should stay uninitialized
 	// Query ID of the change request.
 	QueryID uint64 `tlb:"## 64"`
 
@@ -188,7 +188,7 @@ type TransferOracleRole struct {
 //
 // - the caller must be the owner
 type CleanExpiredRoots struct {
-	_ tlb.Magic `tlb:"#903c276" json:"-"` //nolint:revive // (opcode) should stay uninitialized
+	_ tlb.Magic `tlb:"#a903c276" json:"-"` //nolint:revive // (opcode) should stay uninitialized
 	// Query ID of the change request.
 	QueryID uint64 `tlb:"## 64"`
 
@@ -298,6 +298,24 @@ type ExpiredRootsCleaned struct {
 	ValidUntils common.SnakedCell[ValidUntil] `tlb:"^"` // The validUntil times for respective roots
 }
 
+// Emitted when a bounced message is handled.
+type BounceHandled struct {
+	_ tlb.Magic `tlb:"#e695431e" json:"-"` //nolint:revive // (opcode) should stay uninitialized
+
+	// The sender of the bounced message.
+	Sender *address.Address `tlb:"addr"`
+	// The opcode of the bounced message, if present.
+	Opcode *uint32 `tlb:"maybe ## 32"`
+	// The current root
+	Root *tlbe.Uint256 `tlb:"."`
+	// The current root op count (nonce).
+	Nonce uint64 `tlb:"## 40"`
+	// Whether the bounced message matched the pending op.
+	MatchesPendingOp bool `tlb:"bool"`
+	// Whether the bounce caused the root to be overridden.
+	RootExpired bool `tlb:"bool"`
+}
+
 var TLBs = tvm.MustNewTLBMap([]any{
 	SetRoot{},
 	Execute{},
@@ -309,13 +327,17 @@ var TLBs = tvm.MustNewTLBMap([]any{
 	UpdateOpFinalizationTimeout{},
 	SubmitErrorReport{},
 	TransferOracleRole{},
+	CleanExpiredRoots{},
 	NewRoot{},
 	ConfigSet{},
 	ConfigStaged{},
 	ConfigStagingAborted{},
+	OpFinalizationTimeoutChange{},
 	OpExecuted{},
 	ErrorReportSubmitted{},
 	OracleRoleTransferred{},
+	ExpiredRootsCleaned{},
+	BounceHandled{},
 }).MustWithStorageType(Data{})
 
 // --- Data (storage & structures) ---
