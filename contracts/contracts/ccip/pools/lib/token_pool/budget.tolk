@@ -26,6 +26,14 @@ fun TokenPool_Costs.safety(): coins {
     return calculateGasFee(w, BUDGET_UNITS_LVL3_HIGH);
 }
 
+/// Gas the custody notification spends consuming the outbound rate limit (consume + event,
+/// measured ~1_475 gas units; 2_000 with headroom). Retained from the forwarded custody value so
+/// the pool does not fund it from its own balance.
+fun TokenPool_Costs.lockOrBurnRateLimitConsume(): coins {
+    val w = contract.getAddress().getWorkchain();
+    return calculateGasFee(w, 2_000);
+}
+
 /// Pool finalization budget. On a rejected lockbox deposit this is what remains after the failure
 /// report, so it must also cover the reference-cost fee-refund transfer. The gas harness pins it
 /// above `0.01 TON + reference transfer fee`.

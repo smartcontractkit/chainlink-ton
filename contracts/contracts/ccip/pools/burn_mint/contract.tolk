@@ -189,7 +189,7 @@ fun onLockOrBurnTransferContinue(
         },
     };
 
-    val sendMode = SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE;
+    val sendMode = SEND_MODE_CARRY_ALL_BALANCE;
     val fwdFee = createMessage(burnOpts).estimateFeeWithoutSending(sendMode);
 
     // Check safety budget min size as reference burn/transfer plus LVL3_HIGH finalization costs.
@@ -199,6 +199,11 @@ fun onLockOrBurnTransferContinue(
         JettonFees.Reference.burnValue(fwdFee, true)
     ) + TokenPool_Costs.finalization();
     assert (safety >= minValue) throw (TokenPool_Error.InsufficientMessageValue);
+
+    // This notification consumes the outbound rate limit and emits an event. `RAWRESERVE` mode +4
+    // reserves `original balance + consumeCost`, so the CARRY_ALL_BALANCE send below forwards the
+    // rest and leaves exactly the consume cost on the pool instead of drawing its own balance.
+    reserveGramsOnBalance(TokenPool_Costs.lockOrBurnRateLimitConsume(), RESERVE_MODE_INCREASE_BY_ORIGINAL_BALANCE | RESERVE_MODE_BOUNCE_ON_ACTION_FAIL);
 
     val burn = createMessage(burnOpts);
     burn.send(sendMode | SEND_MODE_BOUNCE_ON_ACTION_FAIL);

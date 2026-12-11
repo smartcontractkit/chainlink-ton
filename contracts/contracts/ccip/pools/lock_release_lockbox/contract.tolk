@@ -176,7 +176,7 @@ fun onLockOrBurnTransferContinue(
         body: createLockboxTransfer(st, fwdPayload, transferInitiator, extra, forwardTonAmount),
     };
 
-    val sendMode = SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL;
+    val sendMode = SEND_MODE_CARRY_ALL_BALANCE | SEND_MODE_BOUNCE_ON_ACTION_FAIL;
     val fwdFee = createMessage(transferOpts).estimateFeeWithoutSending(sendMode);
 
     // Fund the lockbox log, reply, and our finalization. The deposit transfer fee is a conservative
@@ -190,6 +190,11 @@ fun onLockOrBurnTransferContinue(
     val minValue = JettonFees.Reference.transferValue(0, fwdFee)
         + TokenPool_Costs.finalization(); // T + max(F0, F1) = T + F
     assert (safety >= minValue) throw (TokenPool_Error.InsufficientMessageValue);
+
+    // This notification consumes the outbound rate limit and emits an event. `RAWRESERVE` mode +4
+    // reserves `original balance + consumeCost`, so the CARRY_ALL_BALANCE send below forwards the
+    // rest and leaves exactly the consume cost on the pool instead of drawing its own balance.
+    reserveGramsOnBalance(TokenPool_Costs.lockOrBurnRateLimitConsume(), RESERVE_MODE_INCREASE_BY_ORIGINAL_BALANCE | RESERVE_MODE_BOUNCE_ON_ACTION_FAIL);
 
     val transfer = createMessage(transferOpts);
     transfer.send(sendMode);
