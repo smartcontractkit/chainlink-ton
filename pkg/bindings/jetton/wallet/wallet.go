@@ -46,7 +46,7 @@ type AskToTransfer struct {
 	JettonAmount      tlb.Coins        `tlb:"."`
 	TransferRecipient *address.Address `tlb:"addr"`
 	SendExcessesTo    *address.Address `tlb:"addr"`
-	CustomPayload     *cell.Cell       `tlb:"either . ^"`
+	CustomPayload     *cell.Cell       `tlb:"maybe ^"`
 	ForwardTonAmount  tlb.Coins        `tlb:"."`
 	ForwardPayload    *cell.Cell       `tlb:"either . ^"`
 }
@@ -74,7 +74,7 @@ type TransferNotificationForRecipient struct {
 	QueryID           uint64           `tlb:"## 64"`
 	JettonAmount      tlb.Coins        `tlb:"."`
 	TransferInitiator *address.Address `tlb:"addr"`
-	ForwardPayload    *cell.Cell       `tlb:"maybe ^"`
+	ForwardPayload    *cell.Cell       `tlb:"either . ^"`
 }
 
 type BurnNotificationForMinter struct {
