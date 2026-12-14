@@ -568,6 +568,7 @@ func (a *TONAccessor) processCommitReports(ctx context.Context, logs []lptypes.T
 	for _, log := range logs {
 		ev, err := a.validateCommitReportAcceptedEvent(log, ts)
 		if err != nil {
+			lggr.Warnw("skipping invalid commit report", "err", err, "txHash", log.TxHash, "report", log.TypedData)
 			continue
 		}
 		if ev.MerkleRoot == nil {
@@ -582,8 +583,8 @@ func (a *TONAccessor) processCommitReports(ctx context.Context, logs []lptypes.T
 		if ev.PriceUpdates != nil {
 			priceUpdates, err = a.processPriceUpdates(ev.PriceUpdates)
 			if err != nil {
-				lggr.Errorw("failed to process price updates", "err", err, "priceUpdates", ev.PriceUpdates)
-				continue
+				lggr.Errorw("dropping unprocessable price updates from commit report", "err", err, "priceUpdates", ev.PriceUpdates)
+				priceUpdates = ccipocr3.PriceUpdates{}
 			}
 		}
 
