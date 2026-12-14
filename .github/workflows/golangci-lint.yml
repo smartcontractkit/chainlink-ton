@@ -1,6 +1,12 @@
 name: TON - Go Code Linting
 
 on:
+  # main saves the lint-* build and golangci-lint caches that every PR restores.
+  # A PR's own entries are readable by that PR alone, so with PR runs only, each
+  # PR's first run would lint every module from a cold cache.
+  push:
+    branches:
+      - main
   pull_request:
 
 permissions:
