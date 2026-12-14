@@ -1,7 +1,11 @@
 package chain
 
 import (
+	"net"
 	"testing"
+
+	"github.com/stretchr/testify/require"
+	"go.uber.org/goleak"
 )
 
 func TestParseLiteserverURL(t *testing.T) {
@@ -88,4 +92,17 @@ func TestParseLiteserverURL(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCreateLiteserverConnectionPoolDoesNotLeakOnDialError(t *testing.T) {
+	defer goleak.VerifyNone(t, goleak.IgnoreCurrent())
+
+	// An out-of-range port fails at dial time without contacting an endpoint.
+	const url = "liteserver://Wh9d90TE4OuVG7JSicGUTJurymI79lQMIzSGg0vo2LA=@127.0.0.1:65536"
+	pool, err := CreateLiteserverConnectionPool(t.Context(), url)
+	require.Nil(t, pool)
+
+	var dialErr *net.OpError
+	require.ErrorAs(t, err, &dialErr)
+	require.Equal(t, "dial", dialErr.Op)
 }

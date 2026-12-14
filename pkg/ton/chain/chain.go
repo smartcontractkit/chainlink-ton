@@ -18,6 +18,8 @@ func CreateLiteserverConnectionPool(ctx context.Context, liteserverURL string) (
 	connectionPool := liteclient.NewConnectionPool()
 	err = connectionPool.AddConnection(ctx, hostPort, publicKey)
 	if err != nil {
+		// NewConnectionPool starts a ping goroutine that only Stop terminates.
+		connectionPool.Stop()
 		return nil, fmt.Errorf("failed to add liteserver connection: %w", err)
 	}
 
