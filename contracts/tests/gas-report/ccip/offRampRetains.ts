@@ -1,6 +1,7 @@
 import { toNano } from '@ton/core'
 import { Costs } from '../../../testing/helpers/ccip/OffRamp'
 import { Costs as RegistryCosts } from '../../../testing/helpers/ccip/TokenAdminRegistry'
+import { Costs as RouterCosts } from '../../../testing/helpers/ccip/Router'
 import * as rx from '@chainlink/ton-ccip-contracts/bindings/ReceiveExecutor'
 import { onRampRetains } from './onRampRetains'
 import type { PoolKind } from './tokens/pools'
@@ -128,7 +129,7 @@ export const offRampRetains = (() => {
 
     // -- Release phase: the pool releases the tokens towards the receiver account. The Router
     // initializes the receiver's deposit account on the way; the init outcome differs between
-    // the first transfer (deploys the account) and later ones (init fails and bounces back).
+    // the first transfer (deploys the account) and later ones (the deploy is rejected).
     // LockRelease pools route the custody through the lockbox as a pure pass-through (the hop
     // never changes balance, so it needs no rule); BurnMint pools mint directly and keep the
     // mint attach until the finalized reply.
@@ -144,13 +145,13 @@ export const offRampRetains = (() => {
             },
           ]
         : []
-    // The account already exists: the init fails and bounces back to the Router. The Router
-    // has no bounce handler for it, so it keeps the bounced value.
+    // The account already exists: it rejects the non-bounceable deploy and keeps its value,
+    // which the init reply carries back, leaving the account at its storage reserve.
     const releaseExistingAccount: BalanceRule = {
-      contract: 'Router',
-      bounce: 'rich',
-      op: 'Deployable.initialize',
-      kind: 'keep',
+      contract: 'ReceiverAccount',
+      op: 'DepositAccount_Init',
+      kind: 'balanceExact',
+      value: RouterCosts.depositAccountReserve,
     }
     // The first transfer deploys the receiver account: the init succeeds, the Router gets the
     // Initialized notice, and the account returns the wallet-address query's unused value.
