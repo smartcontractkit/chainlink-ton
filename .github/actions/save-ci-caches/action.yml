@@ -4,7 +4,8 @@ description: >-
 
   Run as the job's last step, after everything that compiles, lints or builds.
   Prunes the Go build cache to the entries this run used, drops the module zips
-  and writes one entry per cache. The keys and the restore state come from the
+  and writes one entry per cache, then deletes the older entries on the same ref
+  that the new one supersedes. The keys and the restore state come from the
   environment setup-ci exports, so a cache the job did not ask for is skipped
   without the workflow having to say anything.
 
@@ -46,6 +47,7 @@ runs:
     # entry is only offered from a successful run. Both decisions are made in the
     # script; `!cancelled()` is here so a cancelled run writes nothing.
     - name: Save Go module cache
+      id: save-modules
       if: ${{ !cancelled() && steps.prepare.outputs.save-modules == 'true' }}
       uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
@@ -53,6 +55,7 @@ runs:
         path: ${{ env.GOMODCACHE }}
 
     - name: Save Go build cache
+      id: save-build
       if: ${{ !cancelled() && steps.prepare.outputs.save-build == 'true' }}
       uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
@@ -60,6 +63,35 @@ runs:
         path: |
           ${{ env.GOCACHE }}
           ${{ env.GOLANGCI_LINT_CACHE }}
+
+    # Each saving run adds a build entry and restores take the newest, so the
+    # older entries for this job group on this ref are dead weight against the
+    # cache limit. On main too: PRs restore main's newest entry by prefix, and
+    # main commits often enough that a week of superseded entries would fill a
+    # large share of the limit. Needs `actions: write`; a fork PR's token lacks
+    # it, so there the deletes fail and the PR-close cleanup takes over.
+    - name: Delete superseded Go build caches
+      if: ${{ !cancelled() && steps.save-build.outcome == 'success' }}
+      continue-on-error: true
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: ./.github/scripts/delete-superseded-caches.sh "$GO_BUILD_CACHE_KEY" "$GO_BUILD_CACHE_PREFIX"
+
+    # PRs only. A PR that changes go.sum more than once leaves one module entry
+    # per version, and only the latest is restored again. main keeps its older
+    # module entries: a PR that has not rebased onto a dependency bump restores
+    # main's entry for its own go.sum by exact key, and seven days without access
+    # evict those entries once no PR needs them.
+    - name: Delete superseded Go module caches
+      if: >-
+        !cancelled() && steps.save-modules.outcome == 'success'
+        && startsWith(github.ref, 'refs/pull/')
+      continue-on-error: true
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: ./.github/scripts/delete-superseded-caches.sh "$GO_MODULES_CACHE_KEY" "$GO_MODULES_CACHE_PREFIX"
 
     # Also runs when the job failed: a path is only in the cache if it built, so
     # there is nothing false to publish, and the log is where a first main run

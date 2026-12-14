@@ -151,6 +151,7 @@ runs:
 
         {
           echo "go-modules-key=go-mod-${os}-${go_sums}"
+          echo "go-modules-prefix=go-mod-${os}-"
           echo "go-build-key=${build_prefix}${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           echo "go-build-prefix=${build_prefix}"
         } >>"$GITHUB_OUTPUT"
@@ -180,19 +181,24 @@ runs:
           ${{ env.GOLANGCI_LINT_CACHE }}
 
     # What save-ci-caches needs to write the entries: the keys to write them
-    # under, and whether the module entry already exists with the right content.
+    # under, whether the module entry already exists with the right content, and
+    # the prefixes whose older entries a new save supersedes.
     - name: Record the restore state
       if: contains(inputs.caches, 'go-')
       shell: bash
       env:
         MODULES_KEY: ${{ steps.keys.outputs.go-modules-key }}
+        MODULES_PREFIX: ${{ steps.keys.outputs.go-modules-prefix }}
         BUILD_KEY: ${{ steps.keys.outputs.go-build-key }}
+        BUILD_PREFIX: ${{ steps.keys.outputs.go-build-prefix }}
         MODULES_HIT: ${{ steps.go-modules.outputs.cache-hit }}
       run: |
         set -euo pipefail
         {
           echo "GO_MODULES_CACHE_KEY=$MODULES_KEY"
+          echo "GO_MODULES_CACHE_PREFIX=$MODULES_PREFIX"
           echo "GO_BUILD_CACHE_KEY=$BUILD_KEY"
+          echo "GO_BUILD_CACHE_PREFIX=$BUILD_PREFIX"
           echo "GO_MODULES_CACHE_HIT=$MODULES_HIT"
         } >>"$GITHUB_ENV"
 

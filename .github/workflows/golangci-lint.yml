@@ -31,6 +31,9 @@ jobs:
     name: Lint ${{ matrix.dir }}
     needs: [discover-modules]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write # Deletes the cache entries this job's save supersedes
 
     strategy:
       fail-fast: false

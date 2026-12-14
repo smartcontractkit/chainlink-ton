@@ -13,6 +13,9 @@ jobs:
   integration-test:
     name: Integration Test - ${{ matrix.test-suite }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write # Deletes the cache entries this job's save supersedes
     strategy:
       # run both suites even if one fails
       fail-fast: false

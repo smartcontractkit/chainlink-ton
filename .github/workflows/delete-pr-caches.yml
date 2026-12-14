@@ -1,0 +1,32 @@
+name: Delete PR caches
+
+# A PR's cache entries are readable by that PR alone, so once it closes nothing
+# restores them again. Deleting them frees the space now, where GitHub would
+# otherwise hold them for seven days against the repository's cache limit.
+#
+# pull_request_target, so fork PRs are covered too: their own runs get a
+# read-only token and cannot delete anything. This workflow runs from the base
+# branch, checks out nothing and uses only the PR number, so no PR code runs
+# with the write token.
+on:
+  pull_request_target:
+    types: [closed]
+
+permissions:
+  actions: write
+
+jobs:
+  delete-caches:
+    name: Delete the PR's cache entries
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete caches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_REF: refs/pull/${{ github.event.pull_request.number }}/merge
+        run: |
+          set -euo pipefail
+          gh cache list --ref "$PR_REF" --limit 100 --json key,sizeInBytes \
+            --jq '.[] | "\(.key) (\(.sizeInBytes / 1048576 | floor) MiB)"'
+          gh cache delete --all --ref "$PR_REF" --succeed-on-no-caches
