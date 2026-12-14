@@ -63,6 +63,17 @@ is_sha() {
     fi
 }
 
+# Reject anything that is not a plain SHA or tag: this value is written to
+# GITHUB_OUTPUT and later used unquoted in workflow shell steps.
+validate_core_ref() {
+    local ref="$1"
+    if is_sha "$ref" || [[ "$ref" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$ ]]; then
+        return 0
+    fi
+    log_error "Invalid core ref in ./scripts/.core_version: '$ref'"
+    return 1
+}
+
 # Generate short ref (first 7 chars for SHA, full for tags)
 get_short_ref() {
     local ref="$1"
@@ -174,6 +185,7 @@ main() {
     # Read core version (capture only the actual value)
     local core_ref
     core_ref=$(read_core_version)
+    validate_core_ref "$core_ref" || exit 1
     
     # Generate short ref
     local core_ref_short

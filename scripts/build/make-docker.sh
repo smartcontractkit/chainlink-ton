@@ -14,25 +14,27 @@ BASE_IMAGE=public.ecr.aws/chainlink/chainlink:v2.23.0-plugins
 ROOT_DIR=$(git rev-parse --show-toplevel)
 
 # Source the version of the plugin from the root package.json, notice 'v' prefix e.g., v0.1.0
-export PKG_VERSION=v$(jq -r '.version' ${ROOT_DIR}/package.json)
+PKG_VERSION="v$(jq -r '.version' "${ROOT_DIR}/package.json")"
+export PKG_VERSION
 
 # Check if --docker-builder is passed as an argument (build with Docker builder)
 if [[ "$*" == *"--docker-builder"* ]]; then
     # Use the Docker builder
     docker build . \
-        -t smartcontract/chainlink-plugins-dev:$PKG_VERSION-$PKG \
+        -t "smartcontract/chainlink-plugins-dev:${PKG_VERSION}-${PKG}" \
         -f ./scripts/build/Dockerfile.build.nix \
-        --build-arg BASE_IMAGE=$BASE_IMAGE
+        --build-arg "BASE_IMAGE=${BASE_IMAGE}"
 
     exit 0
 fi
 
 # Build the plugin Nix package (build on the host)
-export PKG_OUT_PATH=$(nix build .#$PKG --print-out-paths)
+PKG_OUT_PATH=$(nix build ".#${PKG}" --print-out-paths)
+export PKG_OUT_PATH
 
 # Build the final Docker image by layering in the plugin bin on top of base chainlink:*-plugins image
-docker build $PKG_OUT_PATH \
-    -t smartcontract/chainlink-plugins-dev:$PKG_VERSION-$PKG \
+docker build "${PKG_OUT_PATH}" \
+    -t "smartcontract/chainlink-plugins-dev:${PKG_VERSION}-${PKG}" \
     -f https://raw.githubusercontent.com/smartcontractkit/chainlink/refs/heads/develop/plugins/chainlink.prebuilt.Dockerfile \
-    --build-arg BASE_IMAGE=$BASE_IMAGE \
+    --build-arg "BASE_IMAGE=${BASE_IMAGE}" \
     --build-arg PKG_PATH=. # This is the path to the local context from which bin/libs are copied into the image
