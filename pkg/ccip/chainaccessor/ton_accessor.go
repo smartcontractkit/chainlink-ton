@@ -662,7 +662,7 @@ func (a *TONAccessor) ExecutedMessages(
 	// trim empty ranges from rangesPerChain to avoid unnecessary queries
 	nonEmptyRangesPerChain := make(map[ccipocr3.ChainSelector][]ccipocr3.SeqNumRange)
 	for chain, seqRange := range ranges {
-		if len(ranges) > 0 {
+		if len(seqRange) > 0 {
 			nonEmptyRangesPerChain[chain] = seqRange
 		}
 	}
@@ -718,8 +718,7 @@ func (a *TONAccessor) ExecutedMessages(
 			// Parse the raw results into typed events (no filtering needed, already filtered at DB level)
 			typedLogs, err := query.DecodedLogs[offramp.ExecutionStateChanged](logs)
 			if err != nil {
-				lggr.Errorw("failed to decode ExecutionStateChanged events", "err", err)
-				continue
+				return nil, fmt.Errorf("failed to decode ExecutionStateChanged events: %w", err)
 			}
 
 			for _, typedLog := range typedLogs {
