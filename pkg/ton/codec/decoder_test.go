@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math/big"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -611,4 +612,30 @@ func TestDecodeTLBCellToAnySingleCandidateAllowsTrailingData(t *testing.T) {
 	inst, err := codec.DecodeTLBCellToAny(c, short)
 	require.NoError(t, err)
 	require.IsType(t, &dupShort{}, inst)
+}
+
+func TestDecodeTLBSharedCellDAGIsMemoized(t *testing.T) {
+	tlbs := tvm.MustNewTLBMap([]any{dagLeaf{}, dagBranch{}})
+
+	const depth = 100
+	root := mustToCell(dagLeaf{})
+	for i := 0; i < depth; i++ {
+		root = mustToCell(dagBranch{Left: root, Right: root})
+	}
+	parsed, err := cell.FromBOC(root.ToBOC())
+	require.NoError(t, err)
+	root = parsed
+
+	done := make(chan error, 1)
+	go func() {
+		_, _, err := codec.DecodeTLBValToJSON(root, tlbs)
+		done <- err
+	}()
+
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-time.After(time.Second):
+		t.Fatal("decoding a shared-cell DAG did not complete in bounded time")
+	}
 }
