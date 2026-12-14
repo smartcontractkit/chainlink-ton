@@ -613,3 +613,12 @@ func TestIsKnownOpcode(t *testing.T) {
 	require.False(t, codec.IsKnownOpcode(unknown, tlbs))
 	require.False(t, codec.IsKnownOpcode(nil, tlbs))
 }
+
+func TestDecodeTLBCellToAnySingleCandidateAllowsTrailingData(t *testing.T) {
+	short := tvm.MustNewTLBMap([]any{dupShort{}})
+	c := mustToCell(dupLong{Val: 42})
+
+	inst, err := codec.DecodeTLBCellToAny(c, short)
+	require.NoError(t, err)
+	require.IsType(t, &dupShort{}, inst)
+}

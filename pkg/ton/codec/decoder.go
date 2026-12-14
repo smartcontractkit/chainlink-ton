@@ -31,18 +31,24 @@ func IsKnownOpcode(c *cell.Cell, tlbs ...tvm.TLBMap) bool {
 }
 
 // DecodeTLBCellToAny decodes c using the first TLB map that contains its
-// opcode and can decode the cell. When multiple maps are supplied, a candidate
-// must consume the whole cell.
+// opcode. When more than one map defines the opcode, a candidate must consume
+// the whole cell.
 func DecodeTLBCellToAny(c *cell.Cell, tlbs ...tvm.TLBMap) (any, error) {
 	opcode, err := cellOpcode(c)
 	if err != nil {
 		return nil, err
 	}
 
-	// A single map keeps the legacy best-effort behavior. With multiple maps,
-	// require full consumption so a partial prefix match cannot win over a later
-	// candidate that matches the whole cell.
-	requireFullConsumption := len(tlbs) > 1
+	candidates := 0
+	for _, tlbMap := range tlbs {
+		if _, ok := tlbMap[opcode]; ok {
+			candidates++
+		}
+	}
+	// With a single candidate, keep the legacy behavior and accept a partial
+	// decode. With multiple candidates, require full consumption so a prefix
+	// match cannot win over a later full match.
+	requireFullConsumption := candidates > 1
 	var lastErr error
 	for _, tlbMap := range tlbs {
 		typ, ok := tlbMap[opcode]
