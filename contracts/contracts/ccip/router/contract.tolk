@@ -530,8 +530,8 @@ fun onGetSenderAccount(msg: Router_GetSenderAccount, sender: address) {
     beneficiaries.set(sender, ());
     val account = senderAccount(sender, msg.token);
 
-    // 1. Install the account's code/data at the shell address. On a retry to an already-deployed
-    // account this bounces (unrecognized opcode) — the init below still re-confirms the account.
+    // 1. Install the account's code/data at the shell address. An already-deployed account rejects
+    // this and keeps its value, which the init reply below carries back to the user.
     val deploy = createMessage({
         bounce: BounceMode.NoBounce,
         value: DEPLOYABLE_INIT_VALUE,
@@ -980,8 +980,8 @@ fun sendMessageValidationFailed(userAddress: address, queryId: uint64, errorCode
         if (userContext != null) {
             contextV1 = userContext.beginParse() as RemainingBitsAndRefs;
         }
-        // V1 keeps its uint256 field for old clients. The codes that reach here are thrown by
-        // Router, OnRamp or FeeQuoter, so they are never negative.
+        // V1 keeps its uint256 field for old clients. A negative code can't be serialized; the
+        // only one a bounce can carry is out of gas (-14), which the value checks prevent.
         body = Router_MessageValidationFailed_V1 {
             errorCode: errorCode as uint256,
             msg,
