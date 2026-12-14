@@ -215,12 +215,18 @@ runs:
     # entry it uses, so "newer than the marker" cannot distinguish an entry the
     # run wrote from one it merely reused; comparing names against this list
     # can, and that is what decides whether a PR has anything to save.
+    #
+    # The golangci-lint cache gets the same treatment: it is a copy of Go's
+    # cache (internal/go/cache), with the same hourly mtime refresh and five-day
+    # trim.
     - name: Age the restored build cache
       if: contains(inputs.caches, 'go-build')
       shell: bash
       run: |
         set -euo pipefail
-        find "$GOCACHE" -type f -exec touch -d '2 hours ago' {} +
+        find "$GOCACHE" "$GOLANGCI_LINT_CACHE" -type f -exec touch -d '2 hours ago' {} +
         touch "$GO_CACHE_MARKER"
-        find "$GOCACHE" -type f | LC_ALL=C sort >"$GO_CACHE_FILELIST"
-        echo "Go build cache restored: $(du -sh "$GOCACHE" | cut -f1), $(wc -l <"$GO_CACHE_FILELIST" | tr -d ' ') entries"
+        find "$GOCACHE" "$GOLANGCI_LINT_CACHE" -type f | LC_ALL=C sort >"$GO_CACHE_FILELIST"
+        for dir in "$GOCACHE" "$GOLANGCI_LINT_CACHE"; do
+          echo "${dir} restored: $(du -sh "$dir" | cut -f1), $(find "$dir" -type f | wc -l | tr -d ' ') files"
+        done

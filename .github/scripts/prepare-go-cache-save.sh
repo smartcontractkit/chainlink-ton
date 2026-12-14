@@ -2,11 +2,13 @@
 # Trim the Go caches to what this run used, and decide which entries to save.
 # Run by the save-ci-caches action as the job's last step.
 #
-# setup-ci ages every restored build-cache file and drops a marker before the
-# build starts. Go refreshes an entry's mtime on every use, but only when that
-# mtime is more than an hour old, so after the build a file still older than the
-# marker was not used by this run. Dropping those keeps an entry at the size of
-# one build instead of every package the job group has ever compiled.
+# setup-ci ages every restored file of the Go build cache and the golangci-lint
+# cache, and drops a marker before the build starts. Go refreshes an entry's
+# mtime on every use, but only when that mtime is more than an hour old, so after
+# the build a file still older than the marker was not used by this run.
+# golangci-lint's cache is a copy of Go's (internal/go/cache) with the same
+# refresh rule. Dropping the unused files keeps an entry at the size of one
+# build instead of every package and lint result the job group has ever produced.
 #
 # See tickets/cache-analysis.md for the sizes and the measurements behind them.
 set -euo pipefail
@@ -71,9 +73,19 @@ modules_after=$(du -sh "$GOMODCACHE" | cut -f1)
 
 save_build=false
 if [[ -n "${GO_CACHE_MARKER:-}" && -f "$GO_CACHE_MARKER" ]]; then
-  build_before=$(du -sh "$GOCACHE" | cut -f1)
-  unused=$(find "$GOCACHE" -type f ! -newer "$GO_CACHE_MARKER" -print -delete | wc -l | tr -d ' ')
-  build_after=$(du -sh "$GOCACHE" | cut -f1)
+  # Both directories go into the build entry, so both are pruned and both count
+  # towards whether it has anything new. The lint cache directory exists in
+  # every job setup-ci gave a build cache; only lint jobs write to it.
+  build_dirs=("$GOCACHE")
+  if [[ -n "${GOLANGCI_LINT_CACHE:-}" && -d "$GOLANGCI_LINT_CACHE" ]]; then
+    build_dirs+=("$GOLANGCI_LINT_CACHE")
+  fi
+
+  for dir in "${build_dirs[@]}"; do
+    before=$(du -sh "$dir" | cut -f1)
+    unused=$(find "$dir" -type f ! -newer "$GO_CACHE_MARKER" -print -delete | wc -l | tr -d ' ')
+    echo "${dir}: ${before} at the end of the job, ${unused} unused files dropped, $(du -sh "$dir" | cut -f1) left"
+  done
 
   # Entries the run added, as opposed to entries it reused. Go refreshes the
   # mtime of everything it uses, so a newer mtime alone would make every PR save
@@ -81,7 +93,7 @@ if [[ -n "${GO_CACHE_MARKER:-}" && -f "$GO_CACHE_MARKER" ]]; then
   # provided, and a package that changed has an action id that was not in it.
   added=0
   if [[ -n "${GO_CACHE_FILELIST:-}" && -f "$GO_CACHE_FILELIST" ]]; then
-    added=$(LC_ALL=C comm -13 "$GO_CACHE_FILELIST" <(find "$GOCACHE" -type f | LC_ALL=C sort) | wc -l | tr -d ' ')
+    added=$(LC_ALL=C comm -13 "$GO_CACHE_FILELIST" <(find "${build_dirs[@]}" -type f | LC_ALL=C sort) | wc -l | tr -d ' ')
   else
     echo "::warning::no entry list at '${GO_CACHE_FILELIST:-<unset>}'; assuming the run added entries"
     added=1
@@ -99,7 +111,7 @@ if [[ -n "${GO_CACHE_MARKER:-}" && -f "$GO_CACHE_MARKER" ]]; then
     echo "Job status is '${JOB_STATUS}'; not saving the build cache, since a run that stopped early leaves it pruned"
   fi
 
-  echo "Go build cache: ${build_before} at the end of the job, ${unused} unused files dropped, ${build_after} left, ${added} new entries"
+  echo "Go build entry: ${added} new files"
 else
   echo "::warning::no build-cache marker at '${GO_CACHE_MARKER:-<unset>}'; leaving the Go build cache as it is"
 fi
