@@ -6,6 +6,7 @@ import "../../../gen/DepositAccount.code"
 
 import "../../lib/utils"
 import "../../lib/funding/withdrawable"
+import "../../lib/funding/jetton_withdrawable"
 import "../../lib/access/ownable_2step"
 import "../../lib/access/access_control"
 import "../../lib/versioning/upgradeable"
@@ -215,6 +216,13 @@ fun onInternalMessage(in: InMessage) {
                 reserve: RESERVE
             }.withdraw(msg);
         }
+        // Sender must be owner. Recovers jettons sent to the Router's wallets; the Router holds
+        // no jettons in custody, so no amount is capped.
+        JettonWithdrawable_Withdraw => {
+            val st = lazy Storage.load();
+            st.ownable.requireOwner(in.senderAddress);
+            JettonWithdrawable.onWithdraw(in.valueCoins, in.senderAddress, msg, null, null);
+        }
         // Sender must be owner
         Upgradeable_Upgrade => {
             val st = lazy Storage.load();
@@ -337,6 +345,10 @@ fun onBouncedMessage(in: InMessageBounced) {
     val rich = lazy RichBounceBody.fromSlice(in.bouncedBody);
     val richMsg = lazy Router_RichBouncedMessage.fromCell(rich.originalBody);
     match (richMsg) {
+        // Only jetton withdrawals send a bounceable AskToTransfer.
+        AskToTransfer => {
+            JettonWithdrawable.onWithdrawBounced(in.senderAddress, richMsg);
+        }
         OnRamp_Send => {
             onOnRampSendBounced(richMsg, rich.exitCode);
         }
