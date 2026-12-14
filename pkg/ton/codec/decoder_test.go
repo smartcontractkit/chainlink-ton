@@ -576,16 +576,6 @@ type dupLong struct {
 	Val uint64    `tlb:"## 64"`
 }
 
-func TestDecodeTLBCellToAnyRejectsPartialCandidate(t *testing.T) {
-	short := tvm.MustNewTLBMap([]any{dupShort{}})
-	long := tvm.MustNewTLBMap([]any{dupLong{}})
-	c := mustToCell(dupLong{Val: 42})
-
-	inst, err := codec.DecodeTLBCellToAny(c, short, long)
-	require.NoError(t, err)
-	require.IsType(t, &dupLong{}, inst)
-}
-
 func TestDecodeTLBCellToAnyUnknownAcrossMaps(t *testing.T) {
 	first := tvm.MustNewTLBMap([]any{dupValA{}})
 	second := tvm.MustNewTLBMap([]any{dupValB{}})

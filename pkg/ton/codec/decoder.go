@@ -31,24 +31,14 @@ func IsKnownOpcode(c *cell.Cell, tlbs ...tvm.TLBMap) bool {
 }
 
 // DecodeTLBCellToAny decodes c using the first TLB map that contains its
-// opcode. When more than one map defines the opcode, a candidate must consume
-// the whole cell.
+// opcode and can decode the cell. A candidate may leave bits/refs behind for
+// TL-B fields that represent inline remainders (for example either . ^).
 func DecodeTLBCellToAny(c *cell.Cell, tlbs ...tvm.TLBMap) (any, error) {
 	opcode, err := cellOpcode(c)
 	if err != nil {
 		return nil, err
 	}
 
-	candidates := 0
-	for _, tlbMap := range tlbs {
-		if _, ok := tlbMap[opcode]; ok {
-			candidates++
-		}
-	}
-	// With a single candidate, keep the legacy behavior and accept a partial
-	// decode. With multiple candidates, require full consumption so a prefix
-	// match cannot win over a later full match.
-	requireFullConsumption := candidates > 1
 	var lastErr error
 	for _, tlbMap := range tlbs {
 		typ, ok := tlbMap[opcode]
@@ -64,11 +54,6 @@ func DecodeTLBCellToAny(c *cell.Cell, tlbs ...tvm.TLBMap) (any, error) {
 		inst := reflect.New(reflect.TypeOf(typ)).Interface()
 		if err = tlb.LoadFromCell(inst, r); err != nil {
 			lastErr = fmt.Errorf("failed to decode message for opcode 0x%X: %w", opcode, err)
-			continue
-		}
-		if requireFullConsumption && (r.BitsLeft() != 0 || r.RefsNum() != 0) {
-			lastErr = fmt.Errorf("failed to decode message for opcode 0x%X: candidate left %d bits and %d refs",
-				opcode, r.BitsLeft(), r.RefsNum())
 			continue
 		}
 		return inst, nil
