@@ -145,7 +145,7 @@ func (a *TONAccessor) GetAllConfigsLegacy(ctx context.Context, destChainSelector
 		if !errors.Is(err, ErrNoBindings) && err != nil {
 			return ccipocr3.ChainConfigSnapshot{}, nil, fmt.Errorf("failed to get current offramp config: %w", err)
 		}
-		if offrampConfig.StaticConfig.ChainSelector != destChainSelector {
+		if err == nil && offrampConfig.StaticConfig.ChainSelector != destChainSelector {
 			return ccipocr3.ChainConfigSnapshot{}, nil, fmt.Errorf("offramp static config chain selector %d does not match requested dest chain selector %d. This shouldn't happen", offrampConfig.StaticConfig.ChainSelector, destChainSelector)
 		}
 		config.Offramp = offrampConfig
