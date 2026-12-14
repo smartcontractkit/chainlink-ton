@@ -38,19 +38,11 @@ func TestAskToTransferDecodesCustomAndForwardPayloads(t *testing.T) {
 	require.Equal(t, c.Hash(), reencoded.Hash())
 }
 
-type transferNotificationWire struct {
-	_                 tlb.Magic        `tlb:"#7362d09c" json:"-"` //nolint:revive // magic opcode field
-	QueryID           uint64           `tlb:"## 64"`
-	JettonAmount      tlb.Coins        `tlb:"."`
-	TransferInitiator *address.Address `tlb:"addr"`
-	ForwardPayload    *cell.Cell       `tlb:"either . ^"`
-}
-
 func TestTransferNotificationForRecipientDecodesInlineForwardPayload(t *testing.T) {
 	addr := address.MustParseAddr("EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8")
 	payload := cell.BeginCell().MustStoreUInt(0xaa, 8).EndCell()
 
-	c, err := tlb.ToCell(transferNotificationWire{
+	c, err := tlb.ToCell(TransferNotificationForRecipient{
 		QueryID:           1,
 		JettonAmount:      tlb.MustFromTON("0.02"),
 		TransferInitiator: addr,
