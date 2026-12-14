@@ -429,6 +429,9 @@ func (a *TONAccessor) GetExpectedNextSequenceNumber(ctx context.Context, dest cc
 	if err != nil {
 		return 0, err
 	}
+	if !value.IsUint64() {
+		return 0, fmt.Errorf("expected next sequence number %s out of uint64 range for dest chain %v", value, dest)
+	}
 
 	seqNum := value.Uint64()
 	if seqNum == 0 {
@@ -865,6 +868,9 @@ func (a *TONAccessor) GetLatestPriceSeqNr(ctx context.Context) (ccipocr3.SeqNum,
 	value, err := result.Int(0)
 	if err != nil {
 		return 0, err
+	}
+	if !value.IsUint64() {
+		return 0, fmt.Errorf("latest price sequence number %s out of uint64 range", value)
 	}
 	return ccipocr3.SeqNum(value.Uint64()), nil
 }
