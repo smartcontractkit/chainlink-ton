@@ -9,9 +9,8 @@ import (
 	"github.com/xssnick/tonutils-go/tvm/cell"
 )
 
-// Tolk declares customPayload: cell?, i.e. Maybe ^Cell. The old Go tag was
-// either . ^, which encodes a small payload inline and shifts the fields after
-// it; this assertion fails with that tag.
+// Tolk declares customPayload: cell?, i.e. Maybe ^Cell. Assert the wire uses
+// the ref branch so a small payload cannot be confused with trailing fields.
 func TestAskToTransferCustomPayloadIsMaybeRef(t *testing.T) {
 	addr := address.MustParseAddr("EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8")
 	custom := cell.BeginCell().MustStoreUInt(0xdeadbeef, 32).EndCell()
@@ -59,9 +58,8 @@ func TestAskToTransferCustomPayloadIsMaybeRef(t *testing.T) {
 	require.Equal(t, c.Hash(), reencoded.Hash())
 }
 
-// Tolk uses ForwardPayloadRemainder, i.e. Either Cell ^Cell. The old Go tag
-// was maybe ^, which only encodes a ref and decodes an inline payload as
-// absent; this assertion fails with that tag.
+// Tolk uses ForwardPayloadRemainder, i.e. Either Cell ^Cell. Assert an inline
+// payload uses the either inline branch.
 func TestTransferNotificationForwardPayloadIsEitherInline(t *testing.T) {
 	addr := address.MustParseAddr("EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8")
 	payload := cell.BeginCell().MustStoreUInt(0xaa, 8).EndCell()
