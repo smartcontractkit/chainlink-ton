@@ -58,9 +58,17 @@ func NewMessageInfo(name string, msg any) (MessageInfo, error) {
 	}, nil
 }
 
-// NewMessageInfoFromCell attempts to decode the given cell using the provided TL-B candidates mapped by their opcodes.
-func NewMessageInfoFromCell(t tvm.FullyQualifiedName, msg *cell.Cell, tlbs tvm.TLBMap, tlbsCtx tvm.TLBMap) (MessageInfo, error) {
-	typeName, norm, err := codec.DecodeTLBValToJSON(msg, tlbs)
+// NewMessageInfoFromCell decodes a cell. contractTLBs decides whether this
+// contract owns the body; contextTLBs resolves the body and its nested payloads.
+func NewMessageInfoFromCell(t tvm.FullyQualifiedName, msg *cell.Cell, contractTLBs tvm.TLBMap, contextTLBs tvm.TLBMap) (MessageInfo, error) {
+	if !ownsOpcode(msg, contractTLBs) {
+		return nil, codec.ErrUnknownMessage
+	}
+	if contextTLBs == nil {
+		contextTLBs = contractTLBs
+	}
+
+	typeName, norm, err := codec.DecodeTLBValToJSON(msg, contextTLBs)
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode message for contract %s: %w", t, err)
 	}
@@ -69,15 +77,25 @@ func NewMessageInfoFromCell(t tvm.FullyQualifiedName, msg *cell.Cell, tlbs tvm.T
 		return nil, codec.ErrUnknownMessage
 	}
 
-	// Second round of decoding - internal payloads using TLBs from loaded context
-	_, norm, err = codec.DecodeTLBValToJSON(norm, tlbsCtx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to decode message for contract %s: %w", t, err)
-	}
-
 	name := fmt.Sprintf("%s:%s", t, typeName)
 	// Marshal the final normalized map[string]any as JSON string
 	return NewMessageInfo(name, norm)
+}
+
+func ownsOpcode(msg *cell.Cell, tlbs tvm.TLBMap) bool {
+	if msg == nil {
+		return false
+	}
+	s, err := msg.BeginParse()
+	if err != nil || s.BitsLeft() < tvm.BitLenOpcode {
+		return false
+	}
+	opcode, err := s.LoadUInt(tvm.BitLenOpcode)
+	if err != nil {
+		return false
+	}
+	_, ok := tlbs[opcode]
+	return ok
 }
 
 type messageInfo struct {
