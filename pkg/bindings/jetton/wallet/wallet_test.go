@@ -9,10 +9,10 @@ import (
 	"github.com/xssnick/tonutils-go/tvm/cell"
 )
 
-// Regression: CustomPayload was tagged either . ^ instead of maybe ^, so a
-// non-nil custom payload could be stored inline and corrupt the following
-// fields. The expected layout is customPayload: cell? (Maybe ^Cell).
-func TestAskToTransferPayloadTagsRoundTrip(t *testing.T) {
+// Tolk declares customPayload: cell?, i.e. Maybe ^Cell. The old Go tag was
+// either . ^, which encodes a small payload inline and shifts the fields after
+// it; this assertion fails with that tag.
+func TestAskToTransferCustomPayloadIsMaybeRef(t *testing.T) {
 	addr := address.MustParseAddr("EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8")
 	custom := cell.BeginCell().MustStoreUInt(0xdeadbeef, 32).EndCell()
 	forward := cell.BeginCell().MustStoreUInt(0xaa, 8).EndCell()
@@ -29,6 +29,24 @@ func TestAskToTransferPayloadTagsRoundTrip(t *testing.T) {
 	c, err := tlb.ToCell(msg)
 	require.NoError(t, err)
 
+	r := c.MustBeginParse()
+	_, err = r.LoadUInt(32)
+	require.NoError(t, err)
+	_, err = r.LoadUInt(64)
+	require.NoError(t, err)
+	var coins tlb.Coins
+	require.NoError(t, tlb.LoadFromCell(&coins, r))
+	_, err = r.LoadAddr()
+	require.NoError(t, err)
+	_, err = r.LoadAddr()
+	require.NoError(t, err)
+	customIsRef, err := r.LoadBoolBit()
+	require.NoError(t, err)
+	require.True(t, customIsRef, "customPayload must use the Maybe ^Cell ref branch")
+	wireCustom, err := r.LoadRefCell()
+	require.NoError(t, err)
+	require.Equal(t, custom.Hash(), wireCustom.Hash())
+
 	var got AskToTransfer
 	require.NoError(t, tlb.LoadFromCell(&got, c.MustBeginParse()))
 	require.NotNil(t, got.CustomPayload)
@@ -41,10 +59,10 @@ func TestAskToTransferPayloadTagsRoundTrip(t *testing.T) {
 	require.Equal(t, c.Hash(), reencoded.Hash())
 }
 
-// Regression: ForwardPayload was tagged maybe ^ instead of either . ^, so an
-// inline payload decoded as absent. The expected layout is TEP-74
-// Either Cell ^Cell.
-func TestTransferNotificationForwardPayloadTagRoundTrip(t *testing.T) {
+// Tolk uses ForwardPayloadRemainder, i.e. Either Cell ^Cell. The old Go tag
+// was maybe ^, which only encodes a ref and decodes an inline payload as
+// absent; this assertion fails with that tag.
+func TestTransferNotificationForwardPayloadIsEitherInline(t *testing.T) {
 	addr := address.MustParseAddr("EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8")
 	payload := cell.BeginCell().MustStoreUInt(0xaa, 8).EndCell()
 
