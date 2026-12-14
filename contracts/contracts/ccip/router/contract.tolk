@@ -379,8 +379,8 @@ fun onBouncedMessage(in: InMessageBounced) {
                 rich.exitCode,
             );
         }
-        // Ignored: a retried deployment bounces off the already-initialized account, and a
-        // failed fresh deployment is reported by the `DepositAccount_Init` bounce that follows.
+        // Deploys are sent non-bounceable, so only one sent by an earlier version can bounce here.
+        // A failed fresh deployment is reported by the `DepositAccount_Init` bounce that follows.
         Deployable_Initialize => {}
         // The deposit account was not deployed or rejected the init.
         DepositAccount_Init => {
@@ -403,13 +403,21 @@ fun onBouncedMessage(in: InMessageBounced) {
         Receiver_CCIPReceiveV2 => {
             onCCIPReceiveBounced(richMsg.execId, in.senderAddress);
         }
-        // We cannot take any action if the OffRamp is bouncing the Router messages other than to emit an event for visibility
+        // The confirm value goes back to the receiver that paid it.
         OffRamp_CCIPReceiveConfirm => {
             emit(MESSAGE_TO_OFF_RAMP_BOUNCED_TOPIC, MessageToOffRampBounced {
                 offRamp: in.senderAddress,
                 execId: richMsg.execId,
             });
+            val refund = createMessage({
+                bounce: BounceMode.NoBounce,
+                value: 0,
+                dest: richMsg.receiver,
+                body: ReturnExcessesBack { queryId: richMsg.queryId },
+            });
+            refund.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_IGNORE_ERRORS);
         }
+        // The value stays in the Router: it can't tell which executor paid it.
         OffRamp_CCIPReceiveBounced => {
             emit(MESSAGE_TO_OFF_RAMP_BOUNCED_TOPIC, MessageToOffRampBounced {
                 offRamp: in.senderAddress,
@@ -1224,8 +1232,10 @@ fun onRelayReleaseOrMint(msg: Router_RelayReleaseOrMint) {
 
     var beneficiaries: map<address, ()> = [];
     beneficiaries.set(details.receiver, ());
+    // An existing account rejects the deploy and keeps its value, which the init reply that
+    // follows carries back to this relay.
     val deploy = createMessage({
-        bounce: BounceMode.RichBounce,
+        bounce: BounceMode.NoBounce,
         value: DEPLOYABLE_INIT_VALUE,
         dest: account,
         body: Deployable_Initialize {

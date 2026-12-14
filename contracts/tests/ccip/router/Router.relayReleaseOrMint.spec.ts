@@ -211,8 +211,9 @@ describe('Router.relayReleaseOrMint', () => {
       expect(beneficiaries[0].equals(receiver.address)).toBe(true)
     })
 
-    it('reuses an already deployed account: the retried Initialize bounce is ignored', async () => {
+    it('reuses an already deployed account, which returns the rejected Initialize value with the init reply', async () => {
       await relayToFreshAccount(relayOf(3n))
+      const accountBalance = (await blockchain.getContract(receiverAccountFor())).balance
       const result = await relay(relayOf(4n))
 
       expect(result.transactions).toHaveTransaction({
@@ -221,12 +222,14 @@ describe('Router.relayReleaseOrMint', () => {
         op: dep.opcodes.in.initialize,
         success: false,
       })
-      expect(result.transactions).toHaveTransaction({
+      expect(result.transactions).not.toHaveTransaction({
         from: receiverAccountFor(),
         to: router.address,
         inMessageBounced: true,
-        success: true,
       })
+      expect((await blockchain.getContract(receiverAccountFor())).balance).toBeLessThanOrEqual(
+        accountBalance,
+      )
       expect(result.transactions).not.toHaveTransaction({
         from: router.address,
         to: offRamp.address,
