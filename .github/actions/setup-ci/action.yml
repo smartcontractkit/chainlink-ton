@@ -66,10 +66,15 @@ runs:
           | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16)
         key="nix-${os}-${nix_inputs}-${GITHUB_RUN_ID}"
 
-        # Create the directory before any Nix command runs, so the substituter
-        # configured at install time points at something that exists even when
-        # the restore misses.
+        # Create the cache as the runner user before any Nix command reaches the
+        # daemon. The daemon runs as root, and the first time it opens the
+        # substituter it creates nar/, log/ and nix-cache-info in an empty
+        # directory; root-owned, they would make the `nix copy` in
+        # export-nix-cache.sh, which runs as this user, fail on a restore miss.
+        # Opening the store here lets Nix lay it out with this user as owner, and
+        # a restored entry unpacks over it.
         mkdir -p "${{ inputs.nix-cache-dir }}"
+        nix store info --store "file://${{ inputs.nix-cache-dir }}" >/dev/null
 
         {
           echo "key=${key}"
