@@ -512,7 +512,10 @@ fun processPoolReturnData(msg: OnRamp_ExecutorRequestsWithdraw) {
     val withdrawRequest = lazy msg.withdrawRequest.load();
     val prepared = lazy withdrawRequest.forwardPayload.load().prepared.load();
     val out = prepared.out;
-    assert(snakedBytesLen(out.destPoolData) <= msg.destBytesOverhead) throw (OnRamp_Error.SourceTokenDataTooLarge);
+    // Canonical check rejects library cells, which plain parsing would resolve to their contents.
+    val (destPoolDataLen, snakeErr) = out.destPoolData.canonicalByteSnakeSafe();
+    assert (snakeErr == 0) throw (OnRamp_Error.InvalidSourceTokenData);
+    assert (destPoolDataLen <= msg.destBytesOverhead) throw (OnRamp_Error.SourceTokenDataTooLarge);
     try {
         validateDestFamilyAddress(msg.chainFamilySelector, out.destTokenAddress.load(), false);
     } catch {

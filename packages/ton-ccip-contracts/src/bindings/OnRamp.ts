@@ -2688,7 +2688,7 @@ export const OnRamp_Storage = {
 }
 
 /**
- > enum OnRamp_Error { 13 variants }
+ > enum OnRamp_Error { 14 variants }
  */
 export type OnRamp_Error = bigint
 
@@ -2706,6 +2706,7 @@ export const OnRamp_Error = {
     TokenAdminRegistryNotSet: 13410n,
     TokenAdminRegistryAlreadySet: 13411n,
     UnhandledLegacyBounce: 13412n,
+    InvalidSourceTokenData: 13413n,
 
     fromSlice(s: c.Slice): OnRamp_Error {
         return s.loadUintBig(14);
@@ -3974,6 +3975,7 @@ export class OnRamp implements c.Contract {
         'OnRamp_Error.TokenAdminRegistryNotSet': 13410,
         'OnRamp_Error.TokenAdminRegistryAlreadySet': 13411,
         'OnRamp_Error.UnhandledLegacyBounce': 13412,
+        'OnRamp_Error.InvalidSourceTokenData': 13413,
         'Upgradeable_Error.VersionMismatch': 19900,
         'Ownable2Step_Error.OnlyCallableByOwner': 49800,
         'Ownable2Step_Error.CannotTransferToSelf': 49801,

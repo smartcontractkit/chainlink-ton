@@ -300,7 +300,7 @@ var ExitCodeCodec tvm.ExitCodeCodecInt[ExitCode] = ExitCode(tvm.ExitCode(-1))
 func (ExitCode) NewFrom(ec tvm.ExitCode) (ExitCode, error) {
 	const (
 		ecMin = int32(UnknownDestChainSelector)
-		ecMax = int32(TokenAdminRegistryAlreadySet)
+		ecMax = int32(InvalidSourceTokenData)
 	)
 	return tvm.NewExitCodeInRange(ExitCode(ec), ecMin, ecMax)
 }
@@ -318,4 +318,6 @@ const (
 	FeePaymentsWithJettonsNotSupported
 	TokenAdminRegistryNotSet
 	TokenAdminRegistryAlreadySet
+	UnhandledLegacyBounce
+	InvalidSourceTokenData
 )

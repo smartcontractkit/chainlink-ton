@@ -16,4 +16,5 @@ enum OnRamp_Error {
     TokenAdminRegistryAlreadySet
     /// A legacy 256-bit bounce other than the fee-aggregator withdrawal's.
     UnhandledLegacyBounce
+    InvalidSourceTokenData
 }
