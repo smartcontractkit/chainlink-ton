@@ -235,6 +235,25 @@ describe('TokenAdminRegistry - Entry Upgrades', () => {
     )
   })
 
+  it('does not fund an upgrade from the root reserve', async () => {
+    const rootReserve = toNano('0.1') // WITHDRAW_RESERVE
+    const root = await blockchain.getContract(fx.registry.address)
+    root.balance = rootReserve + (await fx.registry.getEntryUpgradeCost())
+
+    const result = await fx.registry.sendTokenAdminRegistryEntryUpgradeRequest(
+      asEntry(fx),
+      Costs.getTokenInfo,
+      { queryId: 22n, token: fx.token, request: resolveTokenInfo(ENTRY_VERSION) },
+    )
+    expect(result.transactions).not.toHaveTransaction({
+      from: fx.registry.address,
+      op: tare.Upgradeable_Upgrade.PREFIX,
+    })
+    expect(returnedTokenInfo(fx, result, fx.other.address).poolInfo?.tokenPool).toEqualAddress(
+      fx.pool,
+    )
+  })
+
   it('upgrades an entry whose balance was drained by rent', async () => {
     const drained = await createBlockchain()
     const dfx = await setup(drained)
