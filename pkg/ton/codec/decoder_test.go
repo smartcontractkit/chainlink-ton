@@ -525,3 +525,91 @@ func TestDecodeTLBDefaultExpandsSharedCells(t *testing.T) {
 	require.NoError(t, err)
 	require.NotContains(t, string(fullJSON), `"$cell"`, "default decoding must stay lossless for tooling")
 }
+
+type dupRef struct {
+	_   tlb.Magic  `tlb:"#0000000f" json:"-"` //nolint:revive // magic opcode field
+	Ref *cell.Cell `tlb:"^"`
+}
+
+type dupValA struct {
+	_   tlb.Magic `tlb:"#0000000f" json:"-"` //nolint:revive // magic opcode field
+	Val uint64    `tlb:"## 64"`
+}
+
+type dupValB struct {
+	_   tlb.Magic `tlb:"#0000000f" json:"-"` //nolint:revive // magic opcode field
+	Val uint64    `tlb:"## 64"`
+}
+
+func TestDecodeTLBCellToAnyFallsBackToNextMap(t *testing.T) {
+	first := tvm.MustNewTLBMap([]any{dupRef{}})
+	second := tvm.MustNewTLBMap([]any{dupValA{}})
+	c := mustToCell(dupValA{Val: 42})
+
+	inst, err := codec.DecodeTLBCellToAny(c, first, second)
+	require.NoError(t, err)
+	require.IsType(t, &dupValA{}, inst)
+
+	typeName, out, err := codec.DecodeTLBValToJSON(c, first, second)
+	require.NoError(t, err)
+	require.Equal(t, "dupValA", typeName)
+	require.Equal(t, uint64(42), out.(map[string]any)["Val"])
+}
+
+func TestDecodeTLBCellToAnyUsesFirstMatchingMap(t *testing.T) {
+	first := tvm.MustNewTLBMap([]any{dupValA{}})
+	second := tvm.MustNewTLBMap([]any{dupValB{}})
+	c := mustToCell(dupValA{Val: 42})
+
+	inst, err := codec.DecodeTLBCellToAny(c, first, second)
+	require.NoError(t, err)
+	require.IsType(t, &dupValA{}, inst)
+}
+
+type dupShort struct {
+	_   tlb.Magic `tlb:"#0000000f" json:"-"` //nolint:revive // magic opcode field
+	Val uint32    `tlb:"## 32"`
+}
+
+type dupLong struct {
+	_   tlb.Magic `tlb:"#0000000f" json:"-"` //nolint:revive // magic opcode field
+	Val uint64    `tlb:"## 64"`
+}
+
+func TestDecodeTLBCellToAnyRejectsPartialCandidate(t *testing.T) {
+	short := tvm.MustNewTLBMap([]any{dupShort{}})
+	long := tvm.MustNewTLBMap([]any{dupLong{}})
+	c := mustToCell(dupLong{Val: 42})
+
+	inst, err := codec.DecodeTLBCellToAny(c, short, long)
+	require.NoError(t, err)
+	require.IsType(t, &dupLong{}, inst)
+}
+
+func TestDecodeTLBCellToAnyUnknownAcrossMaps(t *testing.T) {
+	first := tvm.MustNewTLBMap([]any{dupValA{}})
+	second := tvm.MustNewTLBMap([]any{dupValB{}})
+	c := cell.BeginCell().MustStoreUInt(0xdeadbeef, 32).EndCell()
+
+	_, err := codec.DecodeTLBCellToAny(c, first, second)
+	require.ErrorIs(t, err, codec.ErrUnknownMessage)
+}
+
+func TestDecodeTLBCellToAnyAllCandidatesFail(t *testing.T) {
+	first := tvm.MustNewTLBMap([]any{dupRef{}})
+	second := tvm.MustNewTLBMap([]any{dupRef{}})
+	c := mustToCell(dupValA{Val: 42})
+
+	_, err := codec.DecodeTLBCellToAny(c, first, second)
+	require.Error(t, err)
+	require.NotErrorIs(t, err, codec.ErrUnknownMessage)
+}
+
+func TestIsKnownOpcode(t *testing.T) {
+	tlbs := tvm.MustNewTLBMap([]any{dupValA{}})
+	require.True(t, codec.IsKnownOpcode(mustToCell(dupValA{}), tlbs))
+
+	unknown := cell.BeginCell().MustStoreUInt(0xdeadbeef, 32).EndCell()
+	require.False(t, codec.IsKnownOpcode(unknown, tlbs))
+	require.False(t, codec.IsKnownOpcode(nil, tlbs))
+}

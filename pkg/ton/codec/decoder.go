@@ -16,12 +16,32 @@ import (
 
 var ErrUnknownMessage = errors.New("unknown message type")
 
-func DecodeTLBCellToAny(c *cell.Cell, tlbs tvm.TLBMap) (any, error) {
+// IsKnownOpcode reports whether c's opcode exists in any of the TLB maps.
+func IsKnownOpcode(c *cell.Cell, tlbs ...tvm.TLBMap) bool {
+	if c == nil {
+		return false
+	}
+	r, err := c.BeginParse()
+	if err != nil || r.BitsLeft() < tvm.BitLenOpcode {
+		return false
+	}
+	opcode, err := r.PreloadUInt(tvm.BitLenOpcode)
+	if err != nil {
+		return false
+	}
+	for _, tlbMap := range tlbs {
+		if _, ok := tlbMap[opcode]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+func DecodeTLBCellToAny(c *cell.Cell, tlbs ...tvm.TLBMap) (any, error) {
 	if c == nil {
 		return nil, errors.New("can't decode nil as cell")
 	}
 
-	// Try to decode *cell.Cell as one of the TLBs type by reading the opcode
 	r, err := c.BeginParse()
 	if err != nil {
 		return nil, fmt.Errorf("failed to begin parsing cell: %w", err)
@@ -31,36 +51,50 @@ func DecodeTLBCellToAny(c *cell.Cell, tlbs tvm.TLBMap) (any, error) {
 	if r.BitsLeft() < 32 {
 		return nil, ErrUnknownMessage
 	}
-	opcode, err := r.PreloadUInt(32)
+	opcode, err := r.PreloadUInt(tvm.BitLenOpcode)
 	if err != nil {
 		return nil, fmt.Errorf("failed to preload opcode: %w", err)
 	}
 
-	i, ok := tlbs[opcode]
-	if !ok {
-		return nil, ErrUnknownMessage
+	enforceConsumed := len(tlbs) > 1
+	var lastErr error
+	for _, tlbMap := range tlbs {
+		typ, ok := tlbMap[opcode]
+		if !ok {
+			continue
+		}
+
+		// tlb.LoadFromCell consumes the slice, so parse again for each candidate.
+		r, err = c.BeginParse()
+		if err != nil {
+			return nil, fmt.Errorf("failed to begin parsing cell: %w", err)
+		}
+		inst := reflect.New(reflect.TypeOf(typ)).Interface()
+		if err = tlb.LoadFromCell(inst, r); err != nil {
+			lastErr = fmt.Errorf("failed to decode message for opcode 0x%X: %w", opcode, err)
+			continue
+		}
+		if enforceConsumed && (r.BitsLeft() != 0 || r.RefsNum() != 0) {
+			lastErr = fmt.Errorf("failed to decode message for opcode 0x%X: candidate left %d bits and %d refs",
+				opcode, r.BitsLeft(), r.RefsNum())
+			continue
+		}
+		return inst, nil
 	}
-
-	// Create new instance of the candidate type
-	rt := reflect.TypeOf(i)
-	inst := reflect.New(rt).Interface() // pointer to zero value
-
-	// Attempt decode - replace tlb.FromCell with the actual decode API you have
-	if err = tlb.LoadFromCell(inst, r); err != nil {
-		return nil, fmt.Errorf("failed to decode message for opcode 0x%X: %w", opcode, err)
+	if lastErr != nil {
+		return nil, lastErr
 	}
-
-	return inst, nil
+	return nil, ErrUnknownMessage
 }
 
 // DecodeTLBStructToJSON normalizes a TL-B struct to a JSON-friendly map.
-func DecodeTLBStructToJSON(v any, tlbs tvm.TLBMap) (string, map[string]any, error) {
-	return newDecoder(tlbs).structToJSON(v)
+func DecodeTLBStructToJSON(v any, tlbs ...tvm.TLBMap) (string, map[string]any, error) {
+	return newDecoder(tlbs...).structToJSON(v)
 }
 
 // DecodeTLBValToJSON normalizes a TL-B value to JSON.
-func DecodeTLBValToJSON(v any, tlbs tvm.TLBMap) (string, any, error) {
-	return newDecoder(tlbs).valToJSON(v)
+func DecodeTLBValToJSON(v any, tlbs ...tvm.TLBMap) (string, any, error) {
+	return newDecoder(tlbs...).valToJSON(v)
 }
 
 // decodedCell caches the result of decoding one cell.
@@ -74,11 +108,11 @@ type decodedCell struct {
 // a parsed BOC all references to a cell share one *cell.Cell, so this also
 // collapses shared-cell DAGs.
 type decoder struct {
-	tlbs tvm.TLBMap
+	tlbs []tvm.TLBMap
 	memo map[*cell.Cell]decodedCell
 }
 
-func newDecoder(tlbs tvm.TLBMap) *decoder {
+func newDecoder(tlbs ...tvm.TLBMap) *decoder {
 	return &decoder{
 		tlbs: tlbs,
 		memo: make(map[*cell.Cell]decodedCell),
@@ -104,7 +138,7 @@ func (d *decoder) structToJSON(v any) (string, map[string]any, error) {
 			return cached.typeName, out, nil
 		}
 
-		inst, err := DecodeTLBCellToAny(t, d.tlbs)
+		inst, err := DecodeTLBCellToAny(t, d.tlbs...)
 		if err != nil {
 			err = fmt.Errorf("failed to decode cell to struct type (any): %w", err)
 			d.memo[t] = decodedCell{err: err}

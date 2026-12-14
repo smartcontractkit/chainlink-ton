@@ -46,3 +46,26 @@ func TestNewMessageInfoFromCellRequiresContractOwnership(t *testing.T) {
 	_, err = NewMessageInfoFromCell("test", child, contract, context)
 	require.ErrorIs(t, err, codec.ErrUnknownMessage)
 }
+
+type dupRef struct {
+	_   tlb.Magic  `tlb:"#0000000f" json:"-"` //nolint:revive // magic opcode field
+	Ref *cell.Cell `tlb:"^"`
+}
+
+type dupVal struct {
+	_   tlb.Magic `tlb:"#0000000f" json:"-"` //nolint:revive // magic opcode field
+	Val uint64    `tlb:"## 64"`
+}
+
+func TestNewMessageInfoFromCellFallsBackToContextMap(t *testing.T) {
+	contract := tvm.MustNewTLBMap([]any{dupRef{}})
+	context := tvm.MustNewTLBMap([]any{dupVal{}})
+
+	c, err := tlb.ToCell(dupVal{Val: 42})
+	require.NoError(t, err)
+
+	info, err := NewMessageInfoFromCell("test", c, contract, context)
+	require.NoError(t, err)
+	require.Equal(t, "test:dupVal", info.Name())
+	require.Contains(t, info.Body().Compact(), `"Val":42`)
+}
