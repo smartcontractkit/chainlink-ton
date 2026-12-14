@@ -9,7 +9,10 @@ import (
 	"github.com/xssnick/tonutils-go/tvm/cell"
 )
 
-func TestAskToTransferDecodesCustomAndForwardPayloads(t *testing.T) {
+// Regression: CustomPayload was tagged either . ^ instead of maybe ^, so a
+// non-nil custom payload could be stored inline and corrupt the following
+// fields. The expected layout is customPayload: cell? (Maybe ^Cell).
+func TestAskToTransferPayloadTagsRoundTrip(t *testing.T) {
 	addr := address.MustParseAddr("EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8")
 	custom := cell.BeginCell().MustStoreUInt(0xdeadbeef, 32).EndCell()
 	forward := cell.BeginCell().MustStoreUInt(0xaa, 8).EndCell()
@@ -38,7 +41,10 @@ func TestAskToTransferDecodesCustomAndForwardPayloads(t *testing.T) {
 	require.Equal(t, c.Hash(), reencoded.Hash())
 }
 
-func TestTransferNotificationForRecipientDecodesInlineForwardPayload(t *testing.T) {
+// Regression: ForwardPayload was tagged maybe ^ instead of either . ^, so an
+// inline payload decoded as absent. The expected layout is TEP-74
+// Either Cell ^Cell.
+func TestTransferNotificationForwardPayloadTagRoundTrip(t *testing.T) {
 	addr := address.MustParseAddr("EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8")
 	payload := cell.BeginCell().MustStoreUInt(0xaa, 8).EndCell()
 
