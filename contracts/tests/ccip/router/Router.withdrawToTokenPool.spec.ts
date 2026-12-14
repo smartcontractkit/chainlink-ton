@@ -418,6 +418,31 @@ describe('Router.withdrawToTokenPool', () => {
     expectExecutorFailed(result, tokenPool.address, 'Router_Error.WithdrawExecutorMismatch')
   })
 
+  it('fails the CCIPSend without withdrawing when the dest chain was cursed after admission', async () => {
+    const tokenPool = await blockchain.treasury('tokenPool')
+    const accountAddress = await deployDepositAccount(sender)
+    await router.sendRouterRMNRemoteCurse(deployer.getSender(), toNano('1'), {
+      queryId: 0n,
+      subjects: [destChainSelector],
+    })
+
+    const result = await router.sendRouterWithdrawToTokenPool(onRamp.getSender(), withdrawValue, {
+      destChainSelector,
+      executor: executor.address,
+      withdrawRequest: buildWithdrawRequest({
+        user: sender.address,
+        amount: toNano('5'),
+        tokenPool: tokenPool.address,
+      }),
+    })
+    expect(result.transactions).not.toHaveTransaction({
+      to: accountAddress,
+      op: deposit.DepositAccount_Withdraw.PREFIX,
+    })
+    expectPoolWithdrawFailed(result, tokenPool.address)
+    expectExecutorFailed(result, tokenPool.address, 'Router_Error.SubjectCursed')
+  })
+
   it('rejects a DepositAccount_WithdrawFailed from an address that is not the claimed deposit account', async () => {
     const attacker = await blockchain.treasury('attacker')
     const tokenPool = await blockchain.treasury('tokenPool')

@@ -115,6 +115,16 @@ fun onInternalMessage(in: InMessage) {
         Router_WithdrawToTokenPool => {
             val st = lazy Storage.load();
             assertSenderIsOnRamp(st, msg.destChainSelector, in.senderAddress);
+            if (isCursed(st, msg.destChainSelector)) {
+                val withdrawRequest = lazy msg.withdrawRequest.load();
+                return settleWithdrawFailure(
+                    msg.executor,
+                    msg.queryId,
+                    withdrawRequest.tokenPool,
+                    withdrawRequest.forwardPayload,
+                    Router_Error.SubjectCursed as int32,
+                );
+            }
             onWithdrawToTokenPool(msg);
         }
         // OnRamp refund-only request: forward the full inbound value to the pool.
@@ -1255,6 +1265,11 @@ fun onReceiverAccountReady(relay: Router_RelayReleaseOrMint, sender: address) {
     val request = lazy relay.request.load();
     val details = lazy request.transfer.details.load();
     assert (sender == receiverAccount(details.receiver, details.localToken).calculateAddress()) throw (Router_Error.SenderIsNotDepositAccount);
+    // The lane may have been cursed while the account was being initialized.
+    val st = lazy Storage.load();
+    if (isCursed(st, relay.sourceChainSelector)) {
+        return sendDepositAccountInitFailure(relay, Router_Error.SubjectCursed as int32);
+    }
 
     val tokenPoolReleaseOrMint = createMessage({
         bounce: BounceMode.RichBounce,
