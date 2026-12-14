@@ -58,18 +58,18 @@ func NewMessageInfo(name string, msg any) (MessageInfo, error) {
 	}, nil
 }
 
-// NewMessageInfoFromCell decodes a cell. contractTLBs decides whether this
-// contract owns the body; contextTLBs resolves the body and its nested payloads.
-func NewMessageInfoFromCell(t tvm.FullyQualifiedName, msg *cell.Cell, contractTLBs tvm.TLBMap, contextTLBs tvm.TLBMap) (MessageInfo, error) {
-	if !codec.IsKnownOpcode(msg, contractTLBs) {
+// NewMessageInfoFromCell decodes a cell. tlbs decides whether this contract
+// owns the body; tlbsCtx resolves the body and its nested payloads.
+func NewMessageInfoFromCell(t tvm.FullyQualifiedName, msg *cell.Cell, tlbs tvm.TLBMap, tlbsCtx tvm.TLBMap) (MessageInfo, error) {
+	if !codec.IsKnownOpcode(msg, tlbs) {
 		return nil, codec.ErrUnknownMessage
 	}
 
-	tlbs := []tvm.TLBMap{contractTLBs}
-	if contextTLBs != nil {
-		tlbs = append(tlbs, contextTLBs)
+	maps := []tvm.TLBMap{tlbs}
+	if tlbsCtx != nil {
+		maps = append(maps, tlbsCtx)
 	}
-	typeName, norm, err := codec.DecodeTLBValToJSON(msg, tlbs...)
+	typeName, norm, err := codec.DecodeTLBValToJSON(msg, maps...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode message for contract %s: %w", t, err)
 	}

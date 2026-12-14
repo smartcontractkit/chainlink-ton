@@ -18,14 +18,7 @@ var ErrUnknownMessage = errors.New("unknown message type")
 
 // IsKnownOpcode reports whether c's opcode exists in any of the TLB maps.
 func IsKnownOpcode(c *cell.Cell, tlbs ...tvm.TLBMap) bool {
-	if c == nil {
-		return false
-	}
-	r, err := c.BeginParse()
-	if err != nil || r.BitsLeft() < tvm.BitLenOpcode {
-		return false
-	}
-	opcode, err := r.PreloadUInt(tvm.BitLenOpcode)
+	opcode, err := cellOpcode(c)
 	if err != nil {
 		return false
 	}
@@ -37,26 +30,19 @@ func IsKnownOpcode(c *cell.Cell, tlbs ...tvm.TLBMap) bool {
 	return false
 }
 
+// DecodeTLBCellToAny decodes c using the first TLB map that contains its
+// opcode and can decode the cell. When multiple maps are supplied, a candidate
+// must consume the whole cell.
 func DecodeTLBCellToAny(c *cell.Cell, tlbs ...tvm.TLBMap) (any, error) {
-	if c == nil {
-		return nil, errors.New("can't decode nil as cell")
+	opcode, err := cellOpcode(c)
+	if err != nil {
+		return nil, err
 	}
 
-	r, err := c.BeginParse()
-	if err != nil {
-		return nil, fmt.Errorf("failed to begin parsing cell: %w", err)
-	}
-	// Anything shorter than an opcode cannot be a known message. Treat it as
-	// unknown so callers can keep it as an opaque cell instead of failing hard.
-	if r.BitsLeft() < 32 {
-		return nil, ErrUnknownMessage
-	}
-	opcode, err := r.PreloadUInt(tvm.BitLenOpcode)
-	if err != nil {
-		return nil, fmt.Errorf("failed to preload opcode: %w", err)
-	}
-
-	enforceConsumed := len(tlbs) > 1
+	// A single map keeps the legacy best-effort behavior. With multiple maps,
+	// require full consumption so a partial prefix match cannot win over a later
+	// candidate that matches the whole cell.
+	requireFullConsumption := len(tlbs) > 1
 	var lastErr error
 	for _, tlbMap := range tlbs {
 		typ, ok := tlbMap[opcode]
@@ -65,7 +51,7 @@ func DecodeTLBCellToAny(c *cell.Cell, tlbs ...tvm.TLBMap) (any, error) {
 		}
 
 		// tlb.LoadFromCell consumes the slice, so parse again for each candidate.
-		r, err = c.BeginParse()
+		r, err := c.BeginParse()
 		if err != nil {
 			return nil, fmt.Errorf("failed to begin parsing cell: %w", err)
 		}
@@ -74,7 +60,7 @@ func DecodeTLBCellToAny(c *cell.Cell, tlbs ...tvm.TLBMap) (any, error) {
 			lastErr = fmt.Errorf("failed to decode message for opcode 0x%X: %w", opcode, err)
 			continue
 		}
-		if enforceConsumed && (r.BitsLeft() != 0 || r.RefsNum() != 0) {
+		if requireFullConsumption && (r.BitsLeft() != 0 || r.RefsNum() != 0) {
 			lastErr = fmt.Errorf("failed to decode message for opcode 0x%X: candidate left %d bits and %d refs",
 				opcode, r.BitsLeft(), r.RefsNum())
 			continue
@@ -85,6 +71,24 @@ func DecodeTLBCellToAny(c *cell.Cell, tlbs ...tvm.TLBMap) (any, error) {
 		return nil, lastErr
 	}
 	return nil, ErrUnknownMessage
+}
+
+func cellOpcode(c *cell.Cell) (uint64, error) {
+	if c == nil {
+		return 0, errors.New("can't decode nil as cell")
+	}
+	r, err := c.BeginParse()
+	if err != nil {
+		return 0, fmt.Errorf("failed to begin parsing cell: %w", err)
+	}
+	if r.BitsLeft() == 0 {
+		return 0, ErrUnknownMessage
+	}
+	opcode, err := r.PreloadUInt(tvm.BitLenOpcode)
+	if err != nil {
+		return 0, fmt.Errorf("failed to preload opcode: %w", err)
+	}
+	return opcode, nil
 }
 
 // DecodeTLBStructToJSON normalizes a TL-B struct to a JSON-friendly map.
@@ -100,7 +104,7 @@ func DecodeTLBValToJSON(v any, tlbs ...tvm.TLBMap) (string, any, error) {
 // decodedCell caches the result of decoding one cell.
 type decodedCell struct {
 	typeName string
-	value    any
+	value    map[string]any
 	err      error
 }
 
@@ -131,11 +135,7 @@ func (d *decoder) structToJSON(v any) (string, map[string]any, error) {
 			if cached.err != nil {
 				return "", nil, cached.err
 			}
-			out, ok := cached.value.(map[string]any)
-			if !ok {
-				return "", nil, fmt.Errorf("cached cell value is %T, not a map", cached.value)
-			}
-			return cached.typeName, out, nil
+			return cached.typeName, cached.value, nil
 		}
 
 		inst, err := DecodeTLBCellToAny(t, d.tlbs...)
