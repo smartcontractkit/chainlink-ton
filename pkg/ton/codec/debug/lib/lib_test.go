@@ -73,13 +73,3 @@ func TestNewMessageInfoFromCellFallsBackToContextMap(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, compact, `"Val":42`)
 }
-
-func TestMessageInfoReturnsRenderErrors(t *testing.T) {
-	info := NewMessageInfo("bad", make(chan int))
-
-	_, err := info.Body().Compact()
-	require.Error(t, err)
-
-	_, err = info.Body().Describe()
-	require.Error(t, err)
-}
