@@ -212,3 +212,43 @@ func (cellToEnvelopeResolver) Resolve(in *fakeCell) (map[string]any, error) {
 func (cellToEnvelopeResolver) CanResolve(in *fakeCell) bool {
 	return in != nil
 }
+
+func TestResolverRegistrySkipsTypedNil(t *testing.T) {
+	t.Run("default CanResolve", func(t *testing.T) {
+		calls := 0
+		registry := codec.NewResolverRegistry(codec.NewTypedResolver(countingCellResolver{calls: &calls}))
+
+		var nilCell *fakeCell
+		got, err := registry.Resolve(map[string]any{"cell": nilCell})
+		require.NoError(t, err)
+		require.Zero(t, calls)
+		require.Equal(t, nilCell, got.(map[string]any)["cell"])
+	})
+
+	t.Run("custom CanResolve", func(t *testing.T) {
+		calls := 0
+		registry := codec.NewResolverRegistry(codec.NewTypedResolver(alwaysCountingCellResolver{calls: &calls}))
+
+		var nilCell *fakeCell
+		got, err := registry.Resolve(map[string]any{"cell": nilCell})
+		require.NoError(t, err)
+		require.Zero(t, calls)
+		require.Equal(t, nilCell, got.(map[string]any)["cell"])
+	})
+}
+
+type countingCellResolver struct{ calls *int }
+
+func (r countingCellResolver) Resolve(in *fakeCell) (any, error) {
+	*r.calls++
+	return in, nil
+}
+
+type alwaysCountingCellResolver struct{ calls *int }
+
+func (r alwaysCountingCellResolver) Resolve(in *fakeCell) (any, error) {
+	*r.calls++
+	return in, nil
+}
+
+func (alwaysCountingCellResolver) CanResolve(*fakeCell) bool { return true }
