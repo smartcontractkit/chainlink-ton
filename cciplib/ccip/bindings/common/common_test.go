@@ -867,6 +867,15 @@ func TestCheckDecodableTree(t *testing.T) {
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "library-reference")
 	})
+
+	t.Run("rejects non-ordinary cell in a shared subtree", func(t *testing.T) {
+		shared := cell.BeginCell().MustStoreRef(makeLibraryRefCell(t)).EndCell()
+		root := cell.BeginCell().MustStoreRef(shared).MustStoreRef(shared).EndCell()
+
+		err := CheckDecodableTree(root)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "library-reference")
+	})
 }
 
 func TestCheckDecodableTreeWithLimitsHonorsDepth(t *testing.T) {

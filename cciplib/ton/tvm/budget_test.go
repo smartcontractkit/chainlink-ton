@@ -1,7 +1,6 @@
 package tvm
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -84,33 +83,6 @@ func TestCheckExpandedCellBudget(t *testing.T) {
 	t.Run("nil passes", func(t *testing.T) {
 		require.NoError(t, CheckExpandedCellBudget(nil))
 	})
-}
-
-func TestWalkExpandedCellsVisitsEachDistinctCellOnce(t *testing.T) {
-	leaf := cell.BeginCell().EndCell()
-	shared := cell.BeginCell().MustStoreRef(leaf).EndCell()
-	root := cell.BeginCell().MustStoreRef(shared).MustStoreRef(shared).EndCell()
-
-	visits := make(map[*cell.Cell]int)
-	err := WalkExpandedCells(root, func(c *cell.Cell) error {
-		visits[c]++
-		return nil
-	}, ExpandedCellBudget{MaxCells: 100})
-	require.NoError(t, err)
-
-	require.Len(t, visits, 3)
-	for c, n := range visits {
-		require.Equal(t, 1, n, "cell %s visited more than once", c.Hash())
-	}
-}
-
-func TestWalkExpandedCellsPropagatesVisitError(t *testing.T) {
-	root := cell.BeginCell().MustStoreRef(cell.BeginCell().EndCell()).EndCell()
-	want := errors.New("special cell")
-	err := WalkExpandedCells(root, func(*cell.Cell) error {
-		return want
-	}, ExpandedCellBudget{MaxCells: 100})
-	require.ErrorIs(t, err, want)
 }
 
 func BenchmarkCheckExpandedCellBudget(b *testing.B) {
