@@ -514,8 +514,8 @@ func TestDecodeTLBMemoizesDecodedCells(t *testing.T) {
 	memoLeafLoads = 0
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := codec.DecodeTLBValToJSON(parsed, tlbs)
-		done <- err
+		_, _, decodeErr := codec.DecodeTLBValToJSON(parsed, tlbs)
+		done <- decodeErr
 	}()
 
 	select {
