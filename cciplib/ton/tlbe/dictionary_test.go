@@ -118,6 +118,20 @@ func TestKeyBitSizeDetection(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestDictWithNamedIntegerKey(t *testing.T) {
+	type namedKey uint64
+
+	dict := NewEmptyDict[namedKey, uint64]()
+	dict.Set(namedKey(1), 42)
+
+	encoded, err := dict.ToCell()
+	require.NoError(t, err)
+
+	var restored Dict[namedKey, uint64]
+	require.NoError(t, tlb.Parse(&restored, encoded))
+	require.Equal(t, uint64(42), restored.entries[namedKey(1)])
+}
+
 func TestDictRejectsMismatchedKeyWidth(t *testing.T) {
 	dict := Dict[badKey, testValue]{}
 	dict.Set(badKey{}, testValue{Sum: 10})

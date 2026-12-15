@@ -80,6 +80,10 @@ func TestCellRejectsPointerTypes(t *testing.T) {
 	require.Contains(t, err.Error(), "must be a value type, not a pointer type")
 }
 
+// ToCell backs Dict key/value encoding: Dict.AsDictionary calls it for every
+// key and value, and lookupDictKeyBits accepts uint/int and named integer
+// kinds. No current Dict uses those kinds, so this guards the helper contract
+// and the latent Dict path.
 func TestToCellIntegerKinds(t *testing.T) {
 	type namedUint8 uint8
 	type namedUint64 uint64
