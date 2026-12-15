@@ -1,7 +1,6 @@
 package resolvers
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -20,5 +19,5 @@ func TestCellToStructResolverSkipsNonMessages(t *testing.T) {
 	short := cell.BeginCell().MustStoreUInt(0xaa, 8).EndCell()
 	_, err = r.Resolve(short)
 	var nonFatal codec.NonFatalResolverError
-	require.True(t, errors.As(err, &nonFatal), "expected NonFatalResolverError, got %v", err)
+	require.ErrorAs(t, err, &nonFatal)
 }
