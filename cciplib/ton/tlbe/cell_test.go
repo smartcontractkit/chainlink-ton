@@ -115,7 +115,8 @@ func TestToCellIntegerKinds(t *testing.T) {
 			s, err := c.BeginParse()
 			require.NoError(t, err)
 			if tt.signed {
-				got, err := s.LoadInt(tt.bits)
+				var got int64
+				got, err = s.LoadInt(tt.bits)
 				require.NoError(t, err)
 				require.Equal(t, tt.ivalue, got)
 				return
