@@ -129,14 +129,14 @@ func (v *visualization) describeAddr(addr *address.Address) string {
 }
 
 func (v *visualization) describeExternalInMsg(msg *tlb.ExternalMessageIn, info lib.TxInfo) string {
-	bodyDescription := info.Msg.Body().Compact()
+	bodyDescription := compactBody(info.Msg)
 	description := fmt.Sprintf("%s, %s{%s}", info.ExitCode, info.Msg.Name(), bodyDescription)
 	return fmt.Sprintf("%s --> %s",
 		description, v.describeAddr(msg.DstAddr))
 }
 
 func (v *visualization) describeExternalOutMsg(msg *tt.OutgoingExternalMessages, info lib.MessageInfo) string {
-	bodyDescription := info.Body().Compact()
+	bodyDescription := compactBody(info)
 	return fmt.Sprintf("event: {%s, %s}", info.Name(), bodyDescription)
 }
 
@@ -148,9 +148,17 @@ func (v *visualization) describeInternalMsg(msg *tlb.InternalMessage, info lib.M
 	if exitCode != nil {
 		description += ", " + *exitCode
 	}
-	description += fmt.Sprintf(", %s{%s}", info.Name(), replaceAddresses(v.Actors, info.Body().Compact()))
+	description += fmt.Sprintf(", %s{%s}", info.Name(), replaceAddresses(v.Actors, compactBody(info)))
 	return fmt.Sprintf("%s --> %s",
 		description, v.describeAddr(msg.DstAddr))
+}
+
+func compactBody(info lib.MessageInfo) string {
+	body, err := info.Body().Compact()
+	if err != nil {
+		return fmt.Sprintf("<body render error: %v>", err)
+	}
+	return body
 }
 
 func replaceAddresses(addressMap map[string]string, text string) string {

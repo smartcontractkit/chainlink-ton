@@ -30,8 +30,8 @@ type MessageInfo interface {
 // - Compact is a single-line representation.
 // - Describe is a pretty-printed, multi-line representation.
 type BodyInfo interface {
-	Compact() string
-	Describe() string
+	Compact() (string, error)
+	Describe() (string, error)
 }
 
 type ContractDecoder interface {
@@ -42,20 +42,11 @@ type ContractDecoder interface {
 	ExitCodeInfo(exitCode tvm.ExitCode) (string, error)
 }
 
-func NewMessageInfo(name string, msg any) (MessageInfo, error) {
-	short, err := json.Marshal(msg)
-	if err != nil {
-		return nil, err
-	}
-	long, err := json.MarshalIndent(msg, "", "  ")
-	if err != nil {
-		return nil, err
-	}
+func NewMessageInfo(name string, msg any) MessageInfo {
 	return messageInfo{
 		name:  name,
-		short: string(short),
-		long:  string(long),
-	}, nil
+		value: msg,
+	}
 }
 
 // NewMessageInfoFromCell decodes a cell. tlbs decides whether this contract
@@ -63,6 +54,9 @@ func NewMessageInfo(name string, msg any) (MessageInfo, error) {
 func NewMessageInfoFromCell(t tvm.FullyQualifiedName, msg *cell.Cell, tlbs tvm.TLBMap, tlbsCtx tvm.TLBMap) (MessageInfo, error) {
 	if !codec.IsKnownOpcode(msg, tlbs) {
 		return nil, codec.ErrUnknownMessage
+	}
+	if err := codec.CheckExpandedCellBudget(msg); err != nil {
+		return nil, fmt.Errorf("message body exceeds decode budget: %w", err)
 	}
 
 	maps := []tvm.TLBMap{tlbs}
@@ -79,14 +73,12 @@ func NewMessageInfoFromCell(t tvm.FullyQualifiedName, msg *cell.Cell, tlbs tvm.T
 	}
 
 	name := fmt.Sprintf("%s:%s", t, typeName)
-	// Marshal the final normalized map[string]any as JSON string
-	return NewMessageInfo(name, norm)
+	return NewMessageInfo(name, norm), nil
 }
 
 type messageInfo struct {
 	name  string
-	short string
-	long  string
+	value any
 }
 
 // Body implements lib.MessageInfo.
@@ -99,12 +91,20 @@ func (m messageInfo) Name() string {
 	return m.name
 }
 
-func (m messageInfo) Compact() string {
-	return m.short
+func (m messageInfo) Compact() (string, error) {
+	b, err := json.Marshal(m.value)
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
 }
 
-func (m messageInfo) Describe() string {
-	return m.long
+func (m messageInfo) Describe() (string, error) {
+	b, err := json.MarshalIndent(m.value, "", "  ")
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
 }
 
 type Wrapper struct {

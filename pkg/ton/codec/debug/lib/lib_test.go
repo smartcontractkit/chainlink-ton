@@ -33,7 +33,9 @@ func TestNewMessageInfoFromCellUsesContextTLBs(t *testing.T) {
 	info, err := NewMessageInfoFromCell("test", root, contract, context)
 	require.NoError(t, err)
 	require.Equal(t, "test:ctxRoot", info.Name())
-	require.Contains(t, info.Body().Compact(), `"Val":42`)
+	compact, err := info.Body().Compact()
+	require.NoError(t, err)
+	require.Contains(t, compact, `"Val":42`)
 }
 
 func TestNewMessageInfoFromCellRequiresContractOwnership(t *testing.T) {
@@ -67,5 +69,17 @@ func TestNewMessageInfoFromCellFallsBackToContextMap(t *testing.T) {
 	info, err := NewMessageInfoFromCell("test", c, contract, context)
 	require.NoError(t, err)
 	require.Equal(t, "test:dupVal", info.Name())
-	require.Contains(t, info.Body().Compact(), `"Val":42`)
+	compact, err := info.Body().Compact()
+	require.NoError(t, err)
+	require.Contains(t, compact, `"Val":42`)
+}
+
+func TestMessageInfoReturnsRenderErrors(t *testing.T) {
+	info := NewMessageInfo("bad", make(chan int))
+
+	_, err := info.Body().Compact()
+	require.Error(t, err)
+
+	_, err = info.Body().Describe()
+	require.Error(t, err)
 }
