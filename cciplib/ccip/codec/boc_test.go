@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/xssnick/tonutils-go/tvm/cell"
 
-	"github.com/smartcontractkit/chainlink-ton/cciplib/ccip/bindings/common"
+	"github.com/smartcontractkit/chainlink-ton/cciplib/ton/tvm"
 )
 
 func sharedRefDAG() *cell.Cell {
@@ -23,12 +23,12 @@ func TestFromBOCRejectsExpandedTreeBudget(t *testing.T) {
 	// would materialize millions of nodes; the decode budget rejects it.
 	_, err := fromBOC(sharedRefDAG().ToBOC())
 	require.Error(t, err)
-	require.ErrorIs(t, err, common.ErrDecodeBudget)
+	require.ErrorIs(t, err, tvm.ErrExpandedCellLimit)
 	require.Contains(t, err.Error(), "exceeds decode limits")
 }
 
 func TestFromBOCAcceptsExplicitLimits(t *testing.T) {
 	// The same TVM-valid DAG is accepted when the caller raises the budget.
-	_, err := fromBOC(sharedRefDAG().ToBOC(), common.DecodeLimits{MaxCells: 1 << 22})
+	_, err := fromBOC(sharedRefDAG().ToBOC(), tvm.ExpandedCellBudget{MaxCells: 1 << 22})
 	require.NoError(t, err)
 }

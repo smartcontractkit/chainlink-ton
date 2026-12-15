@@ -7,6 +7,7 @@ import (
 	"github.com/xssnick/tonutils-go/tvm/cell"
 
 	"github.com/smartcontractkit/chainlink-ton/cciplib/ccip/bindings/common"
+	"github.com/smartcontractkit/chainlink-ton/cciplib/ton/tvm"
 )
 
 // fromBOC parses a BOC whose cells must all be ordinary and whose expanded tree
@@ -16,27 +17,29 @@ import (
 // in the tree would have its descriptor read as payload, while a shared-cell DAG
 // could expand to an arbitrarily large tree.
 //
-// Callers may pass explicit limits; the default is common.DefaultDecodeLimits.
+// Callers may pass explicit limits; otherwise tvm's default budget applies.
 // Exceeding a limit is a decode-policy failure, not a claim that the BOC is
 // invalid on TVM.
 //
 // Framing-malformed bytes (truncated header, zero roots) are rejected by
 // cell.FromBOC itself.
-func fromBOC(data []byte, limits ...common.DecodeLimits) (*cell.Cell, error) {
+func fromBOC(data []byte, limits ...tvm.ExpandedCellBudget) (*cell.Cell, error) {
 	c, err := cell.FromBOC(data)
 	if err != nil {
 		return nil, err
 	}
 
-	l := common.DefaultDecodeLimits
+	var decodeErr error
 	if len(limits) > 0 {
-		l = limits[0]
+		decodeErr = common.CheckDecodableTreeWithLimits(c, limits[0])
+	} else {
+		decodeErr = common.CheckDecodableTree(c)
 	}
-	if err := common.CheckDecodableTreeWithLimits(c, l); err != nil {
-		if errors.Is(err, common.ErrDecodeBudget) || errors.Is(err, common.ErrDecodeDepth) {
-			return nil, fmt.Errorf("BOC exceeds decode limits: %w", err)
+	if decodeErr != nil {
+		if errors.Is(decodeErr, tvm.ErrExpandedCellLimit) {
+			return nil, fmt.Errorf("BOC exceeds decode limits: %w", decodeErr)
 		}
-		return nil, fmt.Errorf("invalid BOC: %w", err)
+		return nil, fmt.Errorf("invalid BOC: %w", decodeErr)
 	}
 	return c, nil
 }

@@ -41,21 +41,6 @@ const (
 	MaxCellChainBytes = MaxCellChainDepth * MaxCellDataBytes // 65,024 bytes
 )
 
-// TVM per-message limits, used to bound the expanded (non-deduplicated) tree a
-// decoder may materialize from a BOC.
-const (
-	maxMsgCells = 1 << 13 // 8192 cells
-
-	// maxExpandedTreeCells leaves headroom above the TVM limit for legitimate
-	// hash-deduplicated cells, while rejecting shared-cell DAGs that would
-	// otherwise expand to orders of magnitude more nodes.
-	maxExpandedTreeCells = 4 * maxMsgCells
-
-	// maxCellDepth matches tonutils' BOC cell depth limit. It is a defensive
-	// bound for callers that pass cells built outside FromBOC.
-	maxCellDepth = 1024
-)
-
 // AddressWrap is a simple wrapper around address.Address for TLB serialization. Needed for common.SnakedCell[] of addresses.
 type AddressWrap struct {
 	Val *address.Address `tlb:"addr"`
@@ -252,12 +237,12 @@ func unpackArrayWithRefChaining[T any](root *cell.Cell) ([]T, error) {
 			if err != nil {
 				return nil, fmt.Errorf("failed to unpack array, at ref index %d: %w", i, err)
 			}
-			if err = checkOrdinaryCell(ref); err != nil {
-				return nil, fmt.Errorf("failed to unpack array, at ref index %d: %w", i, err)
-			}
 			if length == 4 && i == 3 { // chaining happens only when there are 4 refs, at index 3
 				curr = ref
 				break // move to next cell, do not decode this ref
+			}
+			if err = checkOrdinaryCell(ref); err != nil {
+				return nil, fmt.Errorf("failed to unpack array, at ref index %d: %w", i, err)
 			}
 			var v T
 			if err := tlb.Parse(&v, ref); err != nil {
@@ -356,94 +341,30 @@ func checkOrdinaryCell(c *cell.Cell) error {
 	return nil
 }
 
-// DecodeLimits bounds the expanded tree a decoder may materialize. A zero field
-// disables that bound.
-type DecodeLimits struct {
-	MaxCells int
-	MaxDepth int
-}
-
-// DefaultDecodeLimits leaves headroom above the TVM per-message limit for
-// legitimate hash-deduplicated cells, while rejecting shared-cell DAGs that
-// would otherwise expand to orders of magnitude more nodes.
-var DefaultDecodeLimits = DecodeLimits{
-	MaxCells: maxExpandedTreeCells,
-	MaxDepth: maxCellDepth,
-}
-
-var (
-	// ErrDecodeBudget reports that expanding the tree would exceed the cell
-	// budget. The input is a valid TVM cell; its decoded value is too large.
-	ErrDecodeBudget = errors.New("decoded tree exceeds budget")
-	// ErrDecodeDepth reports that a reference path is deeper than the limit.
-	ErrDecodeDepth = errors.New("cell depth exceeds maximum")
-)
-
 // CheckDecodableTree reports whether a schema-aware decoder may safely expand
 // the tree rooted at c: every cell must be ordinary and the expanded tree —
-// counting a shared cell once per reference path — must fit DefaultDecodeLimits.
-// A BOC is a DAG, so a small input can otherwise materialize an arbitrarily
-// large tree.
+// counting a shared cell once per reference path — must fit tvm's default
+// budget. A BOC is a DAG, so a small input can otherwise materialize an
+// arbitrarily large tree.
 //
 // Special cells are rejected at the BOC root too, but that check alone is not
 // enough: TVM resolves library references at CTOS and treats the merkle/pruned
 // wrappers transparently, whereas tonutils-go copies their descriptors verbatim
 // and generic TL-B decoding then reads those descriptor bits as payload.
 //
-// Because a cell's own type is only visible once it is reached, validation has
-// to visit every reference on every path a decoder may take — fields a schema
-// never reads included.
+// Because a cell's own type is only visible once it is reached, validation must
+// visit every reachable cell, including fields a schema never reads.
 //
 // MaxDepth is a defensive check: tonutils already caps BOC depth at 1024, but
 // callers may pass cells built outside FromBOC.
 func CheckDecodableTree(c *cell.Cell) error {
-	return CheckDecodableTreeWithLimits(c, DefaultDecodeLimits)
+	return tvm.WalkExpandedCells(c, checkOrdinaryCell)
 }
 
 // CheckDecodableTreeWithLimits is CheckDecodableTree with explicit limits. A
-// zero field disables that bound.
-func CheckDecodableTreeWithLimits(c *cell.Cell, limits DecodeLimits) error {
-	_, err := expandedCellCount(c, make(map[*cell.Cell]int), limits, 0)
-	return err
-}
-
-// expandedCellCount returns the number of cells a schema-aware decoder would
-// visit if it expanded every reference path, counting a shared cell once per
-// reference. Per-cell counts are memoized, so the DAG is walked only once.
-// c.Depth() is checked on every path, including memo hits, so a shared subtree
-// reached through a longer path still counts against MaxDepth.
-func expandedCellCount(c *cell.Cell, memo map[*cell.Cell]int, limits DecodeLimits, depth int) (int, error) {
-	if c == nil {
-		return 0, nil
-	}
-	if err := checkOrdinaryCell(c); err != nil {
-		return 0, err
-	}
-	pathDepth := depth + int(c.Depth())
-	if limits.MaxDepth > 0 && pathDepth > limits.MaxDepth {
-		return 0, fmt.Errorf("%w: depth %d (max %d)", ErrDecodeDepth, pathDepth, limits.MaxDepth)
-	}
-	if n, ok := memo[c]; ok {
-		return n, nil
-	}
-
-	n := 1
-	for i := uint(0); i < c.RefsNum(); i++ {
-		ref, err := c.PeekRef(int(i))
-		if err != nil {
-			return 0, fmt.Errorf("failed to peek ref %d: %w", i, err)
-		}
-		child, err := expandedCellCount(ref, memo, limits, depth+1)
-		if err != nil {
-			return 0, err
-		}
-		n += child
-		if limits.MaxCells > 0 && n > limits.MaxCells {
-			return 0, fmt.Errorf("%w: expanded cells exceed %d", ErrDecodeBudget, limits.MaxCells)
-		}
-	}
-	memo[c] = n
-	return n, nil
+// zero field uses the corresponding tvm default.
+func CheckDecodableTreeWithLimits(c *cell.Cell, limits tvm.ExpandedCellBudget) error {
+	return tvm.WalkExpandedCells(c, checkOrdinaryCell, limits)
 }
 
 // CellTypeName renders a [cell.Type] for error messages

@@ -380,6 +380,9 @@ func TestPreparedFastFinalityConsumed_WireFormat(t *testing.T) {
 	}
 }
 
+// Round-trip tests pass with either "maybe ^" or "^" because encode and decode
+// use the same layout. Pin the on-chain layout explicitly: Tolk's
+// TokenPool_ReleaseOrMint stores delivery as Cell<...> with no presence bit.
 func TestReleaseOrMintDeliveryIsRequiredRef(t *testing.T) {
 	field, ok := reflect.TypeOf(ReleaseOrMint{}).FieldByName("Delivery")
 	require.True(t, ok)

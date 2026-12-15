@@ -55,7 +55,7 @@ func NewMessageInfoFromCell(t tvm.FullyQualifiedName, msg *cell.Cell, tlbs tvm.T
 	if !codec.IsKnownOpcode(msg, tlbs) {
 		return nil, codec.ErrUnknownMessage
 	}
-	if err := codec.CheckExpandedCellBudget(msg); err != nil {
+	if err := tvm.CheckExpandedCellBudget(msg); err != nil {
 		return nil, fmt.Errorf("message body exceeds decode budget: %w", err)
 	}
 

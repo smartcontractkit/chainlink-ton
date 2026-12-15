@@ -80,18 +80,24 @@ func TestCellRejectsPointerTypes(t *testing.T) {
 	require.Contains(t, err.Error(), "must be a value type, not a pointer type")
 }
 
-func TestToCellNamedAndBuiltinIntegers(t *testing.T) {
-	type namedUint64 uint64
+func TestToCellIntegerKinds(t *testing.T) {
 	type namedUint8 uint8
+	type namedUint64 uint64
+	type namedInt16 int16
 
 	tests := []struct {
-		name string
-		v    any
+		name   string
+		v      any
+		bits   uint
+		uvalue uint64
+		ivalue int64
+		signed bool
 	}{
-		{"uint", uint(42)},
-		{"int", int(-42)},
-		{"named uint64", namedUint64(42)},
-		{"named uint8", namedUint8(42)},
+		{"uint", uint(42), 64, 42, 0, false},
+		{"int", int(-42), 64, 0, -42, true},
+		{"named uint8", namedUint8(42), 8, 42, 0, false},
+		{"named uint64", namedUint64(42), 64, 42, 0, false},
+		{"named int16", namedInt16(-42), 16, 0, -42, true},
 	}
 
 	for _, tt := range tests {
@@ -100,7 +106,19 @@ func TestToCellNamedAndBuiltinIntegers(t *testing.T) {
 			var err error
 			require.NotPanics(t, func() { c, err = ToCell(tt.v) })
 			require.NoError(t, err)
-			require.NotNil(t, c)
+			require.Equal(t, tt.bits, c.BitsSize())
+
+			s, err := c.BeginParse()
+			require.NoError(t, err)
+			if tt.signed {
+				got, err := s.LoadInt(tt.bits)
+				require.NoError(t, err)
+				require.Equal(t, tt.ivalue, got)
+				return
+			}
+			got, err := s.LoadUInt(tt.bits)
+			require.NoError(t, err)
+			require.Equal(t, tt.uvalue, got)
 		})
 	}
 

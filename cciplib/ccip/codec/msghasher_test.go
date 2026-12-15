@@ -576,6 +576,14 @@ func TestMessageHasherV1_AddressLengthValidation(t *testing.T) {
 
 	hasher := NewMessageHasherV1(logger.Test(t), edc)
 
+	t.Run("sender at the cross-chain address limit", func(t *testing.T) {
+		msg := randomTONMessage(t, 5009297550715157269)
+		msg.Sender = ccipocr3.UnknownAddress(make([]byte, 64))
+
+		_, err := hasher.Hash(ctx, msg)
+		require.NoError(t, err)
+	})
+
 	t.Run("sender longer than the cross-chain address limit", func(t *testing.T) {
 		msg := randomTONMessage(t, 5009297550715157269)
 		msg.Sender = ccipocr3.UnknownAddress(make([]byte, 65))
@@ -586,9 +594,29 @@ func TestMessageHasherV1_AddressLengthValidation(t *testing.T) {
 		assert.Contains(t, err.Error(), "pack sender address")
 	})
 
+	t.Run("sender that no longer fits one cell", func(t *testing.T) {
+		msg := randomTONMessage(t, 5009297550715157269)
+		msg.Sender = ccipocr3.UnknownAddress(make([]byte, 128))
+
+		var err error
+		require.NotPanics(t, func() { _, err = hasher.Hash(ctx, msg) })
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "pack sender address")
+	})
+
 	t.Run("onramp longer than the cross-chain address limit", func(t *testing.T) {
 		msg := randomTONMessage(t, 5009297550715157269)
 		msg.Header.OnRamp = ccipocr3.UnknownAddress(make([]byte, 65))
+
+		var err error
+		require.NotPanics(t, func() { _, err = hasher.Hash(ctx, msg) })
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "pack onramp address")
+	})
+
+	t.Run("onramp that no longer fits one cell", func(t *testing.T) {
+		msg := randomTONMessage(t, 5009297550715157269)
+		msg.Header.OnRamp = ccipocr3.UnknownAddress(make([]byte, 128))
 
 		var err error
 		require.NotPanics(t, func() { _, err = hasher.Hash(ctx, msg) })
