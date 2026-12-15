@@ -12,12 +12,11 @@ import (
 func TestCellToStructResolverSkipsNonMessages(t *testing.T) {
 	r := NewCellToStructResolver(nil)
 
-	v, err := r.Resolve(nil)
-	require.NoError(t, err)
-	require.Nil(t, v)
+	_, err := r.Resolve(nil)
+	var nonFatal codec.NonFatalResolverError
+	require.ErrorAs(t, err, &nonFatal)
 
 	short := cell.BeginCell().MustStoreUInt(0xaa, 8).EndCell()
 	_, err = r.Resolve(short)
-	var nonFatal codec.NonFatalResolverError
 	require.ErrorAs(t, err, &nonFatal)
 }

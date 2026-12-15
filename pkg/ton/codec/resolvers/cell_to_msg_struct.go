@@ -23,8 +23,10 @@ func NewCellToStructResolver(tlbMap tvm.TLBMap) codec.Resolver[*cell.Cell, any] 
 
 // Decode cell to struct using loaded TLB registry
 func (r *cellToStructResolver) Resolve(input *cell.Cell) (any, error) {
+	// A nil cell is an absent optional value, not a decodable message. Skip this
+	// resolver non-fatally so the value is left untouched instead of aborting.
 	if input == nil {
-		return nil, nil
+		return nil, codec.NewNonFatalResolverError(errors.New("nil cell"))
 	}
 
 	structVal, err := codec.DecodeTLBCellToAny(input, r.TLBMap)
