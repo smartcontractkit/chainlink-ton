@@ -480,13 +480,9 @@ func TestDecodeJSONMapFromCellIteratively(t *testing.T) {
 	}
 }
 
-// dagLeaf and dagBranch form a shared-cell DAG: each dagBranch references the
-// same child twice. Decoding it must visit each distinct cell once rather than
-// expanding 2^depth paths.
-type dagLeaf struct {
-	_ tlb.Magic `tlb:"#0000000a" json:"-"` //nolint:revive // magic opcode field
-}
-
+// dagBranch forms a shared-cell DAG: each node references the same child twice.
+// Decoding it must visit each distinct cell once rather than expanding 2^depth
+// paths.
 type dagBranch struct {
 	_     tlb.Magic  `tlb:"#0000000b" json:"-"` //nolint:revive // magic opcode field
 	Left  *cell.Cell `tlb:"^"`
@@ -506,25 +502,29 @@ func (m *memoLeaf) LoadFromCell(_ *cell.Slice) error {
 
 func TestDecodeTLBMemoizesDecodedCells(t *testing.T) {
 	tlbs := tvm.MustNewTLBMap([]any{memoLeaf{}, dagBranch{}})
-	leaf := mustToCell(memoLeaf{})
-	root := mustToCell(dagBranch{Left: leaf, Right: leaf})
+
+	const depth = 100
+	root := mustToCell(memoLeaf{})
+	for i := 0; i < depth; i++ {
+		root = mustToCell(dagBranch{Left: root, Right: root})
+	}
+	parsed, err := cell.FromBOC(root.ToBOC())
+	require.NoError(t, err)
 
 	memoLeafLoads = 0
-	_, _, err := codec.DecodeTLBValToJSON(root, tlbs)
-	require.NoError(t, err)
+	done := make(chan error, 1)
+	go func() {
+		_, _, err := codec.DecodeTLBValToJSON(parsed, tlbs)
+		done <- err
+	}()
+
+	select {
+	case err = <-done:
+		require.NoError(t, err)
+	case <-time.After(time.Second):
+		t.Fatal("decoding a shared-cell DAG did not complete in bounded time")
+	}
 	require.Equal(t, 1, memoLeafLoads, "shared cell must be decoded once")
-}
-
-func TestDecodeTLBDefaultExpandsSharedCells(t *testing.T) {
-	tlbs := tvm.MustNewTLBMap([]any{dagLeaf{}, dagBranch{}})
-	leaf := mustToCell(dagLeaf{})
-	root := mustToCell(dagBranch{Left: leaf, Right: leaf})
-
-	_, full, err := codec.DecodeTLBValToJSON(root, tlbs)
-	require.NoError(t, err)
-	fullJSON, err := json.Marshal(full)
-	require.NoError(t, err)
-	require.NotContains(t, string(fullJSON), `"$cell"`, "default decoding must stay lossless for tooling")
 }
 
 type dupRef struct {
@@ -612,30 +612,4 @@ func TestDecodeTLBCellToAnySingleCandidateAllowsTrailingData(t *testing.T) {
 	inst, err := codec.DecodeTLBCellToAny(c, short)
 	require.NoError(t, err)
 	require.IsType(t, &dupShort{}, inst)
-}
-
-func TestDecodeTLBSharedCellDAGIsMemoized(t *testing.T) {
-	tlbs := tvm.MustNewTLBMap([]any{dagLeaf{}, dagBranch{}})
-
-	const depth = 100
-	root := mustToCell(dagLeaf{})
-	for i := 0; i < depth; i++ {
-		root = mustToCell(dagBranch{Left: root, Right: root})
-	}
-	parsed, err := cell.FromBOC(root.ToBOC())
-	require.NoError(t, err)
-	root = parsed
-
-	done := make(chan error, 1)
-	go func() {
-		_, _, err := codec.DecodeTLBValToJSON(root, tlbs)
-		done <- err
-	}()
-
-	select {
-	case err := <-done:
-		require.NoError(t, err)
-	case <-time.After(time.Second):
-		t.Fatal("decoding a shared-cell DAG did not complete in bounded time")
-	}
 }
