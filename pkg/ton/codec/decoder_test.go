@@ -87,7 +87,7 @@ var testMCMSExecuteCell = mustToCell(mcms.Execute{
 						QueryID:           0,
 						JettonAmount:      tlb.MustFromTON("0.02"),
 						TransferRecipient: address.MustParseAddr("EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8"),
-						// CustomPayload:    tvm.EmptyCell, // default for *cell.Cell
+						// CustomPayload is nil by default.
 						ForwardPayload:   mustToCell(Foo{Any: mustToCell(Baz{Val: address.MustParseAddr("EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8")})}),
 						ForwardTonAmount: tlb.MustFromTON("0.01"),
 					}),
@@ -202,7 +202,7 @@ func TestDecodeJSONMapFromCell(t *testing.T) {
 				QueryID:           0,
 				JettonAmount:      tlb.MustFromTON("0.02"),
 				TransferRecipient: address.MustParseAddr("EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8"),
-				// CustomPayload:    tvm.EmptyCell, // default for *cell.Cell
+				// CustomPayload is nil by default.
 				ForwardPayload:   mustToCell(Foo{Any: mustToCell(Baz{Val: address.MustParseAddr("EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8")})}),
 				ForwardTonAmount: tlb.MustFromTON("0.01"),
 			}),
