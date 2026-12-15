@@ -3,6 +3,7 @@ import { internal, SendMessageResult } from '@ton/sandbox'
 import { beginCell, Cell, toNano } from '@ton/core'
 
 import * as mcms from '../../testing/helpers/mcms/MCMS'
+import { merkleProof } from '../../testing/helpers/mcms/utils'
 import { MCMS_BounceHandled } from '@chainlink/ton-mcms-contracts/bindings/MCMS'
 
 import { MCMSBaseSetRootAndExecuteTestSetup, MCMSTestCode } from './ManyChainMultiSigBaseTest'
@@ -612,6 +613,103 @@ describe('MCMS - ManyChainMultiSigExecuteTest', () => {
 
   it('retries a late bounce from the current op without an override root', async () => {
     await assertLateAttributableBounceRetries(false)
+  })
+
+  it('stales a root signed with the pre-bounce opCount after a late rollback', async () => {
+    // Install a one-op root (override is only needed to replace the snapshot's 7-op root).
+    // After op 0 executes, opCount == postOpCount == 1, so it is the tail op.
+    baseTest.testOps = baseTest.createTestOps(1, false)
+    await baseTest.setInitialRoot(baseTest.createTestRootMetadata(0n, 1n, true))
+    await baseTest.executeOperationsUpTo(1)
+    expect(await baseTest.bind.mcms.getOpCount()).toEqual(1n)
+
+    const pending = await baseTest.bind.mcms.getOpPendingInfo()
+    expect(pending.opPendingReceiver).not.toBeNull()
+
+    // Past validAfter, sign the next root with preOpCount = 1, as tooling would after
+    // observing opCount == 1.
+    baseTest.warpTime(1)
+    const signers = baseTest.testSigners.map((s) => s.keyPair)
+    const nextMeta = baseTest.createTestRootMetadata(1n, 3n, false)
+    const nextOps = baseTest.createTestOps(2, false, 1)
+    const [nextSetRoot] = merkleProof.build(
+      signers,
+      MCMSBaseSetRootAndExecuteTestSetup.TEST_VALID_UNTIL,
+      nextMeta,
+      nextOps,
+    )
+
+    // The late-but-attributable bounce rolls opCount back to 0.
+    const bounce = await baseTest.blockchain.sendMessage(
+      internal({
+        from: baseTest.bind.counter.address,
+        to: baseTest.bind.mcms.address,
+        value: toNano('0.1'),
+        bounced: true,
+        body: buildRichBounce(baseTest.testOps[0].data, pending.opPendingExecutionLt + 1n),
+      }),
+    )
+    expect(bounce.transactions).toHaveTransaction({
+      from: baseTest.bind.counter.address,
+      to: baseTest.bind.mcms.address,
+      success: true,
+    })
+    const event = getBounceHandled(bounce)
+    expect(event.matchesPendingOp).toBe(true)
+    expect(event.rootExpired).toBe(false)
+    expect(await baseTest.bind.mcms.getOpCount()).toEqual(0n)
+
+    // The already-signed non-override root is stale.
+    const rejected = await baseTest.bind.mcms.sendInternal(
+      baseTest.acc.deployer.getSender(),
+      toNano('0.05'),
+      mcms.builder.message.in.setRoot.encode(nextSetRoot).asCell(),
+    )
+    expect(rejected.transactions).toHaveTransaction({
+      from: baseTest.acc.deployer.address,
+      to: baseTest.bind.mcms.address,
+      success: false,
+      exitCode: mcms.Error.PendingOps,
+    })
+
+    // Override skips PendingOps but still requires preOpCount == opCount.
+    const [overrideSetRoot] = merkleProof.build(
+      signers,
+      MCMSBaseSetRootAndExecuteTestSetup.TEST_VALID_UNTIL,
+      baseTest.createTestRootMetadata(1n, 3n, true),
+      nextOps,
+    )
+    const rejectedOverride = await baseTest.bind.mcms.sendInternal(
+      baseTest.acc.deployer.getSender(),
+      toNano('0.05'),
+      mcms.builder.message.in.setRoot.encode(overrideSetRoot).asCell(),
+    )
+    expect(rejectedOverride.transactions).toHaveTransaction({
+      from: baseTest.acc.deployer.address,
+      to: baseTest.bind.mcms.address,
+      success: false,
+      exitCode: mcms.Error.WrongPreOpCount,
+    })
+
+    // Recovery: an override root with preOpCount equal to the rolled-back opCount (0) is accepted.
+    const recoveryOps = baseTest.createTestOps(3, false, 0)
+    const [recoverySetRoot] = merkleProof.build(
+      signers,
+      MCMSBaseSetRootAndExecuteTestSetup.TEST_VALID_UNTIL,
+      baseTest.createTestRootMetadata(0n, 3n, true),
+      recoveryOps,
+    )
+    const recovered = await baseTest.bind.mcms.sendInternal(
+      baseTest.acc.deployer.getSender(),
+      toNano('0.05'),
+      mcms.builder.message.in.setRoot.encode(recoverySetRoot).asCell(),
+    )
+    expect(recovered.transactions).toHaveTransaction({
+      from: baseTest.acc.deployer.address,
+      to: baseTest.bind.mcms.address,
+      success: true,
+    })
+    expect(await baseTest.bind.mcms.getOpCount()).toEqual(0n)
   })
 
   function getBounceHandled(result: SendMessageResult) {

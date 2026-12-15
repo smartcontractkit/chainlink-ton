@@ -1948,7 +1948,9 @@ fun onBouncedMessage(in: InMessageBounced) {
 
     // A bounce belongs to the pending op iff it comes from that op's receiver and was
     // sent after it executed. This is independent of `validAfter`, so a late bounce is
-    // still retryable (the failed op's nonce is not consumed).
+    // still retryable (the failed op's nonce is not consumed). It can therefore move
+    // opCount back after validAfter until the next setRoot, so off-chain tooling must
+    // re-read opCount immediately before signing a new root.
     val matchesPendingOp = true
         && opPendingInfo.opPendingReceiver != null
         && opPendingInfo.opPendingReceiver == in.senderAddress
