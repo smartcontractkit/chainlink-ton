@@ -10,7 +10,10 @@ import (
 	"github.com/smartcontractkit/chainlink-ton/pkg/ton/codec"
 )
 
-var _ codec.Resolver[*cell.Cell, any] = (*cellToStructResolver)(nil)
+var (
+	_ codec.Resolver[*cell.Cell, any]   = (*cellToStructResolver)(nil)
+	_ codec.ResolverChecker[*cell.Cell] = (*cellToStructResolver)(nil)
+)
 
 // cellToStructResolver resolves a cell to a structured map (expansion)
 type cellToStructResolver struct {
@@ -21,14 +24,13 @@ func NewCellToStructResolver(tlbMap tvm.TLBMap) codec.Resolver[*cell.Cell, any] 
 	return &cellToStructResolver{TLBMap: tlbMap}
 }
 
+// CanResolve rejects nil cells: an absent optional field is not a message to decode.
+func (r *cellToStructResolver) CanResolve(input *cell.Cell) bool {
+	return input != nil
+}
+
 // Decode cell to struct using loaded TLB registry
 func (r *cellToStructResolver) Resolve(input *cell.Cell) (any, error) {
-	// A nil cell is an absent optional value, not a decodable message. Skip this
-	// resolver non-fatally so the value is left untouched instead of aborting.
-	if input == nil {
-		return nil, codec.NewNonFatalResolverError(errors.New("nil cell"))
-	}
-
 	structVal, err := codec.DecodeTLBCellToAny(input, r.TLBMap)
 	if err != nil {
 		if errors.Is(err, codec.ErrUnknownMessage) {

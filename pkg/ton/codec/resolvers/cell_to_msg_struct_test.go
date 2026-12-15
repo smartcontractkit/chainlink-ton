@@ -12,11 +12,16 @@ import (
 func TestCellToStructResolverSkipsNonMessages(t *testing.T) {
 	r := NewCellToStructResolver(nil)
 
+	checker, ok := r.(codec.ResolverChecker[*cell.Cell])
+	require.True(t, ok)
+	require.False(t, checker.CanResolve(nil))
+
 	_, err := r.Resolve(nil)
-	var nonFatal codec.NonFatalResolverError
-	require.ErrorAs(t, err, &nonFatal)
+	require.Error(t, err, "nil is not a decodable cell")
 
 	short := cell.BeginCell().MustStoreUInt(0xaa, 8).EndCell()
+	require.True(t, checker.CanResolve(short))
 	_, err = r.Resolve(short)
+	var nonFatal codec.NonFatalResolverError
 	require.ErrorAs(t, err, &nonFatal)
 }
