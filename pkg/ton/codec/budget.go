@@ -7,26 +7,45 @@ import (
 	"github.com/xssnick/tonutils-go/tvm/cell"
 )
 
-// DefaultMaxExpandedCells is four times the TON per-message cell limit. A
-// linear message stays comfortably below it; a shared-cell DAG does not.
-const DefaultMaxExpandedCells = 4 * (1 << 13)
-
-const maxCellTreeDepth = 1024
+const (
+	// DefaultMaxExpandedCells is four times the TON per-message cell limit. A
+	// linear message stays comfortably below it; a shared-cell DAG does not.
+	DefaultMaxExpandedCells = 4 * (1 << 13)
+	// DefaultMaxExpandedCellDepth is the TON cell tree depth limit.
+	DefaultMaxExpandedCellDepth = 1024
+)
 
 // ErrExpandedCellLimit reports that a cell graph expands beyond the decoding
 // budget when its references are followed as a tree.
 var ErrExpandedCellLimit = errors.New("expanded cell tree exceeds budget")
 
-// CheckExpandedCellBudget reports whether c expands to more than maxCells cells
-// when references are counted once per path. A BOC is a DAG, so a small input
-// can otherwise expand to an exponentially large tree.
-//
-// maxCells is optional and defaults to DefaultMaxExpandedCells. Only the first
-// value is used; omitted or non-positive values use the default.
-func CheckExpandedCellBudget(c *cell.Cell, maxCells ...int) error {
-	limit := DefaultMaxExpandedCells
-	if len(maxCells) > 0 && maxCells[0] > 0 {
-		limit = maxCells[0]
+// ExpandedCellBudget bounds the expanded tree a decoder may materialize.
+// Zero fields use the corresponding default.
+type ExpandedCellBudget struct {
+	MaxCells int
+	MaxDepth int
+}
+
+// DefaultExpandedCellBudget is used when CheckExpandedCellBudget is called
+// without an explicit budget.
+var DefaultExpandedCellBudget = ExpandedCellBudget{
+	MaxCells: DefaultMaxExpandedCells,
+	MaxDepth: DefaultMaxExpandedCellDepth,
+}
+
+// CheckExpandedCellBudget reports whether c expands to more than budget.MaxCells
+// cells or budget.MaxDepth references when references are counted once per path.
+// A BOC is a DAG, so a small input can otherwise expand to an exponentially
+// large tree.
+func CheckExpandedCellBudget(c *cell.Cell, budget ...ExpandedCellBudget) error {
+	b := DefaultExpandedCellBudget
+	if len(budget) > 0 {
+		if budget[0].MaxCells > 0 {
+			b.MaxCells = budget[0].MaxCells
+		}
+		if budget[0].MaxDepth > 0 {
+			b.MaxDepth = budget[0].MaxDepth
+		}
 	}
 
 	memo := make(map[*cell.Cell]int)
@@ -35,8 +54,8 @@ func CheckExpandedCellBudget(c *cell.Cell, maxCells ...int) error {
 		if c == nil {
 			return 0, nil
 		}
-		if depth > maxCellTreeDepth {
-			return 0, fmt.Errorf("%w: depth exceeds %d", ErrExpandedCellLimit, maxCellTreeDepth)
+		if depth > b.MaxDepth {
+			return 0, fmt.Errorf("%w: depth exceeds %d", ErrExpandedCellLimit, b.MaxDepth)
 		}
 		if n, ok := memo[c]; ok {
 			return n, nil
@@ -52,8 +71,8 @@ func CheckExpandedCellBudget(c *cell.Cell, maxCells ...int) error {
 			if err != nil {
 				return 0, err
 			}
-			if child > limit-n {
-				return 0, fmt.Errorf("%w: more than %d", ErrExpandedCellLimit, limit)
+			if child > b.MaxCells-n {
+				return 0, fmt.Errorf("%w: more than %d cells", ErrExpandedCellLimit, b.MaxCells)
 			}
 			n += child
 		}

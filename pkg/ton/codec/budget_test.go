@@ -28,15 +28,15 @@ func linearChain(depth int) *cell.Cell {
 
 func TestCheckExpandedCellBudget(t *testing.T) {
 	t.Run("linear chain passes", func(t *testing.T) {
-		require.NoError(t, CheckExpandedCellBudget(linearChain(100), 1024))
+		require.NoError(t, CheckExpandedCellBudget(linearChain(100), ExpandedCellBudget{MaxCells: 1024}))
 	})
 
 	t.Run("shared DAG fails", func(t *testing.T) {
-		require.ErrorIs(t, CheckExpandedCellBudget(sharedDAG(10), 1024), ErrExpandedCellLimit)
+		require.ErrorIs(t, CheckExpandedCellBudget(sharedDAG(10), ExpandedCellBudget{MaxCells: 1024}), ErrExpandedCellLimit)
 	})
 
 	t.Run("larger budget passes", func(t *testing.T) {
-		require.NoError(t, CheckExpandedCellBudget(sharedDAG(10), 4096))
+		require.NoError(t, CheckExpandedCellBudget(sharedDAG(10), ExpandedCellBudget{MaxCells: 4096}))
 	})
 
 	t.Run("default budget rejects deep DAG", func(t *testing.T) {
@@ -45,6 +45,10 @@ func TestCheckExpandedCellBudget(t *testing.T) {
 
 	t.Run("max-depth linear passes", func(t *testing.T) {
 		require.NoError(t, CheckExpandedCellBudget(linearChain(1024)))
+	})
+
+	t.Run("depth budget fails", func(t *testing.T) {
+		require.ErrorIs(t, CheckExpandedCellBudget(linearChain(10), ExpandedCellBudget{MaxDepth: 5}), ErrExpandedCellLimit)
 	})
 
 	t.Run("nil passes", func(t *testing.T) {
