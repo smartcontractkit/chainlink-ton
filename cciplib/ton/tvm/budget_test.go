@@ -112,3 +112,13 @@ func TestWalkExpandedCellsPropagatesVisitError(t *testing.T) {
 	}, ExpandedCellBudget{MaxCells: 100})
 	require.ErrorIs(t, err, want)
 }
+
+func BenchmarkCheckExpandedCellBudget(b *testing.B) {
+	c := linearChain(1024)
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		if err := CheckExpandedCellBudget(c); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
