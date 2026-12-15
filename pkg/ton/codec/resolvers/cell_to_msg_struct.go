@@ -23,6 +23,10 @@ func NewCellToStructResolver(tlbMap tvm.TLBMap) codec.Resolver[*cell.Cell, any] 
 
 // Decode cell to struct using loaded TLB registry
 func (r *cellToStructResolver) Resolve(input *cell.Cell) (any, error) {
+	if input == nil {
+		return nil, nil
+	}
+
 	structVal, err := codec.DecodeTLBCellToAny(input, r.TLBMap)
 	if err != nil {
 		if errors.Is(err, codec.ErrUnknownMessage) {

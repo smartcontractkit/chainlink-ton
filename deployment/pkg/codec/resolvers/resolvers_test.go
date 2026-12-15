@@ -477,7 +477,7 @@ func TestResolvingSendMessagesInputs(t *testing.T) {
 														// 		"QueryID":       float64(0),
 														// 		"Amount":        "20000000",
 														// 		"Destination":   "EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8",
-														// 		"CustomPayload": "te6cckEBAgEAMwABDzmJaAAAAAAMAQBLAAAAA4AAbW63Q2k6USavDXT1yIHGz6nqGKQk7fyzwdLldq2YG1B7fNdk",
+														// 		"CustomPayload": nil,
 														// 		"ForwardPayload": map[string]any{
 														// 			"Any": map[string]any{
 														// 				"Val": "EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8",
