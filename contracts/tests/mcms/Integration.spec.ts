@@ -1015,22 +1015,22 @@ describe('MCMS - IntegrationTest', () => {
           success: true,
         })
 
-        // verify the timelock replied with Canceled(callsHash) to the veto MCMS
+        // verify the timelock replied with Cancelled(callsHash) to the veto MCMS
         expect(r1.transactions).toHaveTransaction({
           from: bind.timelock.address,
           to: bind.mcmsVeto.address,
           success: true,
-          op: rbactl.opcodes.out.Canceled,
+          op: rbactl.opcodes.out.Cancelled,
         })
 
         expect(r1.transactions).toHaveTransaction({
           from: bind.timelock.address,
           to: bind.mcmsVeto.address,
-          op: rbactl.opcodes.out.Canceled,
+          op: rbactl.opcodes.out.Cancelled,
           body(x) {
             if (!x) return false
-            const canceled = rbactl.builder.message.out.canceled.load(x.beginParse())
-            return canceled.queryId === 1 && canceled.id === callsHash
+            const cancelled = rbactl.builder.message.out.cancelled.load(x.beginParse())
+            return cancelled.queryId === 1 && cancelled.id === callsHash
           },
         })
 

@@ -1083,45 +1083,45 @@ export const Timelock_BypasserCallExecuted = {
 }
 
 /**
- > struct (0x580e80f2) Timelock_Canceled {
+ > struct (0xddfcddb2) Timelock_Cancelled {
  >     queryId: uint64
  >     id: uint256
  > }
  */
-export interface Timelock_Canceled {
-    readonly $: 'Timelock_Canceled'
+export interface Timelock_Cancelled {
+    readonly $: 'Timelock_Cancelled'
     queryId: uint64
     id: uint256
 }
 
-export const Timelock_Canceled = {
-    PREFIX: 0x580e80f2,
+export const Timelock_Cancelled = {
+    PREFIX: 0xddfcddb2,
 
     create(args: {
         queryId?: uint64
         id: uint256
-    }): Timelock_Canceled {
+    }): Timelock_Cancelled {
         return {
-            $: 'Timelock_Canceled',
+            $: 'Timelock_Cancelled',
             ...args,
             queryId: args.queryId ?? 0n
         }
     },
-    fromSlice(s: c.Slice): Timelock_Canceled {
-        loadAndCheckPrefix32(s, 0x580e80f2, 'Timelock_Canceled');
+    fromSlice(s: c.Slice): Timelock_Cancelled {
+        loadAndCheckPrefix32(s, 0xddfcddb2, 'Timelock_Cancelled');
         return {
-            $: 'Timelock_Canceled',
+            $: 'Timelock_Cancelled',
             queryId: s.loadUintBig(64),
             id: s.loadUintBig(256),
         }
     },
-    store(self: Timelock_Canceled, b: c.Builder): void {
-        b.storeUint(0x580e80f2, 32);
+    store(self: Timelock_Cancelled, b: c.Builder): void {
+        b.storeUint(0xddfcddb2, 32);
         b.storeUint(self.queryId, 64);
         b.storeUint(self.id, 256);
     },
-    toCell(self: Timelock_Canceled): c.Cell {
-        return makeCellFrom<Timelock_Canceled>(self, Timelock_Canceled.store);
+    toCell(self: Timelock_Cancelled): c.Cell {
+        return makeCellFrom<Timelock_Cancelled>(self, Timelock_Cancelled.store);
     }
 }
 
@@ -1271,7 +1271,6 @@ export const Timelock_ExecutorRoleCheckUpdated = {
  >     opTxHash: uint256
  >     errorTxHash: uint256
  >     errorCode: uint32
- >     matchesPendingOp: bool
  > }
  */
 export interface Timelock_ErrorReportSubmitted {
@@ -1281,7 +1280,6 @@ export interface Timelock_ErrorReportSubmitted {
     opTxHash: uint256
     errorTxHash: uint256
     errorCode: uint32
-    matchesPendingOp: boolean
 }
 
 export const Timelock_ErrorReportSubmitted = {
@@ -1293,7 +1291,6 @@ export const Timelock_ErrorReportSubmitted = {
         opTxHash: uint256
         errorTxHash: uint256
         errorCode: uint32
-        matchesPendingOp: boolean
     }): Timelock_ErrorReportSubmitted {
         return {
             $: 'Timelock_ErrorReportSubmitted',
@@ -1310,7 +1307,6 @@ export const Timelock_ErrorReportSubmitted = {
             opTxHash: s.loadUintBig(256),
             errorTxHash: s.loadUintBig(256),
             errorCode: s.loadUintBig(32),
-            matchesPendingOp: s.loadBoolean(),
         }
     },
     store(self: Timelock_ErrorReportSubmitted, b: c.Builder): void {
@@ -1320,7 +1316,6 @@ export const Timelock_ErrorReportSubmitted = {
         b.storeUint(self.opTxHash, 256);
         b.storeUint(self.errorTxHash, 256);
         b.storeUint(self.errorCode, 32);
-        b.storeBit(self.matchesPendingOp);
     },
     toCell(self: Timelock_ErrorReportSubmitted): c.Cell {
         return makeCellFrom<Timelock_ErrorReportSubmitted>(self, Timelock_ErrorReportSubmitted.store);
@@ -1932,6 +1927,7 @@ export class Timelock implements c.Contract {
         'Timelock_Error.ContractNotInitialized': 60610,
         'Timelock_Error.InsufficientFee': 60611,
         'Timelock_Error.UnauthorizedInitializer': 60612,
+        'Timelock_Error.OperationNotPending': 60613,
     }
 
     readonly address: c.Address

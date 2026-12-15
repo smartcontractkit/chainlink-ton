@@ -144,6 +144,63 @@ describe('MCMS - ManyChainMultiSigExecuteErrorOracleTest', () => {
     })
   })
 
+  it('should expire the root when an error report lands exactly at validUntil', async () => {
+    await _setupOracleRole()
+
+    const proof = baseTest.getProofForOp(0)
+    const op = baseTest.testOps[0]
+
+    // The root is still executable while now <= validUntil (EVM parity). Move to the
+    // last second in which execute is allowed.
+    baseTest.warpTime(
+      Number(MCMSBaseSetRootAndExecuteTestSetup.TEST_VALID_UNTIL) - baseTest.blockchain.now!,
+    )
+
+    const r = await baseTest.bind.mcms.sendInternal(
+      acc.oracle.getSender(),
+      toNano('1'),
+      mcms.builder.message.in.submitErrorReport
+        .encode({
+          queryId: 1n,
+          op: mcms.builder.data.op.encode(op).asCell(),
+          proof,
+          opTxHash: 0n,
+          errorTxHash: 0n,
+          errorCode: 1337,
+        })
+        .asCell(),
+    )
+
+    expect(r.transactions).toHaveTransaction({
+      from: acc.oracle.address,
+      to: baseTest.bind.mcms.address,
+      success: true,
+    })
+
+    // The root must be expired even though now == validUntil.
+    const [, validUntil] = await baseTest.bind.mcms.getRoot()
+    expect(validUntil).toEqual(BigInt(baseTest.blockchain.now!) - 1n)
+
+    const execResult = await baseTest.bind.mcms.sendInternal(
+      baseTest.acc.deployer.getSender(),
+      toNano('1'),
+      mcms.builder.message.in.execute
+        .encode({
+          queryId: 1n,
+          op: mcms.builder.data.op.encode(op).asCell(),
+          proof,
+        })
+        .asCell(),
+    )
+
+    expect(execResult.transactions).toHaveTransaction({
+      from: baseTest.acc.deployer.address,
+      to: baseTest.bind.mcms.address,
+      success: false,
+      exitCode: mcms.Error.RootExpired,
+    })
+  })
+
   it('should allow setRoot (new) after an error report was submitted', async () => {
     await _setupOracleRole()
 

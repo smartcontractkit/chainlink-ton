@@ -50,16 +50,18 @@ export function build(
   ]
 }
 
-export function computeProofForLeaf(data: bigint[], index: number): bigint[] {
-  // this method assumes that there is an even number of leaves.
-  if (data.length % 2 !== 0) {
-    throw new Error('Invalid proof request: data length must be even')
-  }
+// Pads an odd level by duplicating its last node. This matches the Go MCMS tooling
+// (mcms/internal/core/merkle/tree.go) and the EVM MCMS tooling, and ensures every
+// leaf is committed to the root for any leaf count (not only powers of two).
+const padOddLevel = (level: bigint[]): bigint[] =>
+  level.length % 2 === 0 ? level : [...level, level[level.length - 1]]
 
+export function computeProofForLeaf(data: bigint[], index: number): bigint[] {
   const _proofLen = proofLen(data.length)
 
   const proof: bigint[] = []
   while (data.length > 1) {
+    data = padOddLevel(data)
     if ((index & 0x1) === 1) {
       proof.push(data[index - 1])
     } else {
@@ -77,9 +79,10 @@ export function computeProofForLeaf(data: bigint[], index: number): bigint[] {
 }
 
 export const hashLevel = (data: bigint[]): bigint[] => {
+  const level = padOddLevel(data)
   const newData: bigint[] = []
-  for (let i = 0; i < data.length - 1; i += 2) {
-    newData.push(hashPair(data[i], data[i + 1]))
+  for (let i = 0; i < level.length; i += 2) {
+    newData.push(hashPair(level[i], level[i + 1]))
   }
   return newData
 }
@@ -175,12 +178,21 @@ function fillSignatures(root: bigint, validUntil: bigint, signers: SigningKey[])
   const hash = getBytes(keccak256(data))
   const msgHash = hashMessage(hash)
 
-  for (const signer of signers) {
+  // `setRoot` requires the recovered signer addresses to be strictly increasing,
+  // so sort signers by address instead of relying on the caller to do it.
+  const sortedSigners = signers
+    .map((signer) => ({ signer, address: computeAddress(signer.publicKey) }))
+    .sort((a, b) => {
+      const aAddress = BigInt(a.address)
+      const bAddress = BigInt(b.address)
+      return aAddress < bAddress ? -1 : aAddress > bAddress ? 1 : 0
+    })
+
+  for (const { signer, address: expectedAddress } of sortedSigners) {
     const signature = signer.sign(msgHash)
 
     // Validate that the signature recovers to the signer's address over the same
     // EIP191 message hash the contract verifies on-chain.
-    const expectedAddress = computeAddress(signer.publicKey)
     const recoveredAddress = recoverAddress(msgHash, signature)
     if (recoveredAddress !== expectedAddress) {
       throw new Error(

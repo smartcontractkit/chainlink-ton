@@ -62,10 +62,10 @@ contract Timelock {
  *    by the timelock and the list of blocked functions to immediately execute
  *    operations, e.g. in case of emergencies.
  *
- * 6) Oracle: The oracle can submit an error report, for an executed non-final opration
- *    which marks an operation in error state. The error report is used for a category of
- *    errors which might occur during execution of an operation, but can't be caught
- *    on-chain (OOG errors, and downstream tx-trace errors).
+ * 6) Oracle: The oracle can submit an error report for the current pending operation
+ *    (the last executed operation awaiting finalization), which marks it in error state.
+ *    The error report is used for a category of errors which might occur during execution
+ *    of an operation, but can't be caught on-chain (OOG errors, and downstream tx-trace errors).
  *
  * @dev This contract is a modified version of OpenZeppelin's
  * contracts/governance/TimelockController.sol contract from v4.7.0, accessed in
@@ -201,9 +201,10 @@ struct (0x94278d4f) Timelock_UpdateOpFinalizationTimeout {
 /// Blocks a function selector from being used, i.e. schedule
 /// operations with this function selector will revert.
 ///
-/// Note that blocked selectors are only checked when an operation is being
-/// scheduled, not when it is executed. You may want to check any pending
-/// operations for whether they contain the blocked selector and cancel them.
+/// Blocked selectors are only checked at schedule time, and only the root-cell
+/// opcode (first 32 bits of the call body) is compared. Shorter bodies and calls
+/// relayed by a target (proxy/forwarder) are not inspected. Already-scheduled
+/// operations are not affected; cancel them manually.
 ///
 /// Requirements:
 ///
@@ -317,7 +318,7 @@ type Timelock_OutMessage =
     | Timelock_CallExecuted
     | Timelock_BypasserBatchExecuted
     | Timelock_BypasserCallExecuted
-    | Timelock_Canceled
+    | Timelock_Cancelled
     | Timelock_MinDelayChange
     | Timelock_OpFinalizationTimeoutChange
     | Timelock_FunctionSelectorBlocked
@@ -396,7 +397,7 @@ struct (0x9c7f3010) Timelock_BypasserCallExecuted {
 }
 
 /// Replied to sender when operation `id` is cancelled.
-struct (0x580e80f2) Timelock_Canceled {
+struct (0xddfcddb2) Timelock_Cancelled {
     /// Query ID of the change request.
     queryId: uint64;
 
@@ -467,9 +468,6 @@ struct (0xdbd4c8ee) Timelock_ErrorReportSubmitted {
     errorTxHash: uint256;
     /// The error code.
     errorCode: uint32;
-
-    /// Whether the operation that was pending was the one for which the error was reported.
-    matchesPendingOp: bool;
 }
 
 // --- Storage ---
@@ -642,6 +640,9 @@ enum Timelock_Error {
 
     /// Thrown when the caller is not the configured initializer.
     UnauthorizedInitializer
+
+    /// Thrown when trying to report an error for an operation that is not the current pending operation.
+    OperationNotPending
 }
 
 // --- Methods ---
@@ -908,7 +909,7 @@ fun Timelock<T>.cancel(mutate self, sender: address, _value: coins, queryId: uin
         bounce: BounceMode.NoBounce,
         value: 0,
         dest: sender,
-        body: Timelock_Canceled{queryId, id}
+        body: Timelock_Cancelled{queryId, id}
     });
     reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
@@ -1093,9 +1094,10 @@ fun Timelock<T>.updateOpFinalizationTimeout(
 /// Blocks a function selector from being used, i.e. schedule
 /// operations with this function selector will revert.
 ///
-/// @dev Note that blocked selectors are only checked when an operation is being
-/// scheduled, not when it is executed. You may want to check any pending
-/// operations for whether they contain the blocked selector and cancel them.
+/// @dev Blocked selectors are only checked at schedule time, and only the
+/// root-cell opcode (first 32 bits of the call body) is compared. Shorter bodies
+/// and calls relayed by a target (proxy/forwarder) are not inspected.
+/// Already-scheduled operations are not affected; cancel them manually.
 ///
 /// Requirements:
 ///
@@ -1276,16 +1278,17 @@ fun Timelock<T>.submitErrorReport(
     rbac.requireRole(ORACLE_ROLE, sender);
 
     val id = self.hashOperationBatch(opBatch);
+
+    // Only the current pending operation can be errored. This matches the bounce
+    // handler's scope and prevents the oracle from retroactively invalidating
+    // historical operations.
+    assert(self.data.opPendingInfo.opPendingId == id) throw (Timelock_Error.OperationNotPending);
+
     assert(self.isOperationDone(id)) throw (Timelock_Error.OperationNotDone);
 
     // Mark op in error state (recover with new op + bypass)
     self.data.timestamps.set(id, ERROR_TIMESTAMP); // Mark the operation as error
-
-    // Check the reported error against the stored pending operation
-    val matchesPendingOp = self.data.opPendingInfo.opPendingId == id;
-    if (matchesPendingOp) {
-        self.data.opPendingInfo.validAfter = blockchain.now(); // finalize immediately
-    }
+    self.data.opPendingInfo.validAfter = blockchain.now(); // finalize immediately
 
     val reply = createMessage({
         bounce: BounceMode.NoBounce,
@@ -1297,7 +1300,6 @@ fun Timelock<T>.submitErrorReport(
             opTxHash,
             errorTxHash,
             errorCode,
-            matchesPendingOp,
         }
     });
     reply.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
@@ -1374,11 +1376,15 @@ fun Timelock<T>.getBlockedFunctionSelectorNext(self, pivot: uint32): uint32 {
     return selector.getKey();
 }
 
-/// Checks to see if the function being scheduled is blocked.
+/// Checks whether the root-cell opcode of `data` is blocked.
+///
+/// @dev This only inspects the first 32 bits of `data`, at schedule time. Bodies
+/// shorter than 32 bits have no opcode and are not checked, and calls relayed by
+/// a target (e.g. through a proxy/forwarder) are not inspected.
 @inline
 fun Timelock<T>.checkFunctionSelectorNotBlocked(self, data: slice): void {
     if (data.isEndOfBits() || data.remainingBitsCount() < 32) {
-        return; // Note: doesn NOT support blocking msg bodies (data) < 32 bit (e.g., empty msg)
+        return; // no root-cell opcode to check
     }
 
     // Load the function selector from the message body
