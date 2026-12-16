@@ -67,6 +67,10 @@ func (c *Config) ApplyDefaults() {
 	}
 	if c.MaxSendRetryDelay == nil {
 		c.MaxSendRetryDelay = DefaultConfigSet.MaxSendRetryDelay
+		// An unset max must not invalidate a larger custom send delay.
+		if c.SendRetryDelay.Duration() > c.MaxSendRetryDelay.Duration() {
+			c.MaxSendRetryDelay = c.SendRetryDelay
+		}
 	}
 	if c.TxExpiration == nil {
 		c.TxExpiration = DefaultConfigSet.TxExpiration

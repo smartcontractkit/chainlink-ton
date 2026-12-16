@@ -39,12 +39,13 @@ func TestConfig_ApplyDefaults(t *testing.T) {
 		assert.Equal(t, customBroadcastSize, cfg.BroadcastChanSize)
 		assert.Equal(t, customRetryDelay, cfg.SendRetryDelay)
 
-		// Defaults
+		// Defaults, except the unset max follows the larger custom send delay.
 		assert.Equal(t, DefaultConfigSet.ConfirmPollInterval, cfg.ConfirmPollInterval)
 		assert.Equal(t, DefaultConfigSet.MaxSendRetryAttempts, cfg.MaxSendRetryAttempts)
-		assert.Equal(t, DefaultConfigSet.MaxSendRetryDelay, cfg.MaxSendRetryDelay)
+		assert.Equal(t, customRetryDelay, cfg.MaxSendRetryDelay)
 		assert.Equal(t, DefaultConfigSet.TxExpiration, cfg.TxExpiration)
 		assert.Equal(t, DefaultConfigSet.CleanupInterval, cfg.CleanupInterval)
+		assert.NoError(t, cfg.ValidateConfig())
 	})
 
 	t.Run("all fields set - nothing should change", func(t *testing.T) {

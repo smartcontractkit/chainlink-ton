@@ -154,6 +154,26 @@ URL = 'http://localhost:8081'
 		assert.Equal(t, DefaultConfigSet.ClientTTL, cfg.ClientTTL)
 	})
 
+	t.Run("default MaxSendRetryDelay follows a larger SendRetryDelay", func(t *testing.T) {
+		tomlStr := `
+Enabled = true
+ChainID = '-3'
+NetworkName = 'testnet'
+
+[TransactionManager]
+SendRetryDelay = '15s'
+
+[[Nodes]]
+Name = 'ton-testnet-1'
+URL = 'http://localhost:8081'
+`
+
+		cfg, err := NewDecodedTOMLConfig(tomlStr)
+		require.NoError(t, err)
+		assert.Equal(t, 15*time.Second, cfg.TransactionManager.SendRetryDelay.Duration())
+		assert.Equal(t, 15*time.Second, cfg.TransactionManager.MaxSendRetryDelay.Duration())
+	})
+
 	t.Run("partial configs get field-by-field defaults", func(t *testing.T) {
 		tomlStr := `
 Enabled = true
