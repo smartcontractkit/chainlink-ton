@@ -9,6 +9,7 @@ import (
 	tonaddress "github.com/xssnick/tonutils-go/address"
 	"github.com/xssnick/tonutils-go/tlb"
 	"github.com/xssnick/tonutils-go/ton"
+	"github.com/xssnick/tonutils-go/ton/wallet"
 	"github.com/xssnick/tonutils-go/tvm/cell"
 
 	commontypes "github.com/smartcontractkit/chainlink-common/pkg/types"
@@ -18,6 +19,11 @@ import (
 )
 
 var _ commontypes.TONService = &Service{}
+
+// allowedSendMode is the set of send-mode flags a SendTx caller may set. Flags such as
+// CarryAllRemainingBalance (128), CarryAllRemainingIncomingValue (64) and DestroyAccountIfZero (32)
+// override the requested amount and would drain or delete the shared transmitter wallet.
+const allowedSendMode = wallet.PayGasSeparately | wallet.IgnoreErrors
 
 type Service struct {
 	chain Chain
@@ -121,6 +127,10 @@ func (s *Service) SendTx(ctx context.Context, msg tontypes.Message) error {
 	}
 	if amount.Nano().Sign() <= 0 {
 		return fmt.Errorf("msg.Amount must be positive, got %q", msg.Amount)
+	}
+
+	if msg.Mode&^uint8(allowedSendMode) != 0 {
+		return fmt.Errorf("msg.Mode %d not allowed: only PayGasSeparately and IgnoreErrors flags are supported", msg.Mode)
 	}
 
 	txManager := s.chain.TxManager()
