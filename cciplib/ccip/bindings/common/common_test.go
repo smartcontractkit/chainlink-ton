@@ -889,12 +889,29 @@ func TestCheckDecodableTreeWithLimitsHonorsDepth(t *testing.T) {
 }
 
 func TestSnakeRefRejectsNonOrdinaryCells(t *testing.T) {
-	root := cell.BeginCell().MustStoreRef(makeLibraryRefCell(t)).EndCell()
+	t.Run("element", func(t *testing.T) {
+		root := cell.BeginCell().MustStoreRef(makeLibraryRefCell(t)).EndCell()
 
-	var s SnakeRef[UInt32]
-	err := s.LoadFromCell(root.MustBeginParse())
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "library-reference")
+		var s SnakeRef[UInt32]
+		err := s.LoadFromCell(root.MustBeginParse())
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "library-reference")
+	})
+
+	t.Run("chain", func(t *testing.T) {
+		elem := cell.BeginCell().MustStoreUInt(1, 32).EndCell()
+		root := cell.BeginCell().
+			MustStoreRef(elem).
+			MustStoreRef(elem).
+			MustStoreRef(elem).
+			MustStoreRef(makeLibraryRefCell(t)).
+			EndCell()
+
+		var s SnakeRef[UInt32]
+		err := s.LoadFromCell(root.MustBeginParse())
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "library-reference")
+	})
 }
 
 func TestLispListRejectsNonOrdinaryCells(t *testing.T) {
@@ -902,6 +919,18 @@ func TestLispListRejectsNonOrdinaryCells(t *testing.T) {
 		root := cell.BeginCell().
 			MustStoreRef(cell.BeginCell().EndCell()).
 			MustStoreRef(makeLibraryRefCell(t)).
+			EndCell()
+
+		var l LispList[UInt32]
+		err := l.LoadFromCell(root.MustBeginParse())
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "library-reference")
+	})
+
+	t.Run("chain", func(t *testing.T) {
+		root := cell.BeginCell().
+			MustStoreRef(makeLibraryRefCell(t)).
+			MustStoreRef(cell.BeginCell().EndCell()).
 			EndCell()
 
 		var l LispList[UInt32]

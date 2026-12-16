@@ -725,11 +725,7 @@ func (l *LispList[T]) LoadFromCell(s *cell.Slice) error {
 	curr := s
 	cellCount := 0
 
-	rootCell, rootErr := s.ToCell()
-	if rootErr != nil {
-		return fmt.Errorf("failed to get lisp_list root cell: %w", rootErr)
-	}
-	if err := checkOrdinaryCell(rootCell); err != nil {
+	if err := checkOrdinaryCell(s.BaseCell()); err != nil {
 		return fmt.Errorf("failed to decode lisp_list: %w", err)
 	}
 
