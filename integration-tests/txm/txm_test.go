@@ -301,10 +301,11 @@ func TestTxmLocal(t *testing.T) {
 			name: "ExpiredTransaction",
 			test: func(t *testing.T, setup TestSetup) {
 				lggr := test_logger.New()
-				// Use a very short TxExpiration so the transaction expires before broadcast
+				// Use a very short positive TxExpiration so the transaction expires before broadcast.
+				// Zero is rejected by config validation.
 				config := txm.DefaultConfigSet
 				config.ConfirmPollInterval = commonconfig.MustNewDuration(2 * time.Second)
-				config.TxExpiration = commonconfig.MustNewDuration(0)
+				config.TxExpiration = commonconfig.MustNewDuration(time.Nanosecond)
 
 				tonTxm := setup.startTXM(lggr, config)
 				t.Cleanup(func() { require.NoError(t, tonTxm.Close(), "Fail to close TXM") })

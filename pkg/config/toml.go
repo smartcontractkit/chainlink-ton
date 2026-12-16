@@ -69,6 +69,10 @@ func (c *TOMLConfig) SetDefaults() {
 	}
 	c.ContractTransmitter.ApplyDefaults()
 
+	if c.ClientTTL == 0 {
+		c.ClientTTL = DefaultConfigSet.ClientTTL
+	}
+
 	// Set network name full defaults
 	if c.NetworkNameFull == "" {
 		c.NetworkNameFull = fmt.Sprintf("%s-%s", ChainFamilyName, c.NetworkName)
@@ -118,6 +122,10 @@ func setFromChain(c, f *Chain) {
 func (c *TOMLConfig) ValidateConfig() (err error) {
 	if c.ChainID == "" {
 		err = errors.Join(err, config.ErrEmpty{Name: "ChainID", Msg: "required for all chains"})
+	}
+
+	if c.ClientTTL <= 0 {
+		err = errors.Join(err, config.ErrInvalid{Name: "ClientTTL", Msg: "must be greater than 0"})
 	}
 
 	if len(c.Nodes) == 0 {
