@@ -328,10 +328,10 @@ func TestExecutorTokenTransferAddrNone(t *testing.T) {
 
 // TestExecutorFinishedWithErrorLayout decodes a body laid out as the contract's
 // OnRamp_ExecutorFinishedWithError: queryID, executorID, destChainSelector, sender,
-// errorCode (int32) and refund (Cell<coins>?).
+// errorCode (int32), refund (Cell<coins>?) and failedWithdraw (Cell<Router_WithdrawRequest>?).
 func TestExecutorFinishedWithErrorLayout(t *testing.T) {
 	sender := address.MustParseAddr("EQBkzHu36ZPPQz59NtCSeeani2ltUPLRhq8suIQxpPYdaZ9M")
-	build := func(refund *cell.Cell) *cell.Cell {
+	build := func(refund *cell.Cell, failedWithdraw *cell.Cell) *cell.Cell {
 		return cell.BeginCell().
 			MustStoreUInt(OpcodeOnRampExecutorFinishedWithError, 32).
 			MustStoreUInt(7, 64).
@@ -340,11 +340,12 @@ func TestExecutorFinishedWithErrorLayout(t *testing.T) {
 			MustStoreAddr(sender).
 			MustStoreInt(-14, 32). // negative TVM exit code
 			MustStoreMaybeRef(refund).
+			MustStoreMaybeRef(failedWithdraw).
 			EndCell()
 	}
 
 	t.Run("with refund", func(t *testing.T) {
-		packed := build(cell.BeginCell().MustStoreCoins(1_000_000).EndCell())
+		packed := build(cell.BeginCell().MustStoreCoins(1_000_000).EndCell(), nil)
 
 		var decoded ExecutorFinishedWithError
 		require.NoError(t, tlb.Parse(&decoded, packed))
@@ -361,12 +362,28 @@ func TestExecutorFinishedWithErrorLayout(t *testing.T) {
 		require.Equal(t, packed.Hash(), reencoded.Hash())
 	})
 
+	t.Run("with refund and failed withdraw", func(t *testing.T) {
+		failedWithdraw := cell.BeginCell().MustStoreUInt(0xbeef, 16).EndCell()
+		packed := build(cell.BeginCell().MustStoreCoins(1_000_000).EndCell(), failedWithdraw)
+
+		var decoded ExecutorFinishedWithError
+		require.NoError(t, tlb.Parse(&decoded, packed))
+		require.NotNil(t, decoded.Refund)
+		require.NotNil(t, decoded.FailedWithdraw)
+		require.Equal(t, failedWithdraw.Hash(), decoded.FailedWithdraw.Hash())
+
+		reencoded, err := tlb.ToCell(decoded)
+		require.NoError(t, err)
+		require.Equal(t, packed.Hash(), reencoded.Hash())
+	})
+
 	t.Run("without refund", func(t *testing.T) {
-		packed := build(nil)
+		packed := build(nil, nil)
 
 		var decoded ExecutorFinishedWithError
 		require.NoError(t, tlb.Parse(&decoded, packed))
 		require.Nil(t, decoded.Refund)
+		require.Nil(t, decoded.FailedWithdraw)
 
 		reencoded, err := tlb.ToCell(decoded)
 		require.NoError(t, err)
