@@ -72,7 +72,9 @@ func cellOpcode(c *cell.Cell) (uint64, error) {
 	if err != nil {
 		return 0, fmt.Errorf("failed to begin parsing cell: %w", err)
 	}
-	if r.BitsLeft() == 0 {
+	// Anything shorter than an opcode cannot be a known message. Treat it as
+	// unknown so callers can keep it as an opaque cell instead of failing hard.
+	if r.BitsLeft() < tvm.BitLenOpcode {
 		return 0, ErrUnknownMessage
 	}
 	opcode, err := r.PreloadUInt(tvm.BitLenOpcode)
