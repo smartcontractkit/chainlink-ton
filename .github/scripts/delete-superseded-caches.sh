@@ -62,8 +62,8 @@ deleted=0
 freed=0
 failed=0
 while read -r id size entry_key; do
-  # A fork PR's token is read-only, so its deletes fail; the PR-close cleanup
-  # workflow removes those entries instead.
+  # A fork PR's token is read-only, so its deletes fail; GitHub's seven-day
+  # eviction removes those entries instead.
   if gh cache delete "$id" --repo "$GITHUB_REPOSITORY" >/dev/null; then
     echo "Deleted $entry_key ($((size / 1048576)) MiB)"
     deleted=$((deleted + 1))
