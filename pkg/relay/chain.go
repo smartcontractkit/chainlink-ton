@@ -380,7 +380,7 @@ func (c *chain) GetClient(ctx context.Context) (ton.APIClientWrapped, error) {
 
 		blockID, err := client.CurrentMasterchainInfo(ctx)
 		if err != nil {
-			lastErr = err
+			lastErr = fmt.Errorf("CurrentMasterchainInfo failed for node %d: %w", i, err)
 			c.evictClient(i, *node.Name, "CurrentMasterchainInfo failed")
 			continue
 		}
@@ -389,7 +389,7 @@ func (c *chain) GetClient(ctx context.Context) (ton.APIClientWrapped, error) {
 
 		block, err := client.WaitForBlock(blockID.SeqNo).GetBlockData(ctx, blockID)
 		if err != nil {
-			lastErr = err
+			lastErr = fmt.Errorf("GetBlockData failed for node %d: %w", i, err)
 			c.evictClient(i, *node.Name, "GetBlockData failed")
 			continue
 		}
