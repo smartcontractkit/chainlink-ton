@@ -222,7 +222,9 @@ func TestResolverRegistrySkipsTypedNil(t *testing.T) {
 		got, err := registry.Resolve(map[string]any{"cell": nilCell})
 		require.NoError(t, err)
 		require.Zero(t, calls)
-		require.Nil(t, got.(map[string]any)["cell"])
+		gotMap, ok := got.(map[string]any)
+		require.True(t, ok)
+		require.Nil(t, gotMap["cell"])
 	})
 
 	t.Run("custom CanResolve", func(t *testing.T) {
@@ -233,7 +235,9 @@ func TestResolverRegistrySkipsTypedNil(t *testing.T) {
 		got, err := registry.Resolve(map[string]any{"cell": nilCell})
 		require.NoError(t, err)
 		require.Zero(t, calls)
-		require.Nil(t, got.(map[string]any)["cell"])
+		gotMap, ok := got.(map[string]any)
+		require.True(t, ok)
+		require.Nil(t, gotMap["cell"])
 	})
 }
 

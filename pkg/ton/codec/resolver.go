@@ -50,7 +50,8 @@ func NewTypedResolver[IN any, OUT any](resolver Resolver[IN, OUT]) TypedResolver
 	return NewTypedResolverWith(resolver, key)
 }
 
-// NewTypedResolverWith creates a TypedResolver from a generic Resolver with a specified key
+// NewTypedResolverWith creates a TypedResolver from a generic Resolver with a specified key.
+// Nil inputs (including typed nils) are never dispatched.
 func NewTypedResolverWith[IN any, OUT any](resolver Resolver[IN, OUT], key string) TypedResolver {
 	if resolverWithCheck, ok := resolver.(ResolverChecker[IN]); ok {
 		// Custom CanResolve implementation
