@@ -22,7 +22,7 @@ require (
 	github.com/smartcontractkit/chainlink-deployments-framework v0.126.0
 	github.com/smartcontractkit/chainlink-protos/job-distributor v0.20.0
 	github.com/smartcontractkit/chainlink-ton v1.0.5-0.20261120192314-cbcce0c797bc
-	github.com/smartcontractkit/chainlink-ton/cciplib v0.1.1-0.20261202134223-f4927a22773f
+	github.com/smartcontractkit/chainlink-ton/cciplib v0.1.1-0.20261217170549-8a34aff8c476
 	github.com/smartcontractkit/mcms v0.55.3-0.20260924131108-702d781252f8
 	github.com/stretchr/testify v1.12.1
 	github.com/xssnick/tonutils-go v1.18.0
