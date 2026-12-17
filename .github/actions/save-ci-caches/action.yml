@@ -69,7 +69,8 @@ runs:
     # cache limit. On main too: PRs restore main's newest entry by prefix, and
     # main commits often enough that a week of superseded entries would fill a
     # large share of the limit. Needs `actions: write`; a fork PR's token lacks
-    # it, so there the deletes fail and the PR-close cleanup takes over.
+    # it, so there the deletes fail and GitHub's seven-day eviction removes the
+    # entries.
     - name: Delete superseded Go build caches
       if: ${{ !cancelled() && steps.save-build.outcome == 'success' }}
       continue-on-error: true
