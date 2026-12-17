@@ -314,12 +314,12 @@ func (i SimpleInfo) Body() lib.BodyInfo {
 
 type SimpleBody string
 
-func (b SimpleBody) Compact() string {
-	return string(b)
+func (b SimpleBody) Compact() (string, error) {
+	return string(b), nil
 }
 
-func (b SimpleBody) Describe() string {
-	return string(b)
+func (b SimpleBody) Describe() (string, error) {
+	return string(b), nil
 }
 
 func NewSimpleInfo(name, body string) SimpleInfo {

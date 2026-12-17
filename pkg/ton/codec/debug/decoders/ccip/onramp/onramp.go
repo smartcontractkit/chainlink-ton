@@ -41,7 +41,7 @@ func (d *decoder) EventInfo(dstAddr *address.Address, msg *cell.Cell) (lib.Messa
 		if err != nil {
 			return nil, err
 		}
-		return lib.NewMessageInfo("CCIPMessageSent", ccipMessageSent)
+		return lib.NewMessageInfo("CCIPMessageSent", ccipMessageSent), nil
 	}
 
 	return nil, codec.ErrUnknownMessage

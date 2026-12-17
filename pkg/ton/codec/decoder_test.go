@@ -3,7 +3,9 @@ package codec_test
 import (
 	"encoding/json"
 	"math/big"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -477,6 +479,140 @@ func TestDecodeJSONMapFromCellIteratively(t *testing.T) {
 			require.Equal(t, tt.wantMap, gotMap, "Resolve() gotMap = %v, want %v", gotMap, tt.wantMap)
 		})
 	}
+}
+
+// dagBranch forms a shared-cell DAG: each node references the same child twice.
+// Decoding it must visit each distinct cell once rather than expanding 2^depth
+// paths.
+type dagBranch struct {
+	_     tlb.Magic  `tlb:"#0000000b" json:"-"` //nolint:revive // magic opcode field
+	Left  *cell.Cell `tlb:"^"`
+	Right *cell.Cell `tlb:"^"`
+}
+
+var memoLeafLoads atomic.Int32
+
+type memoLeaf struct {
+	_ tlb.Magic `tlb:"#0000000c" json:"-"` //nolint:revive // magic opcode field
+}
+
+func (m *memoLeaf) LoadFromCell(_ *cell.Slice) error {
+	memoLeafLoads.Add(1)
+	return nil
+}
+
+func TestDecodeTLBMemoizesDecodedCells(t *testing.T) {
+	tlbs := tvm.MustNewTLBMap([]any{memoLeaf{}, dagBranch{}})
+
+	const depth = 100
+	root := mustToCell(memoLeaf{})
+	for i := 0; i < depth; i++ {
+		root = mustToCell(dagBranch{Left: root, Right: root})
+	}
+	parsed, err := cell.FromBOC(root.ToBOC())
+	require.NoError(t, err)
+
+	memoLeafLoads.Store(0)
+	done := make(chan error, 1)
+	go func() {
+		_, _, decodeErr := codec.DecodeTLBValToJSON(parsed, tlbs)
+		done <- decodeErr
+	}()
+
+	select {
+	case err = <-done:
+		require.NoError(t, err)
+	case <-time.After(time.Second):
+		t.Fatal("decoding a shared-cell DAG did not complete in bounded time")
+	}
+	require.Equal(t, int32(1), memoLeafLoads.Load(), "shared cell must be decoded once")
+}
+
+type dupRef struct {
+	_   tlb.Magic  `tlb:"#0000000f" json:"-"` //nolint:revive // magic opcode field
+	Ref *cell.Cell `tlb:"^"`
+}
+
+type dupValA struct {
+	_   tlb.Magic `tlb:"#0000000f" json:"-"` //nolint:revive // magic opcode field
+	Val uint64    `tlb:"## 64"`
+}
+
+type dupValB struct {
+	_   tlb.Magic `tlb:"#0000000f" json:"-"` //nolint:revive // magic opcode field
+	Val uint64    `tlb:"## 64"`
+}
+
+func TestDecodeTLBCellToAnyFallsBackToNextMap(t *testing.T) {
+	first := tvm.MustNewTLBMap([]any{dupRef{}})
+	second := tvm.MustNewTLBMap([]any{dupValA{}})
+	c := mustToCell(dupValA{Val: 42})
+
+	inst, err := codec.DecodeTLBCellToAny(c, first, second)
+	require.NoError(t, err)
+	require.IsType(t, &dupValA{}, inst)
+
+	typeName, out, err := codec.DecodeTLBValToJSON(c, first, second)
+	require.NoError(t, err)
+	require.Equal(t, "dupValA", typeName)
+	require.Equal(t, uint64(42), out.(map[string]any)["Val"])
+}
+
+func TestDecodeTLBCellToAnyUsesFirstMatchingMap(t *testing.T) {
+	first := tvm.MustNewTLBMap([]any{dupValA{}})
+	second := tvm.MustNewTLBMap([]any{dupValB{}})
+	c := mustToCell(dupValA{Val: 42})
+
+	inst, err := codec.DecodeTLBCellToAny(c, first, second)
+	require.NoError(t, err)
+	require.IsType(t, &dupValA{}, inst)
+}
+
+type dupShort struct {
+	_   tlb.Magic `tlb:"#0000000f" json:"-"` //nolint:revive // magic opcode field
+	Val uint32    `tlb:"## 32"`
+}
+
+type dupLong struct {
+	_   tlb.Magic `tlb:"#0000000f" json:"-"` //nolint:revive // magic opcode field
+	Val uint64    `tlb:"## 64"`
+}
+
+func TestDecodeTLBCellToAnyUnknownAcrossMaps(t *testing.T) {
+	first := tvm.MustNewTLBMap([]any{dupValA{}})
+	second := tvm.MustNewTLBMap([]any{dupValB{}})
+	c := cell.BeginCell().MustStoreUInt(0xdeadbeef, 32).EndCell()
+
+	_, err := codec.DecodeTLBCellToAny(c, first, second)
+	require.ErrorIs(t, err, codec.ErrUnknownMessage)
+}
+
+func TestDecodeTLBCellToAnyAllCandidatesFail(t *testing.T) {
+	first := tvm.MustNewTLBMap([]any{dupRef{}})
+	second := tvm.MustNewTLBMap([]any{dupRef{}})
+	c := mustToCell(dupValA{Val: 42})
+
+	_, err := codec.DecodeTLBCellToAny(c, first, second)
+	require.Error(t, err)
+	require.NotErrorIs(t, err, codec.ErrUnknownMessage)
+}
+
+func TestIsKnownOpcode(t *testing.T) {
+	tlbs := tvm.MustNewTLBMap([]any{dupValA{}})
+	require.True(t, codec.IsKnownOpcode(mustToCell(dupValA{}), tlbs))
+
+	unknown := cell.BeginCell().MustStoreUInt(0xdeadbeef, 32).EndCell()
+	require.False(t, codec.IsKnownOpcode(unknown, tlbs))
+	require.False(t, codec.IsKnownOpcode(nil, tlbs))
+}
+
+func TestDecodeTLBCellToAnySingleCandidateAllowsTrailingData(t *testing.T) {
+	short := tvm.MustNewTLBMap([]any{dupShort{}})
+	c := mustToCell(dupLong{Val: 42})
+
+	inst, err := codec.DecodeTLBCellToAny(c, short)
+	require.NoError(t, err)
+	require.IsType(t, &dupShort{}, inst)
 }
 
 func TestDecodeTLBCellToAnyShortCellIsUnknown(t *testing.T) {

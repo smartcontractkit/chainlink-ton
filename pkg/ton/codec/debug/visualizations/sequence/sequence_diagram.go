@@ -155,13 +155,13 @@ func (v *visualization) describeAddr(addr *address.Address) string {
 }
 
 func (v *visualization) describeExternalInMsg(msg *tlb.ExternalMessageIn, info lib.TxInfo) string {
-	bodyDescription := info.Msg.Body().Describe()
+	bodyDescription := describeBody(info.Msg)
 	description := fmt.Sprintf("%s<br/>%s{%s}", info.ExitCode, info.Msg.Name(), bodyDescription)
 	return description
 }
 
 func (v *visualization) describeExternalOutMsg(msg *tt.OutgoingExternalMessages, info lib.MessageInfo) string {
-	bodyDescription := info.Body().Describe()
+	bodyDescription := describeBody(info)
 	return fmt.Sprintf("event: {%s<br/>%s}", info.Name(), bodyDescription)
 }
 
@@ -173,8 +173,16 @@ func (v *visualization) describeInternalMsg(msg *tlb.InternalMessage, info lib.M
 	if exitCode != nil {
 		description += "<br/>" + *exitCode
 	}
-	description += fmt.Sprintf("<br/>%s{%s}", info.Name(), replaceAddresses(v.Actors, info.Body().Describe()))
+	description += fmt.Sprintf("<br/>%s{%s}", info.Name(), replaceAddresses(v.Actors, describeBody(info)))
 	return description
+}
+
+func describeBody(info lib.MessageInfo) string {
+	body, err := info.Body().Describe()
+	if err != nil {
+		return fmt.Sprintf("<body render error: %v>", err)
+	}
+	return body
 }
 
 func replaceAddresses(addressMap map[string]string, text string) string {
