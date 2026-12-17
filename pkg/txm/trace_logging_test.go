@@ -29,10 +29,10 @@ func TestLazyTraceDumpRendersOnlyWhenDebugEnabled(t *testing.T) {
 		return "rendered"
 	})
 
-	testLoggerAtLevel(zapcore.InfoLevel, io.Discard).Debugw("Msg tree trace", zap.Stringer("trace", dump))
+	testLoggerAtLevel(zapcore.InfoLevel, io.Discard).Debugw("Msg tree trace", "trace", dump)
 	require.Zero(t, renders, "dump must not be rendered when debug is disabled")
 
-	testLoggerAtLevel(zapcore.DebugLevel, io.Discard).Debugw("Msg tree trace", zap.Stringer("trace", dump))
+	testLoggerAtLevel(zapcore.DebugLevel, io.Discard).Debugw("Msg tree trace", "trace", dump)
 	require.Equal(t, 1, renders)
 }
 
@@ -42,7 +42,7 @@ func TestLazyTraceDumpEncodesAsTraceString(t *testing.T) {
 		return "rendered"
 	})
 
-	testLoggerAtLevel(zapcore.DebugLevel, &buf).Debugw("Msg tree trace", zap.Stringer("trace", dump))
+	testLoggerAtLevel(zapcore.DebugLevel, &buf).Debugw("Msg tree trace", "trace", dump)
 
 	var entry map[string]any
 	require.NoError(t, json.Unmarshal(buf.Bytes(), &entry))

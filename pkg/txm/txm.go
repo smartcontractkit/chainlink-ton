@@ -19,7 +19,6 @@ import (
 	commontypes "github.com/smartcontractkit/chainlink-common/pkg/types"
 	"github.com/smartcontractkit/chainlink-common/pkg/types/core"
 	commonutils "github.com/smartcontractkit/chainlink-common/pkg/utils"
-	"go.uber.org/zap"
 
 	"github.com/smartcontractkit/chainlink-ton/cciplib/ton/tvm"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ton/codec/debug"
@@ -484,12 +483,12 @@ func (t *Txm) checkUnconfirmed(ctx context.Context) {
 				knownAddresses := map[string]debug.TypeAndVersion{
 					// senderAddress.String():             {Type: "SenderWallet", Version: zeroVersion},
 				}
-				t.logger.Debugw("Msg tree trace", zap.Stringer("trace", lazyTraceDump(func() string {
+				t.logger.Debugw("Msg tree trace", "trace", lazyTraceDump(func() string {
 					return debug.NewDebuggerTreeTrace(knownAddresses).DumpReceived(&receivedMessage)
-				})))
-				t.logger.Debugw("Msg sequence diagram", zap.Stringer("trace", lazyTraceDump(func() string {
+				}))
+				t.logger.Debugw("Msg sequence diagram", "trace", lazyTraceDump(func() string {
 					return debug.NewDebuggerSequenceTrace(knownAddresses, sequenceDiagram.OutputFmtURL).DumpReceived(&receivedMessage)
-				})))
+				}))
 			}
 
 			if receivedMessage.TraceStatus() != tracetracking.TraceFinalized {
