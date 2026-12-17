@@ -94,6 +94,7 @@ describe('Router', () => {
       sourceChainSelector: ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
       messageID: 2n,
     })
+    const routerBalance = (await blockchain.getContract(router.address)).balance
     const result = await sendBouncedMessage(blockchain, offRamp.address, {
       to: router.address,
       value: toNano('0.05'),
@@ -121,6 +122,9 @@ describe('Router', () => {
         return rt.ReturnExcessesBack.fromSlice(x.beginParse()).queryId === 8n
       },
     })
+    expect((await blockchain.getContract(router.address)).balance).toBeGreaterThanOrEqual(
+      routerBalance,
+    )
   })
 
   it('should relay a rejected confirmation to its sender with the value', async () => {

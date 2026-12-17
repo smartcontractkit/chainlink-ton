@@ -409,13 +409,14 @@ fun onBouncedMessage(in: InMessageBounced) {
                 offRamp: in.senderAddress,
                 execId: richMsg.execId,
             });
+            reserveGramsOnBalance(0, RESERVE_MODE_INCREASE_BY_ORIGINAL_BALANCE | RESERVE_MODE_BOUNCE_ON_ACTION_FAIL);
             val refund = createMessage({
                 bounce: BounceMode.NoBounce,
                 value: 0,
                 dest: richMsg.receiver,
                 body: ReturnExcessesBack { queryId: richMsg.queryId },
             });
-            refund.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_IGNORE_ERRORS);
+            refund.send(SEND_MODE_CARRY_ALL_BALANCE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
         }
         // The value stays in the Router: it can't tell which executor paid it.
         OffRamp_CCIPReceiveBounced => {
