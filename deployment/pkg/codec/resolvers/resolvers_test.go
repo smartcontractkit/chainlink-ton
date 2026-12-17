@@ -470,23 +470,6 @@ func TestResolvingSendMessagesInputs(t *testing.T) {
 															"Value":  "1000000000",
 															"Data":   must(tlb.ToCell(Bar{Val: big.NewInt(42)})),
 														},
-														// map[string]any{
-														// 	"Target": "EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8",
-														// 	"Value":  "1500000000",
-														// 	"Data": map[string]any{
-														// 		"QueryID":       float64(0),
-														// 		"Amount":        "20000000",
-														// 		"Destination":   "EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8",
-														// 		"CustomPayload": "te6cckEBAgEAMwABDzmJaAAAAAAMAQBLAAAAA4AAbW63Q2k6USavDXT1yIHGz6nqGKQk7fyzwdLldq2YG1B7fNdk",
-														// 		"ForwardPayload": map[string]any{
-														// 			"Any": map[string]any{
-														// 				"Val": "EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8",
-														// 			},
-														// 		},
-														// 		"ForwardTonAmount":    "10000000",
-														// 		"ResponseDestination": "NONE",
-														// 	},
-														// },
 													},
 													"Predecessor": float64(1111),
 													"Salt":        float64(1337),

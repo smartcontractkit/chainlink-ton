@@ -40,13 +40,16 @@ const (
 	InvalidMessage
 )
 
+// AskToTransfer matches the Tolk layout. ForwardPayload is Either Cell ^Cell;
+// *cell.Cell keeps the payload but not the wire arm, so a raw tlb round-trip
+// may canonicalize to inline and change the cell hash. Both arms are valid to Tolk.
 type AskToTransfer struct {
 	_                 tlb.Magic        `tlb:"#0f8a7ea5" json:"-"` //nolint:revive // (opcode) should stay uninitialized
 	QueryID           uint64           `tlb:"## 64"`
 	JettonAmount      tlb.Coins        `tlb:"."`
 	TransferRecipient *address.Address `tlb:"addr"`
 	SendExcessesTo    *address.Address `tlb:"addr"`
-	CustomPayload     *cell.Cell       `tlb:"either . ^"`
+	CustomPayload     *cell.Cell       `tlb:"maybe ^"`
 	ForwardTonAmount  tlb.Coins        `tlb:"."`
 	ForwardPayload    *cell.Cell       `tlb:"either . ^"`
 }
@@ -66,7 +69,7 @@ type InternalTransferStep struct {
 	TransferInitiator *address.Address `tlb:"addr"`
 	SendExcessesTo    *address.Address `tlb:"addr"`
 	ForwardTonAmount  tlb.Coins        `tlb:"."`
-	ForwardPayload    *cell.Cell       `tlb:"either . ^"`
+	ForwardPayload    *cell.Cell       `tlb:"either . ^"` // Either Cell ^Cell; see AskToTransfer.
 }
 
 type TransferNotificationForRecipient struct {
@@ -74,7 +77,7 @@ type TransferNotificationForRecipient struct {
 	QueryID           uint64           `tlb:"## 64"`
 	JettonAmount      tlb.Coins        `tlb:"."`
 	TransferInitiator *address.Address `tlb:"addr"`
-	ForwardPayload    *cell.Cell       `tlb:"maybe ^"`
+	ForwardPayload    *cell.Cell       `tlb:"either . ^"` // Either Cell ^Cell; see AskToTransfer.
 }
 
 type BurnNotificationForMinter struct {

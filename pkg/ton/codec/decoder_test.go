@@ -87,7 +87,7 @@ var testMCMSExecuteCell = mustToCell(mcms.Execute{
 						QueryID:           0,
 						JettonAmount:      tlb.MustFromTON("0.02"),
 						TransferRecipient: address.MustParseAddr("EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8"),
-						// CustomPayload:    tvm.EmptyCell, // default for *cell.Cell
+						// CustomPayload is nil by default.
 						ForwardPayload:   mustToCell(Foo{Any: mustToCell(Baz{Val: address.MustParseAddr("EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8")})}),
 						ForwardTonAmount: tlb.MustFromTON("0.01"),
 					}),
@@ -202,7 +202,7 @@ func TestDecodeJSONMapFromCell(t *testing.T) {
 				QueryID:           0,
 				JettonAmount:      tlb.MustFromTON("0.02"),
 				TransferRecipient: address.MustParseAddr("EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8"),
-				// CustomPayload:    tvm.EmptyCell, // default for *cell.Cell
+				// CustomPayload is nil by default.
 				ForwardPayload:   mustToCell(Foo{Any: mustToCell(Baz{Val: address.MustParseAddr("EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8")})}),
 				ForwardTonAmount: tlb.MustFromTON("0.01"),
 			}),
@@ -211,7 +211,7 @@ func TestDecodeJSONMapFromCell(t *testing.T) {
 				"QueryID":           float64(0),
 				"JettonAmount":      "20000000",
 				"TransferRecipient": "EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8",
-				"CustomPayload":     "te6cckEBAgEAMwABDzmJaAAAAAAMAQBLAAAAA4AAbW63Q2k6USavDXT1yIHGz6nqGKQk7fyzwdLldq2YG1B7fNdk",
+				"CustomPayload":     nil,
 				"ForwardPayload": map[string]any{
 					"Any": map[string]any{
 						"Val": "EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8",
@@ -258,7 +258,7 @@ func TestDecodeJSONMapFromCell(t *testing.T) {
 									"QueryID":           float64(0),
 									"JettonAmount":      "20000000",
 									"TransferRecipient": "EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8",
-									"CustomPayload":     "te6cckEBAgEAMwABDzmJaAAAAAAMAQBLAAAAA4AAbW63Q2k6USavDXT1yIHGz6nqGKQk7fyzwdLldq2YG1B7fNdk",
+									"CustomPayload":     nil,
 									"ForwardPayload": map[string]any{
 										"Any": map[string]any{
 											"Val": "EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8",
@@ -360,7 +360,7 @@ func TestDecodeJSONMapFromCellIteratively(t *testing.T) {
 									"QueryID":           float64(0),
 									"JettonAmount":      "20000000",
 									"TransferRecipient": "EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8",
-									"CustomPayload":     "te6cckEBAgEAMwABDzmJaAAAAAAMAQBLAAAAA4AAbW63Q2k6USavDXT1yIHGz6nqGKQk7fyzwdLldq2YG1B7fNdk",
+									"CustomPayload":     nil,
 									"ForwardPayload": map[string]any{
 										"Any": map[string]any{
 											"Val": "EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8",
@@ -477,4 +477,44 @@ func TestDecodeJSONMapFromCellIteratively(t *testing.T) {
 			require.Equal(t, tt.wantMap, gotMap, "Resolve() gotMap = %v, want %v", gotMap, tt.wantMap)
 		})
 	}
+}
+
+func TestDecodeTLBCellToAnyShortCellIsUnknown(t *testing.T) {
+	for _, bits := range []uint{1, 8, 31} {
+		c := cell.BeginCell().MustStoreUInt(0, bits).EndCell()
+		_, err := codec.DecodeTLBCellToAny(c, nil)
+		require.ErrorIs(t, err, codec.ErrUnknownMessage, "bits=%d", bits)
+	}
+}
+
+// A short inline Either payload must be kept as an opaque cell instead of
+// failing recursive resolution.
+func TestResolveNotificationWithInlineForwardPayload(t *testing.T) {
+	addr := address.MustParseAddr("EQADa3W6G0nSiTV4a6euRA42fU9QxSEnb-WeDpcrtWzA2jM8")
+	payload := cell.BeginCell().MustStoreUInt(0xaa, 8).EndCell()
+	c, err := tlb.ToCell(wallet.TransferNotificationForRecipient{
+		QueryID:           1,
+		JettonAmount:      tlb.MustFromTON("0.02"),
+		TransferInitiator: addr,
+		ForwardPayload:    payload,
+	})
+	require.NoError(t, err)
+
+	registry := codec.NewResolverRegistry(
+		codec.NewTypedResolver(resolvers.NewCellToStructResolver(wallet.TLBs)),
+		codec.NewTypedResolver(resolvers.NewStructToMapResolver(wallet.TLBs)),
+	)
+	norm, err := registry.Resolve(c)
+	require.NoError(t, err)
+
+	raw, err := json.Marshal(norm)
+	require.NoError(t, err)
+	var got map[string]any
+	require.NoError(t, json.Unmarshal(raw, &got))
+
+	wantRaw, err := json.Marshal(payload)
+	require.NoError(t, err)
+	var want string
+	require.NoError(t, json.Unmarshal(wantRaw, &want))
+	require.Equal(t, want, got["ForwardPayload"])
 }

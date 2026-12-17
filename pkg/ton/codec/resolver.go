@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+
+	"github.com/samber/lo"
 )
 
 // Resolver is a generic interface for resolving input to output
@@ -48,7 +50,8 @@ func NewTypedResolver[IN any, OUT any](resolver Resolver[IN, OUT]) TypedResolver
 	return NewTypedResolverWith(resolver, key)
 }
 
-// NewTypedResolverWith creates a TypedResolver from a generic Resolver with a specified key
+// NewTypedResolverWith creates a TypedResolver from a generic Resolver with a specified key.
+// Nil inputs (including typed nils) are never dispatched.
 func NewTypedResolverWith[IN any, OUT any](resolver Resolver[IN, OUT], key string) TypedResolver {
 	if resolverWithCheck, ok := resolver.(ResolverChecker[IN]); ok {
 		// Custom CanResolve implementation
@@ -56,7 +59,7 @@ func NewTypedResolverWith[IN any, OUT any](resolver Resolver[IN, OUT], key strin
 			key:      key,
 			resolver: resolver,
 			canResolve: func(in any) bool {
-				if in == nil {
+				if lo.IsNil(in) {
 					return false
 				}
 
@@ -76,7 +79,7 @@ func NewTypedResolverWith[IN any, OUT any](resolver Resolver[IN, OUT], key strin
 			key:      resolverWithKey.Key(),
 			resolver: resolver,
 			canResolve: func(in any) bool {
-				if in == nil {
+				if lo.IsNil(in) {
 					return false
 				}
 
@@ -97,11 +100,16 @@ func NewTypedResolverWith[IN any, OUT any](resolver Resolver[IN, OUT], key strin
 		}
 	}
 
-	// Default implementation: check type assertion
+	// Default implementation: check type assertion, but never dispatch nil values
+	// (a typed nil would otherwise satisfy the assertion and reach Resolve).
 	return &typedResolver[IN, OUT]{
 		key:      key,
 		resolver: resolver,
 		canResolve: func(in any) bool {
+			if lo.IsNil(in) {
+				return false
+			}
+
 			_, ok := in.(IN)
 			return ok
 		},

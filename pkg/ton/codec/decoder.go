@@ -26,7 +26,9 @@ func DecodeTLBCellToAny(c *cell.Cell, tlbs tvm.TLBMap) (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to begin parsing cell: %w", err)
 	}
-	if r.BitsLeft() == 0 {
+	// Anything shorter than an opcode cannot be a known message. Treat it as
+	// unknown so callers can keep it as an opaque cell instead of failing hard.
+	if r.BitsLeft() < 32 {
 		return nil, ErrUnknownMessage
 	}
 	opcode, err := r.PreloadUInt(32)
