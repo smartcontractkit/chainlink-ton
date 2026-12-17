@@ -145,7 +145,7 @@ func (a *TONAccessor) GetAllConfigsLegacy(ctx context.Context, destChainSelector
 		if !errors.Is(err, ErrNoBindings) && err != nil {
 			return ccipocr3.ChainConfigSnapshot{}, nil, fmt.Errorf("failed to get current offramp config: %w", err)
 		}
-		if offrampConfig.StaticConfig.ChainSelector != destChainSelector {
+		if err == nil && offrampConfig.StaticConfig.ChainSelector != destChainSelector {
 			return ccipocr3.ChainConfigSnapshot{}, nil, fmt.Errorf("offramp static config chain selector %d does not match requested dest chain selector %d. This shouldn't happen", offrampConfig.StaticConfig.ChainSelector, destChainSelector)
 		}
 		config.Offramp = offrampConfig
@@ -429,6 +429,9 @@ func (a *TONAccessor) GetExpectedNextSequenceNumber(ctx context.Context, dest cc
 	if err != nil {
 		return 0, err
 	}
+	if !value.IsUint64() {
+		return 0, fmt.Errorf("expected next sequence number %s out of uint64 range for dest chain %v", value, dest)
+	}
 
 	seqNum := value.Uint64()
 	if seqNum == 0 {
@@ -568,6 +571,7 @@ func (a *TONAccessor) processCommitReports(ctx context.Context, logs []lptypes.T
 	for _, log := range logs {
 		ev, err := a.validateCommitReportAcceptedEvent(log, ts)
 		if err != nil {
+			lggr.Warnw("skipping invalid commit report", "err", err, "txHash", log.TxHash, "report", log.TypedData)
 			continue
 		}
 		if ev.MerkleRoot == nil {
@@ -582,8 +586,8 @@ func (a *TONAccessor) processCommitReports(ctx context.Context, logs []lptypes.T
 		if ev.PriceUpdates != nil {
 			priceUpdates, err = a.processPriceUpdates(ev.PriceUpdates)
 			if err != nil {
-				lggr.Errorw("failed to process price updates", "err", err, "priceUpdates", ev.PriceUpdates)
-				continue
+				lggr.Errorw("dropping unprocessable price updates from commit report", "err", err, "priceUpdates", ev.PriceUpdates)
+				priceUpdates = ccipocr3.PriceUpdates{}
 			}
 		}
 
@@ -662,7 +666,7 @@ func (a *TONAccessor) ExecutedMessages(
 	// trim empty ranges from rangesPerChain to avoid unnecessary queries
 	nonEmptyRangesPerChain := make(map[ccipocr3.ChainSelector][]ccipocr3.SeqNumRange)
 	for chain, seqRange := range ranges {
-		if len(ranges) > 0 {
+		if len(seqRange) > 0 {
 			nonEmptyRangesPerChain[chain] = seqRange
 		}
 	}
@@ -718,8 +722,7 @@ func (a *TONAccessor) ExecutedMessages(
 			// Parse the raw results into typed events (no filtering needed, already filtered at DB level)
 			typedLogs, err := query.DecodedLogs[offramp.ExecutionStateChanged](logs)
 			if err != nil {
-				lggr.Errorw("failed to decode ExecutionStateChanged events", "err", err)
-				continue
+				return nil, fmt.Errorf("failed to decode ExecutionStateChanged events: %w", err)
 			}
 
 			for _, typedLog := range typedLogs {
@@ -865,6 +868,9 @@ func (a *TONAccessor) GetLatestPriceSeqNr(ctx context.Context) (ccipocr3.SeqNum,
 	value, err := result.Int(0)
 	if err != nil {
 		return 0, err
+	}
+	if !value.IsUint64() {
+		return 0, fmt.Errorf("latest price sequence number %s out of uint64 range", value)
 	}
 	return ccipocr3.SeqNum(value.Uint64()), nil
 }

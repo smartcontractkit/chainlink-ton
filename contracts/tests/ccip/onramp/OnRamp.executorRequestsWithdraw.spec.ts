@@ -1,4 +1,4 @@
-import { Address, beginCell, Cell, Sender, toNano } from '@ton/core'
+import { Address, beginCell, Cell, Dictionary, Sender, toNano } from '@ton/core'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 
 import { generateRandomContractId } from '../../../testing/helpers/common/utils'
@@ -294,6 +294,37 @@ describe('OnRamp - ExecutorRequestsWithdraw address validation', () => {
       to: mockRouter.address,
       op: rt.Router_WithdrawToTokenPool.PREFIX,
     })
+  })
+
+  it('settles the executor when destPoolData is a library cell', async () => {
+    // Published so plain parsing resolves it to 32 bytes that fit the limit; the
+    // off-chain accessor can't decode the raw library cell emitted in the event.
+    const libContent = beginCell().storeUint(0, 256).endCell()
+    const libs = Dictionary.empty(Dictionary.Keys.BigUint(256), Dictionary.Values.Cell())
+    libs.set(BigInt(`0x${libContent.hash().toString('hex')}`), libContent)
+    blockchain.libs = beginCell().storeDictDirect(libs).endCell()
+    const libRef = beginCell()
+      .storeUint(2, 8)
+      .storeBuffer(libContent.hash())
+      .endCell({ exotic: true })
+
+    try {
+      const result = await sendWithdraw(
+        VALID_EVM_TOKEN_ADDRESS,
+        ChainFamilySelectors.evm,
+        libRef,
+        32n,
+      )
+
+      expectWithdrawFailure(result, BigInt(or.OnRamp.Errors['OnRamp_Error.InvalidSourceTokenData']))
+      expect(result.transactions).not.toHaveTransaction({
+        from: onramp.address,
+        to: mockRouter.address,
+        op: rt.Router_WithdrawToTokenPool.PREFIX,
+      })
+    } finally {
+      blockchain.libs = undefined
+    }
   })
 
   it('settles the executor for a 20-byte dest token address', async () => {

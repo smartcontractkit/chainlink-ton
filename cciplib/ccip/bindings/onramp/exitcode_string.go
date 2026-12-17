@@ -20,11 +20,13 @@ func _() {
 	_ = x[FeePaymentsWithJettonsNotSupported-13409]
 	_ = x[TokenAdminRegistryNotSet-13410]
 	_ = x[TokenAdminRegistryAlreadySet-13411]
+	_ = x[UnhandledLegacyBounce-13412]
+	_ = x[InvalidSourceTokenData-13413]
 }
 
-const _ExitCode_name = "UnknownDestChainSelectorUnauthorizedSenderNotAllowedInvalidConfigUnknownTokenInsufficientValueInvalidDestTokenAddressSourceTokenDataTooLargePendingFeeReservationsUnderflowFeePaymentsWithJettonsNotSupportedTokenAdminRegistryNotSetTokenAdminRegistryAlreadySet"
+const _ExitCode_name = "UnknownDestChainSelectorUnauthorizedSenderNotAllowedInvalidConfigUnknownTokenInsufficientValueInvalidDestTokenAddressSourceTokenDataTooLargePendingFeeReservationsUnderflowFeePaymentsWithJettonsNotSupportedTokenAdminRegistryNotSetTokenAdminRegistryAlreadySetUnhandledLegacyBounceInvalidSourceTokenData"
 
-var _ExitCode_index = [...]uint16{0, 24, 36, 52, 65, 77, 94, 117, 140, 171, 205, 229, 257}
+var _ExitCode_index = [...]uint16{0, 24, 36, 52, 65, 77, 94, 117, 140, 171, 205, 229, 257, 278, 300}
 
 func (i ExitCode) String() string {
 	idx := int(i) - 13400
