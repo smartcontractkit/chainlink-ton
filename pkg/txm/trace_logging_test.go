@@ -2,6 +2,7 @@ package txm
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"testing"
 
@@ -25,7 +26,7 @@ func TestLazyTraceDumpRendersOnlyWhenDebugEnabled(t *testing.T) {
 	var renders int
 	dump := lazyTraceDump(func() string {
 		renders++
-		return "trace"
+		return "rendered"
 	})
 
 	testLoggerAtLevel(zapcore.InfoLevel, io.Discard).Debugw("Msg tree trace", zap.Stringer("trace", dump))
@@ -38,10 +39,12 @@ func TestLazyTraceDumpRendersOnlyWhenDebugEnabled(t *testing.T) {
 func TestLazyTraceDumpEncodesAsTraceString(t *testing.T) {
 	var buf bytes.Buffer
 	dump := lazyTraceDump(func() string {
-		return "trace"
+		return "rendered"
 	})
 
 	testLoggerAtLevel(zapcore.DebugLevel, &buf).Debugw("Msg tree trace", zap.Stringer("trace", dump))
-	require.Contains(t, buf.String(), `"trace":"trace"`)
-	require.NotContains(t, buf.String(), `"trace":{"trace"`)
+
+	var entry map[string]any
+	require.NoError(t, json.Unmarshal(buf.Bytes(), &entry))
+	require.Equal(t, "rendered", entry["trace"])
 }
