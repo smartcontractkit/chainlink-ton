@@ -19,7 +19,6 @@ const (
 	// Facility ID 525 * 100 = 52500
 	ExitCodeOnlyOwner ExitCode = iota + 52500
 	ExitCodeOnlyBeneficiary
-	ExitCodeOnlySendExcessesToSender
 	ExitCodeInitPending
 	ExitCodeOnlyToken
 	ExitCodeNoPendingInit
