@@ -1,6 +1,7 @@
 package txm
 
 import (
+	"bytes"
 	"io"
 	"testing"
 
@@ -11,10 +12,10 @@ import (
 	"github.com/smartcontractkit/chainlink-common/pkg/logger"
 )
 
-func testLoggerAtLevel(lvl zapcore.Level) logger.Logger {
+func testLoggerAtLevel(lvl zapcore.Level, w io.Writer) logger.Logger {
 	core := zapcore.NewCore(
 		zapcore.NewJSONEncoder(zap.NewProductionEncoderConfig()),
-		zapcore.AddSync(io.Discard),
+		zapcore.AddSync(w),
 		lvl,
 	)
 	return logger.NewWithCores(core)
@@ -27,9 +28,20 @@ func TestLazyTraceDumpRendersOnlyWhenDebugEnabled(t *testing.T) {
 		return "trace"
 	})
 
-	testLoggerAtLevel(zapcore.InfoLevel).Debugw("Msg tree trace", "trace", dump)
+	testLoggerAtLevel(zapcore.InfoLevel, io.Discard).Debugw("Msg tree trace", zap.Stringer("trace", dump))
 	require.Zero(t, renders, "dump must not be rendered when debug is disabled")
 
-	testLoggerAtLevel(zapcore.DebugLevel).Debugw("Msg tree trace", "trace", dump)
+	testLoggerAtLevel(zapcore.DebugLevel, io.Discard).Debugw("Msg tree trace", zap.Stringer("trace", dump))
 	require.Equal(t, 1, renders)
+}
+
+func TestLazyTraceDumpEncodesAsTraceString(t *testing.T) {
+	var buf bytes.Buffer
+	dump := lazyTraceDump(func() string {
+		return "trace"
+	})
+
+	testLoggerAtLevel(zapcore.DebugLevel, &buf).Debugw("Msg tree trace", zap.Stringer("trace", dump))
+	require.Contains(t, buf.String(), `"trace":"trace"`)
+	require.NotContains(t, buf.String(), `"trace":{"trace"`)
 }

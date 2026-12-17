@@ -1,13 +1,9 @@
 package txm
 
-import "go.uber.org/zap/zapcore"
-
-// lazyTraceDump renders a trace visualization only when the log entry is
-// actually emitted. It is passed to Debugw as a zapcore.ObjectMarshaler, so no
-// dump work is done when debug logging is disabled.
+// lazyTraceDump renders a trace visualization only when String is called. Pass
+// it through zap.Stringer so disabled debug logs never call it.
 type lazyTraceDump func() string
 
-func (f lazyTraceDump) MarshalLogObject(enc zapcore.ObjectEncoder) error {
-	enc.AddString("trace", f())
-	return nil
+func (f lazyTraceDump) String() string {
+	return f()
 }

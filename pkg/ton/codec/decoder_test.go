@@ -3,6 +3,7 @@ package codec_test
 import (
 	"encoding/json"
 	"math/big"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -489,14 +490,14 @@ type dagBranch struct {
 	Right *cell.Cell `tlb:"^"`
 }
 
-var memoLeafLoads int
+var memoLeafLoads atomic.Int32
 
 type memoLeaf struct {
 	_ tlb.Magic `tlb:"#0000000c" json:"-"` //nolint:revive // magic opcode field
 }
 
 func (m *memoLeaf) LoadFromCell(_ *cell.Slice) error {
-	memoLeafLoads++
+	memoLeafLoads.Add(1)
 	return nil
 }
 
@@ -511,7 +512,7 @@ func TestDecodeTLBMemoizesDecodedCells(t *testing.T) {
 	parsed, err := cell.FromBOC(root.ToBOC())
 	require.NoError(t, err)
 
-	memoLeafLoads = 0
+	memoLeafLoads.Store(0)
 	done := make(chan error, 1)
 	go func() {
 		_, _, decodeErr := codec.DecodeTLBValToJSON(parsed, tlbs)
@@ -524,7 +525,7 @@ func TestDecodeTLBMemoizesDecodedCells(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("decoding a shared-cell DAG did not complete in bounded time")
 	}
-	require.Equal(t, 1, memoLeafLoads, "shared cell must be decoded once")
+	require.Equal(t, int32(1), memoLeafLoads.Load(), "shared cell must be decoded once")
 }
 
 type dupRef struct {

@@ -84,12 +84,16 @@ func cellOpcode(c *cell.Cell) (uint64, error) {
 	return opcode, nil
 }
 
-// DecodeTLBStructToJSON normalizes a TL-B struct to a JSON-friendly map.
+// DecodeTLBStructToJSON normalizes v into a JSON-friendly map. The returned map
+// may share nested maps when cells are referenced more than once; callers must
+// treat it as read-only.
 func DecodeTLBStructToJSON(v any, tlbs ...tvm.TLBMap) (string, map[string]any, error) {
 	return newDecoder(tlbs...).structToJSON(v)
 }
 
-// DecodeTLBValToJSON normalizes a TL-B value to JSON.
+// DecodeTLBValToJSON normalizes v into a JSON-friendly value. The returned
+// value may contain shared maps when cells are referenced more than once;
+// callers must treat it as read-only.
 func DecodeTLBValToJSON(v any, tlbs ...tvm.TLBMap) (string, any, error) {
 	return newDecoder(tlbs...).valToJSON(v)
 }
@@ -101,9 +105,8 @@ type decodedCell struct {
 	err      error
 }
 
-// decoder carries per-call state. memo avoids decoding the same cell twice; in
-// a parsed BOC all references to a cell share one *cell.Cell, so this also
-// collapses shared-cell DAGs.
+// decoder holds per-call state. memo caches results by cell identity, so shared
+// references in a parsed BOC are decoded once.
 type decoder struct {
 	tlbs []tvm.TLBMap
 	memo map[*cell.Cell]decodedCell
