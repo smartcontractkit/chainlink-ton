@@ -20,7 +20,7 @@ const (
 var ErrExpandedCellLimit = errors.New("expanded cell tree exceeds budget")
 
 // ExpandedCellBudget bounds the expanded tree a decoder may materialize.
-// Zero fields use the corresponding default.
+// Non-positive fields use the corresponding default.
 type ExpandedCellBudget struct {
 	MaxCells int // Maximum expanded cells.
 	MaxDepth int // Maximum reference depth.
@@ -31,20 +31,20 @@ type ExpandedCellBudget struct {
 // A BOC is a DAG, so a small input can otherwise expand to an exponentially
 // large tree.
 //
-// The budget is optional; the first value is used and zero fields fall back to
-// the default budget.
+// The budget is optional; the first value is used and non-positive fields fall
+// back to the default budget.
 func CheckExpandedCellBudget(c *cell.Cell, budget ...ExpandedCellBudget) error {
 	b := ExpandedCellBudget{
 		MaxCells: DefaultMaxExpandedCells,
 		MaxDepth: DefaultMaxExpandedCellDepth,
 	}
 	if len(budget) > 0 {
-		b = budget[0]
-		if b.MaxCells <= 0 {
-			b.MaxCells = DefaultMaxExpandedCells
+		override := budget[0]
+		if override.MaxCells > 0 {
+			b.MaxCells = override.MaxCells
 		}
-		if b.MaxDepth <= 0 {
-			b.MaxDepth = DefaultMaxExpandedCellDepth
+		if override.MaxDepth > 0 {
+			b.MaxDepth = override.MaxDepth
 		}
 	}
 
