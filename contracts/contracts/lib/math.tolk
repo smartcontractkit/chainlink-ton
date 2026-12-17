@@ -73,26 +73,22 @@ fun safeProd(a: int, b: int): (int, Math_Result) {
         return (-a, Math_Result.Ok);
     }
     
-    // Check for overflow by division
-    // If a > 0 and b > 0: check a <= INT_MAX / b
-    // If a < 0 and b < 0: check a >= INT_MAX / b (both negative)
-    // If a > 0 and b < 0: check a <= INT_MIN / b (will be negative check)
-    // If a < 0 and b > 0: check a >= INT_MIN / b (will be negative check)
-    
+    // Check for overflow by division. `/` rounds toward negative infinity, so a lower bound on a
+    // negative quotient needs the ceiling: the floor would accept one value past the limit.
     if (a > 0 && b > 0) {
         if (a > INT_MAX / b) {
             return (0, Math_Result.Overflow);
         }
     } else if (a < 0 && b < 0) {
-        if (a < INT_MAX / b) {
+        if (a < mulDivCeil(INT_MAX, 1, b)) {
             return (0, Math_Result.Overflow);
         }
     } else if (a > 0 && b < 0) {
-        if (b < INT_MIN / a) {
+        if (b < mulDivCeil(INT_MIN, 1, a)) {
             return (0, Math_Result.Underflow);
         }
     } else { // a < 0 && b > 0
-        if (a < INT_MIN / b) {
+        if (a < mulDivCeil(INT_MIN, 1, b)) {
             return (0, Math_Result.Underflow);
         }
     }
