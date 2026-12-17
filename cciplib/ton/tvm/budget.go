@@ -12,11 +12,10 @@ const (
 	// It is the number of cells allowed in a single message.
 	tvmMaxMessageCells = 1 << 13
 
-	// DefaultMaxExpandedCells is a decode-policy budget, not a TVM limit. A
-	// canonical CCIP execute report at the maximum payload sizes expands to
-	// roughly 1,900 cells, so 4x the TVM message limit leaves room for
-	// legitimate hash-shared cells while still rejecting fan-out DAGs that
-	// expand by orders of magnitude.
+	// DefaultMaxExpandedCells is a decode-policy budget, not a TVM limit. It is
+	// 4x the TON per-message cell limit, leaving room for legitimate hash-shared
+	// cells while still rejecting fan-out DAGs that expand by orders of
+	// magnitude.
 	DefaultMaxExpandedCells = 4 * tvmMaxMessageCells
 
 	// DefaultMaxExpandedCellDepth matches tonutils' BOC cell depth limit. It is

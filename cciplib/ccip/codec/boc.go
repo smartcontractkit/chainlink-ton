@@ -17,21 +17,21 @@ import (
 // in the tree would have its descriptor read as payload, while a shared-cell DAG
 // could expand to an arbitrarily large tree.
 //
-// Callers may pass explicit limits; otherwise tvm's default budget applies.
+// Callers may pass an optional limit; only the first value is used.
 // Exceeding a limit is a decode-policy failure, not a claim that the BOC is
 // invalid on TVM.
 //
 // Framing-malformed bytes (truncated header, zero roots) are rejected by
 // cell.FromBOC itself.
-func fromBOC(data []byte, limits ...tvm.ExpandedCellBudget) (*cell.Cell, error) {
+func fromBOC(data []byte, limit ...tvm.ExpandedCellBudget) (*cell.Cell, error) {
 	c, err := cell.FromBOC(data)
 	if err != nil {
 		return nil, err
 	}
 
 	var decodeErr error
-	if len(limits) > 0 {
-		decodeErr = common.CheckDecodableTreeWithLimits(c, limits[0])
+	if len(limit) > 0 {
+		decodeErr = common.CheckDecodableTreeWithLimits(c, limit[0])
 	} else {
 		decodeErr = common.CheckDecodableTree(c)
 	}

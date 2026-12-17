@@ -17,6 +17,12 @@ func ToCell(v any) (*cell.Cell, error) {
 	}
 
 	rv := reflect.ValueOf(v)
+	if rv.Kind() == reflect.Pointer && rv.IsNil() {
+		return nil, errors.New("cannot encode nil pointer")
+	}
+	if m, ok := v.(tlb.Marshaller); ok {
+		return m.ToCell()
+	}
 	switch rv.Kind() {
 	case reflect.Bool:
 		return cell.BeginCell().MustStoreBoolBit(rv.Bool()).EndCell(), nil

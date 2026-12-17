@@ -20,7 +20,8 @@ import (
 // TestExecutePluginCodecV1_MaxCanonicalReport pins the decode-budget headroom:
 // a canonical report at the protocol's maximum payload sizes must still decode.
 // Each SnakeBytes is capped at MaxCellChainBytes (the TON byte-snake limit), and
-// the report carries the maximum proof count.
+// the report carries the maximum proof count. The current report expands to
+// roughly 1,900 cells, well below the 32,768 expanded-cell budget.
 func TestExecutePluginCodecV1_MaxCanonicalReport(t *testing.T) {
 	ctx := context.Background()
 	mockExtraDataCodec := new(mocks.SourceChainExtraDataCodec)

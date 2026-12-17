@@ -426,7 +426,8 @@ type LockOrBurnExtra struct {
 	ReturnTo       *address.Address `tlb:"addr"`
 }
 
-// ReleaseOrMint releases or mints tokens on the destination chain. ReplyTo must be non-nil.
+// ReleaseOrMint releases or mints tokens on the destination chain. ReplyTo and
+// Delivery must be non-nil; Delivery is a required ref matching the Tolk layout.
 type ReleaseOrMint struct {
 	_                       tlb.Magic              `tlb:"#351f77e3" json:"-"` //nolint:revive // (opcode) should stay uninitialized
 	QueryID                 uint64                 `tlb:"## 64"`
