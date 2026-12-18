@@ -149,7 +149,7 @@ fun onInternalMessage(in: InMessage) {
         Router_CCIPReceiveConfirm => {
             // Check that the amount sent by the receiver is enough to cover confirmation trace costs. 
             // Approx 0.02 TON.
-            assert(in.valueCoins >= Router_Costs.receiveConfirm()) throw (Router_Error.InsufficientFee);
+            assert(in.valueCoins >= Router_Costs.receiveConfirmOrBounce()) throw (Router_Error.InsufficientFee);
             onCCIPReceiveConfirm(msg, in.senderAddress);
         }
         // Sender must be OffRamp
@@ -443,7 +443,7 @@ fun onRouteMessage(msg: Router_RouteMessage, message: Cell<Any2TVMMessage>, offr
     val ccipReceive: Receiver_CCIPReceiveV2 = {
         queryId: msg.queryId,
         execId: msg.execId,
-        confirmValue: Router_Costs.receiveConfirm() + grams("0.01"), // headroom for later changes
+        responseValue: Router_Costs.receiveConfirmOrBounce() + grams("0.01"), // headroom for later changes
         message,
         receiverAccounts: receiverAccountsOf(msg.receiver, message),
     };

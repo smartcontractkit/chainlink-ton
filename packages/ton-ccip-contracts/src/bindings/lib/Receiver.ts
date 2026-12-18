@@ -241,7 +241,7 @@ export const CCIPReceiver_InMessage = {
  > struct (0x5b4bc7a6) Receiver_CCIPReceiveV2 {
  >     execId: uint192
  >     queryId: uint64
- >     confirmValue: coins
+ >     responseValue: coins
  >     message: Cell<Any2TVMMessage>
  >     receiverAccounts: array<address>
  > }
@@ -250,7 +250,7 @@ export interface Receiver_CCIPReceiveV2 {
     readonly $: 'Receiver_CCIPReceiveV2'
     execId: uint192
     queryId: uint64
-    confirmValue: coins
+    responseValue: coins
     message: Any2TVMMessage
     receiverAccounts: array<c.Address>
 }
@@ -261,7 +261,7 @@ export const Receiver_CCIPReceiveV2 = {
     create(args: {
         execId: uint192
         queryId?: uint64
-        confirmValue: coins
+        responseValue: coins
         message: Any2TVMMessage
         receiverAccounts: array<c.Address>
     }): Receiver_CCIPReceiveV2 {
@@ -277,7 +277,7 @@ export const Receiver_CCIPReceiveV2 = {
             $: 'Receiver_CCIPReceiveV2',
             execId: s.loadUintBig(192),
             queryId: s.loadUintBig(64),
-            confirmValue: s.loadCoins(),
+            responseValue: s.loadCoins(),
             message: loadCellRef<Any2TVMMessage>(s, Any2TVMMessage.fromSlice),
             receiverAccounts: loadArrayOf<c.Address>(s,
                 (s) => s.loadAddress()
@@ -288,7 +288,7 @@ export const Receiver_CCIPReceiveV2 = {
         b.storeUint(0x5b4bc7a6, 32);
         b.storeUint(self.execId, 192);
         b.storeUint(self.queryId, 64);
-        b.storeCoins(self.confirmValue);
+        b.storeCoins(self.responseValue);
         storeCellRef<Any2TVMMessage>(self.message, b, Any2TVMMessage.store);
         storeArrayOf<c.Address>(self.receiverAccounts, b,
             (v,b) => b.storeAddress(v)
