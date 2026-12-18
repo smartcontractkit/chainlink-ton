@@ -117,6 +117,27 @@ func TestParseLispTuple(t *testing.T) {
 			},
 			expectErr: true,
 		},
+		{
+			name: "malformed input - node without a tail",
+			input: []any{
+				[]any{big.NewInt(1)},
+			},
+			expectErr: true,
+		},
+		{
+			name: "malformed input - node with trailing elements",
+			input: []any{
+				[]any{big.NewInt(1), nil, big.NewInt(2)},
+			},
+			expectErr: true,
+		},
+		{
+			name: "malformed input - truncated final node",
+			input: []any{
+				[]any{big.NewInt(1), []any{big.NewInt(2)}},
+			},
+			expectErr: true,
+		},
 	}
 
 	for _, tt := range tests {

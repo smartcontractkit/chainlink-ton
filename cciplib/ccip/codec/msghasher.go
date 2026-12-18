@@ -83,13 +83,16 @@ func (m messageHasherV1) Hash(ctx context.Context, msg ccipocr3.Message) (ccipoc
 	 * - TokenAmounts (ref)
 	*/
 
+	onRampCell, err := common.CrossChainAddress(msg.Header.OnRamp).ToCell()
+	if err != nil {
+		return [32]byte{}, fmt.Errorf("pack onramp address: %w", err)
+	}
+
 	metadataHash := cell.BeginCell().
 		MustStoreSlice(stringSha256("Any2TVMMessageHashV1"), 256). // type hash
 		MustStoreUInt(header.SourceChainSelector, 64).
 		MustStoreUInt(header.DestChainSelector, 64).
-		MustStoreRef(cell.BeginCell().
-			MustStoreSlice([]byte{uint8(len(msg.Header.OnRamp))}, 8). //nolint:gosec // OnRamp address length is always under 256 bytes
-			MustStoreSlice(msg.Header.OnRamp, uint(len(msg.Header.OnRamp))*8).EndCell()).
+		MustStoreRef(onRampCell).
 		EndCell().
 		Hash()
 
@@ -122,13 +125,12 @@ func (m messageHasherV1) Hash(ctx context.Context, msg ccipocr3.Message) (ccipoc
 	headerCell.MustStoreUInt(header.Nonce, 64)
 	builder.MustStoreRef(headerCell.EndCell())
 
-	sender := common.CrossChainAddress(msg.Sender)
+	senderCell, err := common.CrossChainAddress(msg.Sender).ToCell()
+	if err != nil {
+		return [32]byte{}, fmt.Errorf("pack sender address: %w", err)
+	}
 	// storing sender ref
-	builder.MustStoreRef(
-		cell.BeginCell().
-			MustStoreSlice([]byte{uint8(len(sender))}, 8). //nolint:gosec // sender len is always under 256 bytes
-			MustStoreSlice(sender, uint(len(sender))*8).
-			EndCell())
+	builder.MustStoreRef(senderCell)
 
 	builder.
 		MustStoreRef(dataCell).

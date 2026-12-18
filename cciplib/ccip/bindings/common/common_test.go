@@ -11,6 +11,8 @@ import (
 	"github.com/xssnick/tonutils-go/address"
 	"github.com/xssnick/tonutils-go/tlb"
 	"github.com/xssnick/tonutils-go/tvm/cell"
+
+	"github.com/smartcontractkit/chainlink-ton/cciplib/ton/tvm"
 )
 
 func TestCrossChainAddress_ToCell(t *testing.T) {
@@ -837,5 +839,110 @@ func TestMaxArrayLength_Validation(t *testing.T) {
 		c, err := packArrayToCell(maxArray)
 		require.NoError(t, err)
 		require.NotNil(t, c)
+	})
+}
+
+func TestCheckDecodableTree(t *testing.T) {
+	t.Run("accepts canonical snake", func(t *testing.T) {
+		c, err := SnakeBytes(make([]byte, 1024)).ToCell()
+		require.NoError(t, err)
+		require.NoError(t, CheckDecodableTree(c))
+	})
+
+	t.Run("rejects shared-cell DAG", func(t *testing.T) {
+		// Each level references the previous cell twice, so 21 unique cells encode
+		// 2^21-1 reference paths. This is valid on TVM, but expanding every path
+		// would materialize millions of nodes; the decode budget rejects it.
+		c := cell.BeginCell().EndCell()
+		for i := 0; i < 20; i++ {
+			c = cell.BeginCell().MustStoreRef(c).MustStoreRef(c).EndCell()
+		}
+		err := CheckDecodableTree(c)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "exceeds budget")
+	})
+
+	t.Run("rejects non-ordinary cell", func(t *testing.T) {
+		err := CheckDecodableTree(makeLibraryRefCell(t))
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "library-reference")
+	})
+
+	t.Run("rejects non-ordinary cell in a shared subtree", func(t *testing.T) {
+		shared := cell.BeginCell().MustStoreRef(makeLibraryRefCell(t)).EndCell()
+		root := cell.BeginCell().MustStoreRef(shared).MustStoreRef(shared).EndCell()
+
+		err := CheckDecodableTree(root)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "library-reference")
+	})
+}
+
+func TestCheckDecodableTreeWithLimitsHonorsDepth(t *testing.T) {
+	c := cell.BeginCell().EndCell()
+	for i := 0; i < 3; i++ {
+		c = cell.BeginCell().MustStoreRef(c).EndCell()
+	}
+
+	err := CheckDecodableTreeWithLimits(c, tvm.ExpandedCellBudget{MaxDepth: 2})
+	require.ErrorIs(t, err, tvm.ErrExpandedCellLimit)
+}
+
+func TestSnakeRefRejectsNonOrdinaryCells(t *testing.T) {
+	t.Run("element", func(t *testing.T) {
+		root := cell.BeginCell().MustStoreRef(makeLibraryRefCell(t)).EndCell()
+
+		var s SnakeRef[UInt32]
+		err := s.LoadFromCell(root.MustBeginParse())
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "library-reference")
+	})
+
+	t.Run("chain", func(t *testing.T) {
+		elem := cell.BeginCell().MustStoreUInt(1, 32).EndCell()
+		root := cell.BeginCell().
+			MustStoreRef(elem).
+			MustStoreRef(elem).
+			MustStoreRef(elem).
+			MustStoreRef(makeLibraryRefCell(t)).
+			EndCell()
+
+		var s SnakeRef[UInt32]
+		err := s.LoadFromCell(root.MustBeginParse())
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "library-reference")
+	})
+}
+
+func TestLispListRejectsNonOrdinaryCells(t *testing.T) {
+	t.Run("element", func(t *testing.T) {
+		root := cell.BeginCell().
+			MustStoreRef(cell.BeginCell().EndCell()).
+			MustStoreRef(makeLibraryRefCell(t)).
+			EndCell()
+
+		var l LispList[UInt32]
+		err := l.LoadFromCell(root.MustBeginParse())
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "library-reference")
+	})
+
+	t.Run("chain", func(t *testing.T) {
+		root := cell.BeginCell().
+			MustStoreRef(makeLibraryRefCell(t)).
+			MustStoreRef(cell.BeginCell().EndCell()).
+			EndCell()
+
+		var l LispList[UInt32]
+		err := l.LoadFromCell(root.MustBeginParse())
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "library-reference")
+	})
+
+	t.Run("root", func(t *testing.T) {
+		var l LispList[UInt32]
+		err := l.LoadFromCell(makeLibraryRefCell(t).MustBeginParse())
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "library-reference")
 	})
 }

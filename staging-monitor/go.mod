@@ -13,7 +13,7 @@ require (
 	github.com/smartcontractkit/chainlink-common v0.11.2-0.20260915214759-02f2214d5823
 	github.com/smartcontractkit/chainlink-deployments-framework v0.126.0
 	github.com/smartcontractkit/chainlink-ton v1.0.5-0.20261120192314-cbcce0c797bc
-	github.com/smartcontractkit/chainlink-ton/cciplib v0.1.1-0.20261202134223-f4927a22773f
+	github.com/smartcontractkit/chainlink-ton/cciplib v0.1.1-0.20261217170549-8a34aff8c476
 	github.com/smartcontractkit/chainlink-ton/deployment v0.0.0-20261120192314-cbcce0c797bc
 	github.com/xssnick/tonutils-go v1.18.0
 )

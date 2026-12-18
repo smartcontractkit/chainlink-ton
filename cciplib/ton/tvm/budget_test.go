@@ -1,4 +1,4 @@
-package codec
+package tvm
 
 import (
 	"testing"
@@ -83,14 +83,4 @@ func TestCheckExpandedCellBudget(t *testing.T) {
 	t.Run("nil passes", func(t *testing.T) {
 		require.NoError(t, CheckExpandedCellBudget(nil))
 	})
-}
-
-func BenchmarkCheckExpandedCellBudget(b *testing.B) {
-	c := linearChain(1024)
-	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
-		if err := CheckExpandedCellBudget(c); err != nil {
-			b.Fatal(err)
-		}
-	}
 }
