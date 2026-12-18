@@ -27,7 +27,7 @@
   "devDependencies": {
     "@changesets/changelog-github": "^0.5.1",
     "@changesets/cli": "~2.29.2",
-    "semver": "^7.7.1"
+    "semver": "^7.8.6"
   },
   "resolutions": {
     "ajv": "^8.18.0",
