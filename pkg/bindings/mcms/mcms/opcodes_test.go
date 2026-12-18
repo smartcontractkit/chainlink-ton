@@ -8,7 +8,7 @@ import (
 )
 
 // TestMCMSMessageOpcodes verifies every registered MCMS message opcode matches
-// crc32 of its Tolk struct name (MCMS_<GoTypeName>).
+// the opcode declared by its Tolk struct (MCMS_<GoTypeName>).
 func TestMCMSMessageOpcodes(t *testing.T) {
 	tvmtest.CheckOpcodes(t, TLBs, tvmtest.OpcodeSpec{
 		Prefix:  "MCMS_",

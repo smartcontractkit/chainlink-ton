@@ -8,7 +8,7 @@ import (
 )
 
 // TestBurnMintMessageOpcodes verifies every registered message opcode matches
-// crc32 of its Tolk struct name (BurnMintTokenPool_<GoTypeName>).
+// the opcode declared by its Tolk struct (BurnMintTokenPool_<GoTypeName>).
 func TestBurnMintMessageOpcodes(t *testing.T) {
 	tvmtest.CheckOpcodes(t, TLBs, tvmtest.OpcodeSpec{
 		Prefix:  "BurnMintTokenPool_",
