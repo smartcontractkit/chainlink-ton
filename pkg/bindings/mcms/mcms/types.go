@@ -257,7 +257,7 @@ type OpExecuted struct {
 	Nonce uint64           `tlb:"## 40"` // The nonce of the operation.
 	To    *address.Address `tlb:"addr"`  // The address to which the operation is directed.
 	Data  *cell.Cell       `tlb:"^"`     // The data to be sent with the operation. // body
-	Value tlb.Coins        `tlb:"^"`     // The value to be sent with the operation. // coins
+	Value tlb.Coins        `tlb:"."`     // The value to be sent with the operation. // coins
 }
 
 // Sent back to sender when an error report is successfully submitted.
@@ -294,8 +294,7 @@ type ExpiredRootsCleaned struct {
 	// Query ID of the change request.
 	QueryID uint64 `tlb:"## 64"`
 
-	Roots       common.SnakedCell[Root]       `tlb:"^"` // The cleaned up roots
-	ValidUntils common.SnakedCell[ValidUntil] `tlb:"^"` // The validUntil times for respective roots
+	Roots common.SnakedCell[RootDescriptor] `tlb:"^"` // The cleaned up roots
 }
 
 // Emitted when a bounced message is handled.
@@ -572,16 +571,6 @@ type SignerGroup struct {
 // Data.SeenSignedHashes value wrapper
 type SeenSignedHash struct {
 	Val bool `tlb:"bool"`
-}
-
-// Roots as vec<uint256> value wrapper
-type Root struct {
-	Val *tlbe.Uint256 `tlb:"."`
-}
-
-// ValidUntils as vec<uint64> value wrapper
-type ValidUntil struct {
-	Val uint64 `tlb:"## 64"`
 }
 
 // --- Constants ---
