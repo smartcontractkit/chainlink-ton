@@ -597,6 +597,10 @@ const ERROR_TIMESTAMP = 2;
 
 const DEFAULT_FINALIZATION_TIMEOUT = 10; // in seconds
 
+/// Maximum number of calls in a batch. TVM allows at most 255 actions per transaction;
+/// executing a batch queues 2 actions per call (send + event emit) plus 2 fixed actions (rent reserve + reply).
+const MAX_BATCH_CALLS: int = (255 - 2) / 2;
+
 /// Prefix of a rich bounce body (see `RichBounceBody` in the Tolk stdlib).
 const RICH_BOUNCE_PREFIX = 0xfffffffe;
 
@@ -643,6 +647,9 @@ enum Timelock_Error {
 
     /// Thrown when trying to report an error for an operation that is not the current pending operation.
     OperationNotPending
+
+    /// Thrown when a batch contains more calls than fit in a single transaction's action phase.
+    BatchTooLarge
 }
 
 // --- Methods ---
@@ -827,6 +834,7 @@ fun Timelock<T>.init(
 ///
 /// - the caller must have the 'proposer' or 'admin' role.
 /// - all payloads must not start with a blocked function selector.
+/// - the batch must not contain more than MAX_BATCH_CALLS calls.
 ///
 fun Timelock<T>.scheduleBatch(
     mutate self,
@@ -847,6 +855,7 @@ fun Timelock<T>.scheduleBatch(
     var index = 0;
     var cc = calls.iter();
     while (!cc.empty()) {
+        assert(index < MAX_BATCH_CALLS) throw (Timelock_Error.BatchTooLarge);
         val call = cc.next();
         self.checkFunctionSelectorNotBlocked(call.data.beginParse());
 
@@ -1180,6 +1189,7 @@ fun Timelock<T>.unblockFunctionSelector(
 /// Requirements:
 ///
 /// - the caller must have the 'bypasser' or 'admin' role.
+/// - the batch must not contain more than MAX_BATCH_CALLS calls.
 ///
 fun Timelock<T>.bypasserExecuteBatch(
     mutate self,
@@ -1203,6 +1213,7 @@ fun Timelock<T>.bypasserExecuteBatch(
     var index = 0;
     var cc = calls.iter();
     while (!cc.empty()) {
+        assert(index < MAX_BATCH_CALLS) throw (Timelock_Error.BatchTooLarge);
         val call = cc.next();
         self.execute(call, BounceMode.Only256BitsOfBody);
 

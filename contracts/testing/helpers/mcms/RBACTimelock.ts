@@ -780,6 +780,8 @@ export const topics = {
 export const DONE_TIMESTAMP = 1n
 // Timestamp value used to mark an operation as error
 export const ERROR_TIMESTAMP = 2n
+// Maximum number of calls in a batch
+export const MAX_BATCH_CALLS = 126
 
 export const FACILITY_NAME = 'link.chain.ton.mcms.Timelock'
 export const FACILITY_ID = facilityId(crc32(FACILITY_NAME))
@@ -814,6 +816,8 @@ export enum Error {
   UnauthorizedInitializer,
   // Thrown when trying to report an error for an operation that is not the current pending operation.
   OperationNotPending,
+  // Thrown when a batch contains more calls than fit in a single transaction's action phase.
+  BatchTooLarge,
 }
 
 export class ContractClient implements Contract {
