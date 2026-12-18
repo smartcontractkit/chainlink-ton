@@ -8,7 +8,7 @@ import (
 )
 
 // TestLockReleaseLockboxMessageOpcodes verifies every registered message opcode
-// matches the opcode declared by its Tolk struct (LockReleaseLockboxTokenPool_<GoTypeName>).
+// matches crc32 of its Tolk struct name (LockReleaseLockboxTokenPool_<GoTypeName>).
 func TestLockReleaseLockboxMessageOpcodes(t *testing.T) {
 	tvmtest.CheckOpcodes(t, TLBs, tvmtest.OpcodeSpec{
 		Prefix:  "LockReleaseLockboxTokenPool_",

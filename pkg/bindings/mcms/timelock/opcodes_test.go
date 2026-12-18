@@ -8,7 +8,7 @@ import (
 )
 
 // TestTimelockMessageOpcodes verifies every registered Timelock message opcode
-// matches the opcode declared by its Tolk struct (Timelock_<GoTypeName>).
+// matches crc32 of its Tolk struct name (Timelock_<GoTypeName>).
 func TestTimelockMessageOpcodes(t *testing.T) {
 	tvmtest.CheckOpcodes(t, TLBs, tvmtest.OpcodeSpec{
 		Prefix:  "Timelock_",
