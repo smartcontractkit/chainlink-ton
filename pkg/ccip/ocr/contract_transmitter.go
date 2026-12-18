@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/xssnick/tonutils-go/address"
 	"github.com/xssnick/tonutils-go/tlb"
@@ -61,6 +62,24 @@ func NewCCIPTransmitter(
 	}, nil
 }
 
+// parseOfframpAddress parses either a user-friendly base64 address or a raw
+// "workchain:hex" address.
+func parseOfframpAddress(addrStr string) (*address.Address, error) {
+	if strings.Contains(addrStr, ":") {
+		addr, err := address.ParseRawAddr(addrStr)
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse raw address %q: %w", addrStr, err)
+		}
+		return addr, nil
+	}
+
+	addr, err := address.ParseAddr(addrStr)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse address %q: %w", addrStr, err)
+	}
+	return addr, nil
+}
+
 func (c *ccipTransmitter) FromAccount(ctx context.Context) (ocrtypes.Account, error) {
 	client, err := c.txm.GetClient(ctx)
 	if err != nil {
@@ -83,6 +102,11 @@ func (c *ccipTransmitter) Transmit(
 ) error {
 	if len(sigs) > 32 {
 		return errors.New("too many signatures, maximum is 32")
+	}
+
+	offrampAddress, err := parseOfframpAddress(c.offrampAddress)
+	if err != nil {
+		return fmt.Errorf("invalid offramp address: %w", err)
 	}
 
 	rawContextBytes := rawReportContext(configDigest, seqNr)
@@ -115,7 +139,7 @@ func (c *ccipTransmitter) Transmit(
 	request := txm.Request{
 		Mode:            wallet.PayGasSeparately,
 		FromWallet:      w,
-		ContractAddress: *address.MustParseAddr(c.offrampAddress),
+		ContractAddress: *offrampAddress,
 		Body:            argsCell,
 		Amount:          *finalAmount,
 		Bounce:          true,
@@ -125,7 +149,7 @@ func (c *ccipTransmitter) Transmit(
 	c.lggr.Infow("Transmitting OCR report",
 		"txID", txID,
 		"from", w.WalletAddress().String(),
-		"to", c.offrampAddress,
+		"to", offrampAddress.String(),
 		"configDigest", hex.EncodeToString(configDigest[:]),
 		"seqNr", seqNr,
 		"reportBytes", len(reportWithInfo.Report),
