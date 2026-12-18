@@ -185,7 +185,7 @@ describe('CCIP OffRamp Token Transfer Gas Estimation', () => {
     })
 
     // The Router initializes the receiver's deposit account on every transfer; once it exists the
-    // initialize message fails and bounces.
+    // (non-bounceable) initialize message fails.
     const existingAccount = { aborts: ['Router->ReceiverAccount'] }
 
     it('should measure first token transfer to a receiver (deploys its deposit account)', async () => {
