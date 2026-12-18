@@ -45,9 +45,6 @@ enum DepositAccount_Error {
     OnlyOwner = DepositAccount_FACILITY_ID * 100
     /// Thrown when a non-beneficiary sends `DepositAccount_Withdraw`.
     OnlyBeneficiary
-    /// Thrown when a withdraw's `AskToTransfer.sendExcessesTo` is not the requester, which a
-    /// bounced withdraw is reported back to.
-    OnlySendExcessesToSender
     /// Thrown when an init asks to learn the wallet while another init is already waiting for it.
     InitPending
     /// Thrown when a `ResponseWalletAddress` does not come from the account's token.

@@ -902,12 +902,12 @@ export class DepositAccount implements c.Contract {
     static Errors = {
         'DepositAccount_Error.OnlyOwner': 52500,
         'DepositAccount_Error.OnlyBeneficiary': 52501,
-        'DepositAccount_Error.InitPending': 52503,
-        'DepositAccount_Error.OnlyToken': 52504,
-        'DepositAccount_Error.NoPendingInit': 52505,
-        'DepositAccount_Error.NotEnoughValue': 52506,
-        'DepositAccount_Error.WalletUnknown': 52507,
-        'DepositAccount_Error.InvalidForwardPayload': 52508,
+        'DepositAccount_Error.InitPending': 52502,
+        'DepositAccount_Error.OnlyToken': 52503,
+        'DepositAccount_Error.NoPendingInit': 52504,
+        'DepositAccount_Error.NotEnoughValue': 52505,
+        'DepositAccount_Error.WalletUnknown': 52506,
+        'DepositAccount_Error.InvalidForwardPayload': 52507,
     }
 
     readonly address: c.Address

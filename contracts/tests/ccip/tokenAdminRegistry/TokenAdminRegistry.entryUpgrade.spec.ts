@@ -2,6 +2,7 @@ import '@ton/test-utils'
 
 import { Address, Cell, Message, toNano } from '@ton/core'
 import { Blockchain } from '@ton/sandbox'
+import { computeFwdFees, loadConfigParamsAsSlice, parseFullConfig } from '@ton/ton'
 
 import * as coverage from '../../coverage/coverage'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
@@ -233,6 +234,65 @@ describe('TokenAdminRegistry - Entry Upgrades', () => {
     expect(returnedTokenInfo(fx, result, fx.other.address).poolInfo?.tokenPool).toEqualAddress(
       fx.pool,
     )
+  })
+
+  describe('root reserve', () => {
+    const rootReserve = toNano('0.1') // WITHDRAW_RESERVE
+
+    // The root's funding check: its reserve, the upgrade value and the forward fee estimate of
+    // `upgradeAndResume`, computed from the distinct cells and bits of the entry code.
+    const minFundingBalance = async () => {
+      const seen = new Set<string>()
+      let bits = 0n
+      const visit = (c: Cell) => {
+        const hash = c.hash().toString('hex')
+        if (seen.has(hash)) return
+        seen.add(hash)
+        bits += BigInt(c.bits.length)
+        c.refs.forEach(visit)
+      }
+      visit(entryCode)
+      const prices = parseFullConfig(loadConfigParamsAsSlice(blockchain.configBase64)).msgPrices
+        .workchain
+      const upgradeFwdFee = 2n * computeFwdFees(prices, BigInt(seen.size) + 1n, bits)
+      return rootReserve + (await fx.registry.getEntryUpgradeCost()) + upgradeFwdFee
+    }
+
+    const requestWithRootBalance = async (rootBalance: bigint) => {
+      const root = await blockchain.getContract(fx.registry.address)
+      root.balance = rootBalance
+      const result = await fx.registry.sendTokenAdminRegistryEntryUpgradeRequest(
+        asEntry(fx),
+        Costs.getTokenInfo,
+        { queryId: 22n, token: fx.token, request: resolveTokenInfo(ENTRY_VERSION) },
+      )
+      expect(returnedTokenInfo(fx, result, fx.other.address).poolInfo?.tokenPool).toEqualAddress(
+        fx.pool,
+      )
+      const balanceAfter = (await blockchain.getContract(fx.registry.address)).balance
+      expect(balanceAfter).toBeGreaterThanOrEqual(rootReserve)
+      return { result, balanceAfter }
+    }
+
+    it('funds an upgrade that leaves the root its reserve', async () => {
+      const { result } = await requestWithRootBalance(await minFundingBalance())
+      expect(result.transactions).toHaveTransaction({
+        from: fx.registry.address,
+        to: entryAddress(fx),
+        op: tare.Upgradeable_Upgrade.PREFIX,
+        success: true,
+      })
+    })
+
+    it('does not fund an upgrade that would take the root one nanoton below its reserve', async () => {
+      const rootBalance = (await minFundingBalance()) - 1n
+      const { result, balanceAfter } = await requestWithRootBalance(rootBalance)
+      expect(result.transactions).not.toHaveTransaction({
+        from: fx.registry.address,
+        op: tare.Upgradeable_Upgrade.PREFIX,
+      })
+      expect(balanceAfter).toBeGreaterThanOrEqual(rootBalance)
+    })
   })
 
   it('upgrades an entry whose balance was drained by rent', async () => {
