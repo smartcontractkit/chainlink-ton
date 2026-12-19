@@ -118,7 +118,7 @@ type logPollerMetrics struct {
 
 // newMetrics creates a new metrics instance for TON LogPoller
 func newMetrics(chainID string) (*logPollerMetrics, error) {
-	m := beholder.GetMeter() //nolint:staticcheck SA1019 low priority - should be injected
+	m := beholder.GetMeter() //nolint:staticcheck // SA1019: low priority, the meter should be injected
 
 	pollDuration, err := m.Float64Gauge("ton_logpoller_poll_duration_seconds")
 	if err != nil {
