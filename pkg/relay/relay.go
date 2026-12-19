@@ -39,7 +39,7 @@ var _ commontypes.Relayer = &Relayer{}
 
 type Relayer struct {
 	commontypes.UnimplementedRelayer
-	services.StateMachine
+	services.Service
 	lggr       logger.Logger
 	chain      Chain
 	tonService Service
@@ -47,34 +47,39 @@ type Relayer struct {
 }
 
 func NewRelayer(lggr logger.Logger, chain Chain, tonService Service, _ core.CapabilitiesRegistry) *Relayer {
-	return &Relayer{
+	svc, eng := services.NewEngine("Relayer", lggr)
+	r := &Relayer{
+		Service:    svc,
 		lggr:       logger.Named(lggr, "Relayer"),
 		chain:      chain,
 		tonService: tonService,
 		stopCh:     make(services.StopChan),
 	}
+	eng.OnStart(r.start)
+	eng.OnClose(r.close)
+	return r
 }
 
-func (r *Relayer) Name() string {
-	return r.lggr.Name()
+// Name implements [types.Relayer].
+func (r *Relayer) Name() string { return r.Service.Name() }
+
+// Start implements [types.Relayer].
+func (r *Relayer) Start(ctx context.Context) error { return r.Service.Start(ctx) }
+
+// Close implements [types.Relayer].
+func (r *Relayer) Close() error { return r.Service.Close() }
+
+func (r *Relayer) start(ctx context.Context) error {
+	// No subservices are started on TON relayer start, but rather when first job is started.
+	if r.chain == nil {
+		return errors.New("chain is not set for TON relayer")
+	}
+	return r.chain.Start(ctx)
 }
 
-// Start starts the relayer respecting the context provided.
-func (r *Relayer) Start(ctx context.Context) error {
-	return r.StartOnce("TONRelayer", func() error {
-		// No subservices are started on TON relayer start, but rather when first job is started.
-		if r.chain == nil {
-			return errors.New("chain is not set for TON relayer")
-		}
-		return r.chain.Start(ctx)
-	})
-}
-
-func (r *Relayer) Close() error {
-	return r.StopOnce("TONRelayer", func() error {
-		close(r.stopCh)
-		return r.chain.Close()
-	})
+func (r *Relayer) close() error {
+	close(r.stopCh)
+	return r.chain.Close()
 }
 
 func (r *Relayer) Ready() error {
@@ -82,7 +87,7 @@ func (r *Relayer) Ready() error {
 }
 
 func (r *Relayer) HealthReport() map[string]error {
-	hp := map[string]error{r.Name(): r.Healthy()}
+	hp := r.Service.HealthReport()
 	services.CopyHealth(hp, r.chain.HealthReport())
 	return hp
 }

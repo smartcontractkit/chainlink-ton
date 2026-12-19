@@ -69,7 +69,7 @@ func (p *pluginRelayer) NewRelayer(ctx context.Context, rawConfig string, loopKs
 	}
 	emitter := loop.NewPluginRelayerConfigEmitter(
 		p.Logger,
-		beholder.GetClient().Config.AuthPublicKeyHex,
+		beholder.GetClient().Config.AuthPublicKeyHex, //nolint:staticcheck // SA1019: plugin entrypoint has no caller to supply a beholder client
 		cfg.ChainID,
 		rawNodes,
 	)
