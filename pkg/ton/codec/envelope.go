@@ -112,18 +112,18 @@ type messageJSON struct {
 	Type     string                 `json:"type"`
 	Opcode   string                 `json:"opcode"`
 	Payload  json.RawMessage        `json:"payload"`
-	// Cell carries the BOC for envelopes that only have a raw cell and no
-	// decoded value, so a JSON round-trip does not lose the message body.
-	Cell *cell.Cell `json:"cell,omitempty"`
 }
 
 // MessageEnvelope is the JSON-friendly representation of a TL-B message.
 // The generic type parameter T represents the specific message type being wrapped.
+//
+// The JSON wire shape is defined by messageJSON via MarshalJSON/UnmarshalJSON;
+// the struct fields themselves are never serialized by reflection.
 type MessageEnvelope[T any] struct {
-	Metadata MessageMeta     `json:"metadata"`
-	Payload  json.RawMessage `json:"payload"`
-	Cell     *cell.Cell      `json:"-"`
-	Value    T               `json:"-"`
+	Metadata MessageMeta
+	Payload  json.RawMessage
+	Cell     *cell.Cell
+	Value    T
 }
 
 // WrapMessage prepares a type-safe envelope for the provided TL-B message.
@@ -169,10 +169,6 @@ func (e MessageEnvelope[T]) MarshalJSON() ([]byte, error) {
 		Opcode:   fmt.Sprintf("0x%08x", e.Metadata.Opcode),
 		Payload:  payload,
 	}
-	// Persist the raw cell only when there is no decoded value to reproduce it.
-	if lo.IsNil(e.Value) && e.Cell != nil {
-		out.Cell = e.Cell
-	}
 
 	return json.Marshal(out)
 }
@@ -197,15 +193,6 @@ func (e *MessageEnvelope[T]) UnmarshalJSON(data []byte) error {
 		return fmt.Errorf("failed to unmarshal message envelope: %w", err)
 	}
 
-	payload := raw.Payload
-	switch {
-	case raw.Cell != nil && (payload == nil || bytes.Equal(bytes.TrimSpace(payload), []byte("null"))):
-		// A cell-only envelope has no decoded payload to keep.
-		payload = nil
-	case payload == nil:
-		payload = json.RawMessage("null")
-	}
-
 	if !strings.HasPrefix(raw.Opcode, "0x") {
 		return fmt.Errorf("invalid opcode format %s: missing 0x prefix", raw.Opcode)
 	}
@@ -219,8 +206,10 @@ func (e *MessageEnvelope[T]) UnmarshalJSON(data []byte) error {
 		TypeName: raw.Type,
 		Opcode:   opcode,
 	}
-	e.Payload = payload
-	e.Cell = raw.Cell
+	// Keep the payload as authored: nil when the field is absent, so decode()
+	// can reject missing/null payloads instead of treating them as a
+	// zero-valued message.
+	e.Payload = raw.Payload
 
 	return nil
 }
@@ -320,6 +309,11 @@ func (e MessageEnvelope[T]) validateTypeName(typ reflect.Type) error {
 	return nil
 }
 
+// isJSONNull reports whether data is the JSON null literal.
+func isJSONNull(data json.RawMessage) bool {
+	return bytes.Equal(bytes.TrimSpace(data), []byte("null"))
+}
+
 // decode attempts to decode the message using either the Payload or Cell and the provided registry.
 func (e MessageEnvelope[T]) decode(r tvm.ContractTLBRegistry) (T, error) {
 	var zero T
@@ -334,6 +328,12 @@ func (e MessageEnvelope[T]) decode(r tvm.ContractTLBRegistry) (T, error) {
 	// TODO: (ops): map contract name to opcode (as a fallback) !!
 	// Try to load from JSON payload + registry
 	if e.Payload != nil {
+		// The envelope JSON is the human-reviewable authoring format: a null
+		// payload is invalid input, not a zero-valued message.
+		if isJSONNull(e.Payload) {
+			return zero, fmt.Errorf("message payload is null for contract=%s opcode=0x%08x", e.Metadata.Contract, e.Metadata.Opcode)
+		}
+
 		typ, ok := r.Lookup(e.Metadata.Contract, e.Metadata.Opcode)
 		if !ok {
 			return zero, fmt.Errorf("message type not found in registry for contract=%s opcode=0x%08x", e.Metadata.Contract, e.Metadata.Opcode)

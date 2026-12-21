@@ -11,7 +11,7 @@ import (
 	"github.com/smartcontractkit/chainlink-ton/pkg/ton/codec"
 )
 
-func TestMessageEnvelopeMarshalJSONPrefersCell(t *testing.T) {
+func TestMessageEnvelopeMarshalJSON(t *testing.T) {
 	sample := router.ApplyRampUpdates{}
 
 	env, err := codec.WrapMessage(bindings.PkgCCIP+".Router", sample)
@@ -30,23 +30,19 @@ func TestMessageEnvelopeMarshalJSONPrefersCell(t *testing.T) {
 	require.NotNil(t, decoded.Value)
 }
 
-func TestMessageEnvelopeCellOnlyJSONRoundTrip(t *testing.T) {
+// A raw BOC string keeps the body as an opaque cell (used for bodies that are
+// not authored as decoded payloads).
+func TestMessageEnvelopeRawBOCStringInput(t *testing.T) {
 	env, err := codec.WrapMessage(bindings.PkgCCIP+".Router", router.ApplyRampUpdates{})
 	require.NoError(t, err)
 	wantCell, err := env.ToCell()
 	require.NoError(t, err)
 
-	// A cell-only envelope has no decoded value to reproduce the body from.
-	cellOnly := codec.MessageEnvelope[*router.ApplyRampUpdates]{Cell: wantCell}
-
-	raw, err := json.Marshal(cellOnly)
+	raw, err := json.Marshal(wantCell)
 	require.NoError(t, err)
-	require.Contains(t, string(raw), `"cell":`)
-	require.Contains(t, string(raw), `"payload":null`)
 
 	var decoded codec.MessageEnvelope[*router.ApplyRampUpdates]
 	require.NoError(t, json.Unmarshal(raw, &decoded))
-	require.NotNil(t, decoded.Cell)
 	require.Nil(t, decoded.Payload)
 
 	gotCell, err := decoded.ToCell()
@@ -56,6 +52,32 @@ func TestMessageEnvelopeCellOnlyJSONRoundTrip(t *testing.T) {
 	require.NoError(t, decoded.LoadDecoded(bindings.Registry))
 	require.NotNil(t, decoded.Value)
 	require.Equal(t, "ApplyRampUpdates", decoded.Metadata.TypeName)
+}
+
+// Envelope JSON without a decoded payload is invalid input: it must not
+// silently encode a zero-valued message.
+func TestMessageEnvelopeRejectsNullOrMissingPayload(t *testing.T) {
+	t.Run("null payload", func(t *testing.T) {
+		raw := `{"contract":"link.chain.ton.ccip.Router","type":"ApplyRampUpdates","opcode":"0x7db6745d","payload":null}`
+
+		var env codec.MessageEnvelope[*router.ApplyRampUpdates]
+		require.NoError(t, json.Unmarshal([]byte(raw), &env))
+
+		err := env.LoadDecoded(bindings.Registry)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "message payload is null")
+	})
+
+	t.Run("missing payload", func(t *testing.T) {
+		raw := `{"contract":"link.chain.ton.ccip.Router","type":"ApplyRampUpdates","opcode":"0x7db6745d"}`
+
+		var env codec.MessageEnvelope[*router.ApplyRampUpdates]
+		require.NoError(t, json.Unmarshal([]byte(raw), &env))
+
+		err := env.LoadDecoded(bindings.Registry)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "no data available to decode message")
+	})
 }
 
 func TestMessageEnvelopeRejectsTypeMismatch(t *testing.T) {
@@ -87,22 +109,14 @@ func TestMessageEnvelopeRejectsTypeMismatch(t *testing.T) {
 		require.Contains(t, err.Error(), "message type mismatch")
 	})
 
-	t.Run("cell-only envelope", func(t *testing.T) {
+	t.Run("cell envelope", func(t *testing.T) {
 		tampered := codec.MessageEnvelope[*router.ApplyRampUpdates]{
 			Metadata: env.Metadata,
 			Cell:     wantCell,
 		}
 		tampered.Metadata.TypeName = "NotApplyRampUpdates"
 
-		raw, err := json.Marshal(tampered)
-		require.NoError(t, err)
-		require.Contains(t, string(raw), `"cell":`)
-
-		var decoded codec.MessageEnvelope[*router.ApplyRampUpdates]
-		require.NoError(t, json.Unmarshal(raw, &decoded))
-		require.Nil(t, decoded.Payload)
-
-		err = decoded.LoadDecoded(bindings.Registry)
+		err := tampered.LoadDecoded(bindings.Registry)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "message type mismatch")
 	})
