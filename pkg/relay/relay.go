@@ -43,7 +43,6 @@ type Relayer struct {
 	lggr       logger.Logger
 	chain      Chain
 	tonService Service
-	stopCh     services.StopChan
 }
 
 func NewRelayer(lggr logger.Logger, chain Chain, tonService Service, _ core.CapabilitiesRegistry) *Relayer {
@@ -53,10 +52,15 @@ func NewRelayer(lggr logger.Logger, chain Chain, tonService Service, _ core.Capa
 		lggr:       logger.Named(lggr, "Relayer"),
 		chain:      chain,
 		tonService: tonService,
-		stopCh:     make(services.StopChan),
 	}
-	eng.OnStart(r.start)
-	eng.OnClose(r.close)
+	// The chain starts before this hook runs and is closed by the engine.
+	eng.AddSubServices(chain)
+	eng.OnStart(func(context.Context) error {
+		if r.chain == nil {
+			return errors.New("chain is not set for TON relayer")
+		}
+		return nil
+	})
 	return r
 }
 
@@ -69,28 +73,12 @@ func (r *Relayer) Start(ctx context.Context) error { return r.Service.Start(ctx)
 // Close implements [types.Relayer].
 func (r *Relayer) Close() error { return r.Service.Close() }
 
-func (r *Relayer) start(ctx context.Context) error {
-	// No subservices are started on TON relayer start, but rather when first job is started.
-	if r.chain == nil {
-		return errors.New("chain is not set for TON relayer")
-	}
-	return r.chain.Start(ctx)
-}
-
-func (r *Relayer) close() error {
-	close(r.stopCh)
-	return r.chain.Close()
-}
-
 func (r *Relayer) Ready() error {
 	return r.chain.Ready()
 }
 
-func (r *Relayer) HealthReport() map[string]error {
-	hp := r.Service.HealthReport()
-	services.CopyHealth(hp, r.chain.HealthReport())
-	return hp
-}
+// HealthReport implements [types.Relayer].
+func (r *Relayer) HealthReport() map[string]error { return r.Service.HealthReport() }
 
 func (r *Relayer) LatestHead(ctx context.Context) (commontypes.Head, error) {
 	return r.chain.LatestHead(ctx)

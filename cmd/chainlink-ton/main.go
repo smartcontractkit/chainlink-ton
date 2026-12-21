@@ -23,7 +23,7 @@ func main() {
 	s := loop.MustNewStartedServer(loggerName)
 	defer s.Stop()
 
-	p := &pluginRelayer{Plugin: loop.Plugin{Logger: s.Logger}, ds: s.DataSource}
+	p := &pluginRelayer{Plugin: loop.Plugin{Logger: s.Logger}, ds: s.DataSource, beholderClient: s.BeholderClient()}
 	defer s.Logger.ErrorIfFn(p.Close, "failed to close")
 
 	s.MustRegister(p)
@@ -49,7 +49,8 @@ func main() {
 
 type pluginRelayer struct {
 	loop.Plugin
-	ds sqlutil.DataSource
+	ds             sqlutil.DataSource
+	beholderClient *beholder.Client
 }
 
 // NewRelayer implements the Loopp factory method used by the Loopp server to instantiate a relayer
@@ -69,7 +70,7 @@ func (p *pluginRelayer) NewRelayer(ctx context.Context, rawConfig string, loopKs
 	}
 	emitter := loop.NewPluginRelayerConfigEmitter(
 		p.Logger,
-		beholder.GetClient().Config.AuthPublicKeyHex, //nolint:staticcheck // SA1019: plugin entrypoint has no caller to supply a beholder client
+		p.beholderClient.Config.AuthPublicKeyHex,
 		cfg.ChainID,
 		rawNodes,
 	)
