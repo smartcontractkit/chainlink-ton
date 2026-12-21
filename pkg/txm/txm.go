@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	runtimedebug "runtime/debug"
 	"sync"
 	"time"
 
@@ -252,48 +253,52 @@ func (t *Txm) broadcastLoop() {
 	for {
 		select {
 		case tx := <-t.broadcastChan:
-			t.logger.Debugw("broadcasting transaction", "to", tx.To.String(), "amount", tx.Amount.Nano().String())
-
-			msg, err := newWalletMessage(tx)
-			if err != nil {
-				t.logger.Errorw("failed to build wallet message", "err", err, "to", tx.To.String())
-				continue
-			}
-
-			// 3. Sign and send
-			txID := "none"
-			if tx.ID != nil {
-				txID = *tx.ID
-			}
-			bodyBOC := "none"
-			if tx.Body != nil {
-				bodyBOC = hex.EncodeToString(tx.Body.ToBOC())
-			}
-			t.logger.Debugw("attempting to broadcast transaction",
-				"txID", txID,
-				"from", tx.From.String(),
-				"to", tx.To.String(),
-				"amount", tx.Amount.Nano().String(),
-				"mode", tx.Mode,
-				"bodyBOC", bodyBOC,
-				"bounceable", tx.Bounceable)
-			err = t.broadcastWithRetry(ctx, tx, msg, txID)
-			if err != nil {
-				logMsg := "failed to broadcast transaction"
-				if errors.Is(err, errOutcomeUnknown) {
-					logMsg = "broadcast outcome unknown, the transaction is not tracked"
-				}
-				t.logger.Errorw(logMsg,
-					"txID", txID,
-					"err", err,
-					"to", tx.To.String(),
-					"from", tx.From.String())
-				continue
-			}
+			t.runIteration(ctx, "broadcast", func() { t.broadcastTx(ctx, tx) })
 		case <-t.stop:
 			t.logger.Debugw("broadcastLoop: stopped")
 			return
 		}
+	}
+}
+
+// broadcastTx signs and sends tx, then tracks it as unconfirmed.
+func (t *Txm) broadcastTx(ctx context.Context, tx *Tx) {
+	t.logger.Debugw("broadcasting transaction", "to", tx.To.String(), "amount", tx.Amount.Nano().String())
+
+	msg, err := newWalletMessage(tx)
+	if err != nil {
+		t.logger.Errorw("failed to build wallet message", "err", err, "to", tx.To.String())
+		return
+	}
+
+	// 3. Sign and send
+	txID := "none"
+	if tx.ID != nil {
+		txID = *tx.ID
+	}
+	bodyBOC := "none"
+	if tx.Body != nil {
+		bodyBOC = hex.EncodeToString(tx.Body.ToBOC())
+	}
+	t.logger.Debugw("attempting to broadcast transaction",
+		"txID", txID,
+		"from", tx.From.String(),
+		"to", tx.To.String(),
+		"amount", tx.Amount.Nano().String(),
+		"mode", tx.Mode,
+		"bodyBOC", bodyBOC,
+		"bounceable", tx.Bounceable)
+	err = t.broadcastWithRetry(ctx, tx, msg, txID)
+	if err != nil {
+		logMsg := "failed to broadcast transaction"
+		if errors.Is(err, errOutcomeUnknown) {
+			logMsg = "broadcast outcome unknown, the transaction is not tracked"
+		}
+		t.logger.Errorw(logMsg,
+			"txID", txID,
+			"err", err,
+			"to", tx.To.String(),
+			"from", tx.From.String())
 	}
 }
 
@@ -423,7 +428,7 @@ func (t *Txm) confirmLoop() {
 		case <-tick:
 			start := time.Now()
 
-			t.checkUnconfirmed(ctx)
+			t.runIteration(ctx, "confirm", func() { t.checkUnconfirmed(ctx) })
 
 			remaining := pollDuration - time.Since(start)
 			if remaining > 0 {
@@ -543,34 +548,52 @@ func (t *Txm) cleanupLoop() {
 	ticker := time.NewTicker(cleanupInterval)
 	defer ticker.Stop()
 
+	ctx, cancel := t.stop.NewCtx()
+	defer cancel()
+
 	t.logger.Debugw("cleanupLoop: started", "interval", cleanupInterval)
 
 	for {
 		select {
 		case <-ticker.C:
-			now := time.Now()
-			if err := validateUnixMillis(now); err != nil {
-				t.logger.Errorw("cleanup skipped: invalid current time", "err", err)
-				continue
-			}
-			currentTimeMs := uint64(now.UnixMilli()) // exact, validated above
-			finalizedLTs, expiredLTs := t.accountStore.CleanupAll(currentTimeMs)
-
-			if len(finalizedLTs) > 0 || len(expiredLTs) > 0 {
-				t.logger.Infow("cleaned up transactions",
-					"finalized", len(finalizedLTs),
-					"finalizedLTs", finalizedLTs,
-					"expired", len(expiredLTs),
-					"expiredLTs", expiredLTs,
-					"currentTimeMs", currentTimeMs)
-			} else {
-				t.logger.Debugw("cleanup completed, no transactions removed")
-			}
+			t.runIteration(ctx, "cleanup", t.cleanup)
 		case <-t.stop:
 			t.logger.Debugw("cleanupLoop: stopped")
 			return
 		}
 	}
+}
+
+func (t *Txm) cleanup() {
+	now := time.Now()
+	if err := validateUnixMillis(now); err != nil {
+		t.logger.Errorw("cleanup skipped: invalid current time", "err", err)
+		return
+	}
+	currentTimeMs := uint64(now.UnixMilli()) // exact, validated above
+	finalizedLTs, expiredLTs := t.accountStore.CleanupAll(currentTimeMs)
+
+	if len(finalizedLTs) > 0 || len(expiredLTs) > 0 {
+		t.logger.Infow("cleaned up transactions",
+			"finalized", len(finalizedLTs),
+			"finalizedLTs", finalizedLTs,
+			"expired", len(expiredLTs),
+			"expiredLTs", expiredLTs,
+			"currentTimeMs", currentTimeMs)
+	} else {
+		t.logger.Debugw("cleanup completed, no transactions removed")
+	}
+}
+
+// runIteration recovers from a panic in one loop iteration, so the loop goes on with the next one.
+func (t *Txm) runIteration(ctx context.Context, loop string, iteration func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			t.logger.Errorw("recovered from panic in TXM loop iteration", "loop", loop, "panic", r, "stack", string(runtimedebug.Stack()))
+			t.metrics.IncrementLoopPanics(ctx, loop)
+		}
+	}()
+	iteration()
 }
 
 // GetTransactionStatus translates internal TON transaction state to chainlink common statuses.
