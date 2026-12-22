@@ -699,6 +699,12 @@ github.com/smartcontractkit/chainlink-testing-framework/framework v0.16.9 h1:vMQ
 github.com/smartcontractkit/chainlink-testing-framework/framework v0.16.9/go.mod h1:0AyKX9qZxTh2yLe/wyluhMESv9LxEB5KZrqcC4jvr9c=
 github.com/smartcontractkit/chainlink-testing-framework/seth v1.51.5 h1:RwZXxdIAOyjp6cwc9Quxgr38k8r7ACz+Lxh9o/A6oH0=
 github.com/smartcontractkit/chainlink-testing-framework/seth v1.51.5/go.mod h1:kHYJnZUqiPF7/xN5273prV+srrLJkS77GbBXHLKQpx0=
+github.com/smartcontractkit/chainlink-ton v1.0.5-0.20261222105327-9ba5d5a64f1a h1:mjEKS2dhq59DuBqigVRbIP5cmNsmhbJSbM8Uvi6iLzk=
+github.com/smartcontractkit/chainlink-ton v1.0.5-0.20261222105327-9ba5d5a64f1a/go.mod h1:rz5yV4yM71PTz2pvk7OXBXysKNUZlFkuJ/ayqd7YUgA=
+github.com/smartcontractkit/chainlink-ton/cciplib v0.1.1-0.20261218135952-a79cf790f55f h1:DA28qwXigy3Ice7SgaibNdJQWmGIXnfVDzsCD0iLdcg=
+github.com/smartcontractkit/chainlink-ton/cciplib v0.1.1-0.20261218135952-a79cf790f55f/go.mod h1:GxiklUjRCIYtCp56bGPr1PdQ4u9y7ksuQAIp/FVSTlI=
+github.com/smartcontractkit/chainlink-ton/deployment v0.0.0-20261222105327-9ba5d5a64f1a h1:jX1VB51+aOwYO3Oq6nkfiQk9BkqVR+tAiwPE0mLl4FM=
+github.com/smartcontractkit/chainlink-ton/deployment v0.0.0-20261222105327-9ba5d5a64f1a/go.mod h1:PwCNRXvXPSwQw82OnAiY2kOI4cmhIOtGtJVpv2mr2Dc=
 github.com/smartcontractkit/chainlink-tron/relayer v0.0.11-0.20261013132128-58831cfe6302 h1:P9n78iQkXTWnbpyYDCI/MZ7is+s/b/Z+o0NG/rSyBPU=
 github.com/smartcontractkit/chainlink-tron/relayer v0.0.11-0.20261013132128-58831cfe6302/go.mod h1:u6jCOdMYI7QEZHMqh/Kt5zslk7xvieSlhSzbUUIGZEs=
 github.com/smartcontractkit/freeport v0.1.3-0.20250828155247-add56fa28aad h1:lgHxTHuzJIF3Vj6LSMOnjhqKgRqYW+0MV2SExtCYL1Q=

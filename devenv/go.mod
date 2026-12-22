@@ -4,12 +4,6 @@ go 1.27.1
 
 toolchain go1.27.4
 
-replace (
-	github.com/smartcontractkit/chainlink-ton => ../
-	github.com/smartcontractkit/chainlink-ton/cciplib => ../cciplib
-	github.com/smartcontractkit/chainlink-ton/deployment => ../deployment
-)
-
 require (
 	github.com/Masterminds/semver/v3 v3.5.0
 	github.com/google/uuid v1.6.0
@@ -19,8 +13,8 @@ require (
 	github.com/smartcontractkit/chainlink-ccip/deployment v0.0.0-20261125212528-9f210ca96898
 	github.com/smartcontractkit/chainlink-deployments-framework v0.126.0
 	github.com/smartcontractkit/chainlink-testing-framework/framework v0.16.9
-	github.com/smartcontractkit/chainlink-ton v1.0.5-0.20261120192314-cbcce0c797bc
-	github.com/smartcontractkit/chainlink-ton/deployment v0.0.0-20261120192314-cbcce0c797bc
+	github.com/smartcontractkit/chainlink-ton v1.0.5-0.20261222105327-9ba5d5a64f1a
+	github.com/smartcontractkit/chainlink-ton/deployment v0.0.0-20261222105327-9ba5d5a64f1a
 	github.com/xssnick/tonutils-go v1.18.0
 )
 
