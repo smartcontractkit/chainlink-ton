@@ -402,7 +402,6 @@ describe('Router.withdrawToTokenPool', () => {
       to: accountAddress,
       op: deposit.DepositAccount_Withdraw.PREFIX,
     })
-    expectPoolWithdrawFailed(result, tokenPool.address)
     expectExecutorFailed(result, tokenPool.address, 'Router_Error.SubjectCursed')
   })
 

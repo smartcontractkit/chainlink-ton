@@ -122,7 +122,6 @@ fun onInternalMessage(in: InMessage) {
                     msg.executor,
                     msg.queryId,
                     withdrawRequest.tokenPool,
-                    withdrawRequest.forwardPayload,
                     Router_Error.SubjectCursed as int32,
                 );
             }
