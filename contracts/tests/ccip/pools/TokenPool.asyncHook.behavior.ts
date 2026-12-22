@@ -821,11 +821,11 @@ export function runTokenPoolAsyncHookBehaviorTests(
 
     // === Hooks contract rejects the request at entry (bounce) ===
     // A hooks contract that throws on our PreflightCheck/PostflightCheck (undeployed, wrong ABI,
-    // or rejecting at entry) bounces the request. Before this was handled, the bounce was dropped:
-    // the rate-limit capacity consumed at admission leaked and no *Failure reply was sent, so the
-    // flow stalled. The base TokenPool.onBouncedMessage must unwind both legs.
+    // or rejecting at entry) bounces the request. Before this was handled the bounce was dropped
+    // and no *Failure reply was sent, so the flow stalled. The base TokenPool.onBouncedMessage
+    // must settle both legs.
 
-    it('refunds outbound rate limit + sends LockOrBurnFailure when PreflightCheck bounces', async () => {
+    it('leaves the outbound bucket untouched and sends LockOrBurnFailure when PreflightCheck bounces', async () => {
       const ctx = await setup()
 
       // A hooks contract whose `id` makes it throw on PreflightCheck/PostflightCheck.
@@ -862,7 +862,7 @@ export function runTokenPoolAsyncHookBehaviorTests(
         success: true,
       })
 
-      // The outbound capacity consumed at admission was refunded.
+      // Pre-custody failure: admission never reserves capacity, so the bucket is unchanged.
       const after = await ctx.pool.getCurrentRateLimiterState(ctx.remoteChainSelector, false)
       expect(after.outbound.tokens).toEqual(before.outbound.tokens)
     })
