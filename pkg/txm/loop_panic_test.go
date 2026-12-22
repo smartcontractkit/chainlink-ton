@@ -46,6 +46,7 @@ func TestConfirmLoopRecoversFromPanic(t *testing.T) {
 		ReceivedMessage: root,
 	}))
 
+	panicsBefore := loopPanicCount(t, chainID, "confirm")
 	require.NoError(t, tm.Start(t.Context()))
 	t.Cleanup(func() { require.NoError(t, tm.Close()) })
 
@@ -60,7 +61,7 @@ func TestConfirmLoopRecoversFromPanic(t *testing.T) {
 	require.Equal(t, "confirm", fields["loop"])
 	require.Equal(t, "injected panic", fields["panic"])
 	require.Contains(t, fields["stack"], "runIteration")
-	require.InDelta(t, 1, loopPanicCount(t, chainID, "confirm"), 0)
+	require.InDelta(t, panicsBefore+1, loopPanicCount(t, chainID, "confirm"), 0)
 }
 
 func TestRunIterationRecoversFromPanic(t *testing.T) {
@@ -70,10 +71,11 @@ func TestRunIterationRecoversFromPanic(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, loop := range []string{"broadcast", "cleanup"} {
+		before := loopPanicCount(t, chainID, loop)
 		require.NotPanics(t, func() {
 			tm.runIteration(t.Context(), loop, func() { panic(loop) })
 		})
-		require.InDelta(t, 1, loopPanicCount(t, chainID, loop), 0)
+		require.InDelta(t, before+1, loopPanicCount(t, chainID, loop), 0)
 	}
 	require.Equal(t, 2, logs.FilterMessage("recovered from panic in TXM loop iteration").Len())
 
