@@ -59,6 +59,116 @@ describe('MCMS - RBACTimelockScheduleBatchTest', () => {
     ]
   }
 
+  function CreateCallBatchOfSize(size: number): Cell {
+    const calls: rbactl.Call[] = Array.from({ length: size }, (_, i) => ({
+      target: baseTest.bind.counter.address,
+      value: toNano('0.02'),
+      data: counter.builder.message.in.increaseCount.encode({ queryId: BigInt(i + 1) }).asCell(),
+    }))
+
+    return asSnakedCell<rbactl.Call>(calls, (c) => rbactl.builder.data.call.encode(c))
+  }
+
+  it('should reject a batch of 127 calls', async () => {
+    const calls = CreateCallBatchOfSize(rbactl.MAX_BATCH_CALLS + 1)
+
+    const scheduleBody = rbactl.builder.message.in.scheduleBatch
+      .encode({
+        queryId: 1n,
+        calls,
+        predecessor: BaseTestSetup.NO_PREDECESSOR,
+        salt: BaseTestSetup.EMPTY_SALT,
+        delay: BaseTestSetup.MIN_DELAY,
+      })
+      .asCell()
+
+    const result = await baseTest.bind.timelock.sendInternal(
+      baseTest.acc.proposerOne.getSender(),
+      toNano('1'),
+      scheduleBody,
+    )
+
+    expect(result.transactions).toHaveTransaction({
+      from: baseTest.acc.proposerOne.address,
+      to: baseTest.bind.timelock.address,
+      success: false,
+      exitCode: rbactl.Error.BatchTooLarge,
+    })
+
+    const operationId = await baseTest.bind.timelock.getHashOperationBatch({
+      calls,
+      predecessor: BaseTestSetup.NO_PREDECESSOR,
+      salt: BaseTestSetup.EMPTY_SALT,
+    })
+    expect(await baseTest.bind.timelock.isOperation(operationId)).toBe(false)
+  })
+
+  it('should schedule and execute a batch of 126 calls', async () => {
+    const calls = CreateCallBatchOfSize(rbactl.MAX_BATCH_CALLS)
+    const operationBatch: rbactl.OperationBatch = {
+      calls,
+      predecessor: BaseTestSetup.NO_PREDECESSOR,
+      salt: BaseTestSetup.EMPTY_SALT,
+    }
+
+    const scheduleBody = rbactl.builder.message.in.scheduleBatch
+      .encode({
+        queryId: 1n,
+        calls,
+        predecessor: operationBatch.predecessor,
+        salt: operationBatch.salt,
+        delay: BaseTestSetup.MIN_DELAY,
+      })
+      .asCell()
+
+    const scheduleResult = await baseTest.bind.timelock.sendInternal(
+      baseTest.acc.proposerOne.getSender(),
+      toNano('5'),
+      scheduleBody,
+    )
+
+    expect(scheduleResult.transactions).toHaveTransaction({
+      from: baseTest.acc.proposerOne.address,
+      to: baseTest.bind.timelock.address,
+      success: true,
+    })
+
+    const operationId = await baseTest.bind.timelock.getHashOperationBatch(operationBatch)
+    expect(await baseTest.bind.timelock.isOperationPending(operationId)).toBe(true)
+
+    baseTest.warpTime(BaseTestSetup.MIN_DELAY + 1)
+
+    const executeBody = rbactl.builder.message.in.executeBatch
+      .encode({
+        queryId: 2n,
+        calls,
+        predecessor: operationBatch.predecessor,
+        salt: operationBatch.salt,
+      })
+      .asCell()
+
+    const executeResult = await baseTest.bind.timelock.sendInternal(
+      baseTest.acc.executorOne.getSender(),
+      toNano('1'),
+      executeBody,
+    )
+
+    expect(executeResult.transactions).toHaveTransaction({
+      from: baseTest.acc.executorOne.address,
+      to: baseTest.bind.timelock.address,
+      success: true,
+    })
+    expect(
+      executeResult.externals.filter(
+        (e) =>
+          e.info.src.equals(baseTest.bind.timelock.address) &&
+          e.info.dest?.value === BigInt(rbactl.opcodes.out.CallExecuted),
+      ),
+    ).toHaveLength(rbactl.MAX_BATCH_CALLS)
+    expect(await baseTest.bind.timelock.getTimestamp(operationId)).toEqual(rbactl.DONE_TIMESTAMP)
+    expect(await baseTest.bind.counter.getValue()).toEqual(rbactl.MAX_BATCH_CALLS)
+  })
+
   it('should fail if non-proposer tries to schedule batch', async () => {
     const [callVec, calls] = CreateCallBatch()
 
