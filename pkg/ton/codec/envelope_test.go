@@ -18,6 +18,18 @@ import (
 	"github.com/smartcontractkit/chainlink-ton/pkg/ton/codec"
 )
 
+func TestNewMessageMetaFromValueRejectsNil(t *testing.T) {
+	_, err := codec.NewMessageMetaFromValue(bindings.TypeRouter, nil)
+	require.ErrorContains(t, err, "nil value")
+
+	var typedNil *router.ApplyRampUpdates
+	_, err = codec.NewMessageMetaFromValue(bindings.TypeRouter, typedNil)
+	require.ErrorContains(t, err, "nil *router.ApplyRampUpdates")
+
+	_, err = codec.WrapMessage(bindings.TypeRouter, typedNil)
+	require.ErrorContains(t, err, "nil *router.ApplyRampUpdates")
+}
+
 func TestMessageEnvelopeMarshalJSON(t *testing.T) {
 	sample := router.ApplyRampUpdates{}
 

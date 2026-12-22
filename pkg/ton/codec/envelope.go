@@ -33,7 +33,13 @@ func NewMessageMetaFromValue(contract tvm.FullyQualifiedName, v any) (MessageMet
 	}
 
 	typ := reflect.TypeOf(v)
+	if typ == nil {
+		return MessageMeta{}, errors.New("cannot build message metadata from nil value")
+	}
 	if typ.Kind() == reflect.Pointer {
+		if reflect.ValueOf(v).IsNil() {
+			return MessageMeta{}, fmt.Errorf("cannot build message metadata from nil %s", typ)
+		}
 		typ = typ.Elem()
 	}
 
