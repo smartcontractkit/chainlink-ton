@@ -32,7 +32,7 @@ var (
 
 const (
 	OutgoingOpcodeCCIPSendACK  = 0x78d0f21e
-	OutgoingOpcodeCCIPSendNACK = 0x5a45d434
+	OutgoingOpcodeCCIPSendNACK = 0x7c17e3df
 )
 
 //go:generate go run golang.org/x/tools/cmd/stringer@v0.50.0 -type=ExitCode
@@ -215,7 +215,7 @@ type CCIPSendACK struct {
 }
 
 type CCIPSendNACK struct {
-	_       tlb.Magic `tlb:"#5a45d434" json:"-"` //nolint:revive // Ignore opcode tag
+	_       tlb.Magic `tlb:"#7c17e3df" json:"-"` //nolint:revive // Ignore opcode tag
 	QueryID uint64    `tlb:"## 64"`
 	Error   int32     `tlb:"## 32"`
 }

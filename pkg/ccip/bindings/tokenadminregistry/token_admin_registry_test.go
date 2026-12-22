@@ -12,6 +12,9 @@ import (
 
 func TestTokenInfo_PoolInfoRoundTrip(t *testing.T) {
 	token := address.NewAddress(0, 0, make([]byte, 32))
+	initiatorData := make([]byte, 32)
+	initiatorData[0] = 1
+	initiator := address.NewAddress(0, 0, initiatorData)
 
 	enabled := TokenInfo{
 		QueryID: 7,
@@ -19,7 +22,7 @@ func TestTokenInfo_PoolInfoRoundTrip(t *testing.T) {
 		Version: 1,
 		PoolInfo: &PoolInfo{
 			TokenPool:         token,
-			TransferInitiator: nil,
+			TransferInitiator: initiator,
 			Admission: tokenpool.AdmissionBudget{
 				LockOrBurn:    tlb.MustFromTON("0.1"),
 				ReleaseOrMint: tlb.MustFromTON("0.2"),
