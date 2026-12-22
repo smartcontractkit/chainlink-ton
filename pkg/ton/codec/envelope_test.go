@@ -20,14 +20,29 @@ import (
 
 func TestNewMessageMetaFromValueRejectsNil(t *testing.T) {
 	_, err := codec.NewMessageMetaFromValue(bindings.TypeRouter, nil)
-	require.ErrorContains(t, err, "nil value")
+	require.ErrorContains(t, err, "unsupported nil TL-B value")
 
 	var typedNil *router.ApplyRampUpdates
 	_, err = codec.NewMessageMetaFromValue(bindings.TypeRouter, typedNil)
-	require.ErrorContains(t, err, "nil *router.ApplyRampUpdates")
+	require.ErrorContains(t, err, "unsupported nil TL-B value of type *router.ApplyRampUpdates")
 
 	_, err = codec.WrapMessage(bindings.TypeRouter, typedNil)
-	require.ErrorContains(t, err, "nil *router.ApplyRampUpdates")
+	require.ErrorContains(t, err, "unsupported nil TL-B value of type *router.ApplyRampUpdates")
+}
+
+func TestEnsureTLBStructPointer(t *testing.T) {
+	_, err := codec.EnsureTLBStructPointer(nil)
+	require.ErrorContains(t, err, "unsupported nil TL-B value")
+
+	var typedNil *router.ApplyRampUpdates
+	_, err = codec.EnsureTLBStructPointer(typedNil)
+	require.ErrorContains(t, err, "unsupported nil TL-B value of type *router.ApplyRampUpdates")
+
+	v, err := codec.EnsureTLBStructPointer(router.ApplyRampUpdates{QueryID: 3})
+	require.NoError(t, err)
+	ptr, ok := v.(*router.ApplyRampUpdates)
+	require.True(t, ok)
+	require.Equal(t, uint64(3), ptr.QueryID)
 }
 
 func TestMessageEnvelopeMarshalJSON(t *testing.T) {

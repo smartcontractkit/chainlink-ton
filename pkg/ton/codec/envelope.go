@@ -33,35 +33,20 @@ func NewMessageMetaFromValue(contract tvm.FullyQualifiedName, v any) (MessageMet
 		return MessageMeta{}, fmt.Errorf("failed to ensure TL-B struct pointer: %w", err)
 	}
 
-	typ := reflect.TypeOf(v)
-	if typ == nil {
-		return MessageMeta{}, errors.New("cannot build message metadata from nil value")
-	}
-	if typ.Kind() == reflect.Pointer {
-		if reflect.ValueOf(v).IsNil() {
-			return MessageMeta{}, fmt.Errorf("cannot build message metadata from nil %s", typ)
-		}
-		typ = typ.Elem()
-	}
-
-	return NewMessageMeta(contract, typ)
+	return NewMessageMeta(contract, reflect.TypeOf(v).Elem())
 }
 
 // EnsureTLBStructPointer ensures that the provided value is a pointer to a TL-B struct or struct itself.
 func EnsureTLBStructPointer(value any) (any, error) {
 	if value == nil {
-		return nil, nil
+		return nil, errors.New("unsupported nil TL-B value")
 	}
 
 	rv := reflect.ValueOf(value)
-	if !rv.IsValid() {
-		return nil, errors.New("invalid value")
-	}
-
 	// Traverse pointer indirections until we reach a struct or a nil pointer.
 	for rv.Kind() == reflect.Pointer {
 		if rv.IsNil() {
-			return value, nil
+			return nil, fmt.Errorf("unsupported nil TL-B value of type %T", value)
 		}
 		if rv.Elem().Kind() == reflect.Struct {
 			return value, nil
