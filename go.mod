@@ -145,8 +145,6 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
-replace github.com/smartcontractkit/chainlink-ton/cciplib => ./cciplib
-
 tool (
 	github.com/jmank88/gomods
 	github.com/jmank88/modgraph
