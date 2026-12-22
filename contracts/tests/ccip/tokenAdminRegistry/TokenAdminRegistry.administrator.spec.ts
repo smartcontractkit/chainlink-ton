@@ -8,8 +8,8 @@ import * as ownable2step from '../../../testing/helpers/lib/access/Ownable2Step'
 import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
 import * as tare from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistryEntry'
 import { Costs, EventTopics } from '../../../testing/helpers/ccip/TokenAdminRegistry'
+import { TVMError } from '../../utils/tvmErrors'
 import {
-  CELL_UNDERFLOW,
   EntryErrors,
   Fixture,
   RegistryErrors,
@@ -112,7 +112,7 @@ describe('TokenAdminRegistry - Administrator', () => {
         .storeAddress(null)
         .endCell()
       const result = await fx.owner.send({ to: fx.registry.address, value: toNano('0.1'), body })
-      expectRootFailure(fx, result, fx.owner.address, CELL_UNDERFLOW)
+      expectRootFailure(fx, result, fx.owner.address, TVMError.ComputePhaseCellUnderflow)
     })
 
     it('requires the forward cost', async () => {

@@ -16,11 +16,12 @@ struct (0x5b4bc7a6) Receiver_CCIPReceiveV2 {
     receiverAccounts: array<address>;
 }
 
+/// Fields of the incoming message needed to validate its value and estimate the bounce fee.
 struct Receiver_InMessagePartial { // Tolk compiler doesn't allow passing builtin InMessage as argument of a function
     senderAddress: address;
     valueCoins: coins;
-    // Forward fee the Router paid for this message. An upper bound for the bounce's forward fee.
-    originalForwardFee: coins;
+    valueExtra: ExtraCurrenciesMap;
+    body: slice;
 }
 
 struct Receiver_ValidateOptions {
@@ -73,18 +74,49 @@ fun Receiver_CCIPReceiveV2.validateAndConfirm(self, opts: Receiver_ValidateOptio
     confirmation.send();
 }
 
-fun Receiver_CCIPReceiveV2.validate(self, opts: Receiver_ValidateOptions): Receiver_Confirmation  {
-    // 1. Check that Receiver_CCIPReceiveV2 comes only from the Router
-    assert (opts.inMsg.senderAddress == opts.router) throw (Receiver_Error.Unauthorized);
+/// Forward fee of a `RichBounce` of `self.body`, with the body inlined like the bounce phase.
+/// Only cells outside the message root are charged: `self.body`, and the encoded size of
+/// `self.valueCoins` and `valueExtra` inside `originalInfo`. The remaining fields are
+/// fixed-size or inline root bits (prefix, phase, exit code, compute phase, `createdLt`/`createdAt`,
+/// message value, destination and bounce flag), so their values do not affect the fee.
+fun Receiver_InMessagePartial.estimateRichBounceFwdFee(self): coins {
+    val simulatedBounce = createMessage({
+        bounce: BounceMode.NoBounce,
+        value: 0,
+        dest: self.senderAddress,
+        body: UnsafeBodyNoRef {
+            forceInline: RichBounceBody {
+                originalBody: self.body.toCell(),
+                originalInfo: RichBounceOriginalMsgInfo {
+                    valueCoins: self.valueCoins,
+                    valueExtra: self.valueExtra,
+                    createdLt: 0,
+                    createdAt: 0,
+                }.toCell(),
+                bouncedByPhase: 1,
+                exitCode: 0,
+                computePhase: RichBounceComputePhaseInfo { gasUsed: 0, vmSteps: 0 },
+            },
+        },
+    });
+    return simulatedBounce.estimateFeeWithoutSending(SEND_MODE_REGULAR);
+}
 
-    // 2. Prepare the confirmation and estimate its forward fee
+/// Builds the confirmation message and returns it together with the minimum incoming value that
+/// passes the `LowValue` check.
+fun buildConfirmationAndCalculateRequiredValue(
+    queryId: uint64,
+    execId: ReceiveExecutionID,
+    responseValue: coins,
+    opts: Receiver_ValidateOptions,
+): (Receiver_Confirmation, coins) {
     val receiveConfirm = createMessage({
         bounce: BounceMode.RichBounce,
-        value: opts.confirmationMsg.value ?? self.responseValue,
+        value: opts.confirmationMsg.value ?? responseValue,
         dest: opts.inMsg.senderAddress,
         body: Router_CCIPReceiveConfirm {
-            queryId: self.queryId,
-            execId: self.execId,
+            queryId,
+            execId,
         }
     });
     val sendMode = opts.confirmationMsg.sendMode | SEND_MODE_BOUNCE_ON_ACTION_FAIL;
@@ -92,15 +124,28 @@ fun Receiver_CCIPReceiveV2.validate(self, opts: Receiver_ValidateOptions): Recei
     // Pass the real mode so the estimate uses the value the send will attach (+64 adds the
     // incoming value, +128 the balance). The fee only moves if that wider value overflows the
     // message root and spills the body into a ref; root bits are paid by the lump price.
-    val fwdFee = receiveConfirm.estimateFeeWithoutSending(sendMode);
+    val confirmationFwdFee = receiveConfirm.estimateFeeWithoutSending(sendMode);
+    val bouncedMsgFwdFee = opts.inMsg.estimateRichBounceFwdFee();
+    val requiredValue =
+        opts.minAcceptanceValue + max(bouncedMsgFwdFee, confirmationFwdFee) + responseValue;
 
-    // 3. Check that the value covers the receiver's own work plus whichever response is taken:
-    // the confirmation (its value and fees) or the bounce (paid out of `responseValue`)
-    val bouncedMsgFwdFee = opts.inMsg.originalForwardFee;
-    val totalResponseCost = max(bouncedMsgFwdFee, fwdFee) + self.responseValue;
-    assert (opts.inMsg.valueCoins >= opts.minAcceptanceValue + totalResponseCost) throw (Receiver_Error.LowValue);
+    return (Receiver_Confirmation { message: receiveConfirm, sendMode }, requiredValue);
+}
 
-    // 4. Cap gas at what the message can pay with `responseValue` set aside: if the compute phase
+fun Receiver_CCIPReceiveV2.validate(self, opts: Receiver_ValidateOptions): Receiver_Confirmation  {
+    // 1. Check that Receiver_CCIPReceiveV2 comes only from the Router
+    assert (opts.inMsg.senderAddress == opts.router) throw (Receiver_Error.Unauthorized);
+
+    // 2. Build the confirmation and calculate the minimum incoming value.
+    val (confirmation, requiredValue) = buildConfirmationAndCalculateRequiredValue(
+        self.queryId,
+        self.execId,
+        self.responseValue,
+        opts,
+    );
+    assert (opts.inMsg.valueCoins >= requiredValue) throw (Receiver_Error.LowValue);
+
+    // 3. Cap gas at what the message can pay with `responseValue` set aside: if the compute phase
     // burns the whole limit, the TX reverts with exitCode -14 and the remaining value pays the
     // bounce's forward fee.
     // calculateGasFee would return the flat price, i.e. the price of `flat_gas_limit` gas units
@@ -110,7 +155,7 @@ fun Receiver_CCIPReceiveV2.validate(self, opts: Receiver_ValidateOptions): Recei
     val gasLimit = (opts.inMsg.valueCoins - self.responseValue) / gasPrice;
     setGasLimit(gasLimit);
 
-    return Receiver_Confirmation { message: receiveConfirm, sendMode };
+    return confirmation;
 }
 
 struct Receiver_Confirmation {

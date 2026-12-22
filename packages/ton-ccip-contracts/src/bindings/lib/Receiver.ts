@@ -238,6 +238,23 @@ export const CCIPReceiver_InMessage = {
 }
 
 /**
+ > type CCIPReceiver_OutMessage = Router_CCIPReceiveConfirm
+ */
+export type CCIPReceiver_OutMessage = Router_CCIPReceiveConfirm
+
+export const CCIPReceiver_OutMessage = {
+    fromSlice(s: c.Slice): CCIPReceiver_OutMessage {
+        return Router_CCIPReceiveConfirm.fromSlice(s);
+    },
+    store(self: CCIPReceiver_OutMessage, b: c.Builder): void {
+        Router_CCIPReceiveConfirm.store(self, b);
+    },
+    toCell(self: CCIPReceiver_OutMessage): c.Cell {
+        return makeCellFrom<CCIPReceiver_OutMessage>(self, CCIPReceiver_OutMessage.store);
+    }
+}
+
+/**
  > struct (0x5b4bc7a6) Receiver_CCIPReceiveV2 {
  >     execId: uint192
  >     queryId: uint64
@@ -300,6 +317,49 @@ export const Receiver_CCIPReceiveV2 = {
 }
 
 /**
+ > struct (0x1e55bbf6) Router_CCIPReceiveConfirm {
+ >     queryId: uint64
+ >     execId: ReceiveExecutionID
+ > }
+ */
+export interface Router_CCIPReceiveConfirm {
+    readonly $: 'Router_CCIPReceiveConfirm'
+    queryId: uint64
+    execId: ReceiveExecutionID
+}
+
+export const Router_CCIPReceiveConfirm = {
+    PREFIX: 0x1e55bbf6,
+
+    create(args: {
+        queryId?: uint64
+        execId: ReceiveExecutionID
+    }): Router_CCIPReceiveConfirm {
+        return {
+            $: 'Router_CCIPReceiveConfirm',
+            ...args,
+            queryId: args.queryId ?? 0n
+        }
+    },
+    fromSlice(s: c.Slice): Router_CCIPReceiveConfirm {
+        loadAndCheckPrefix32(s, 0x1e55bbf6, 'Router_CCIPReceiveConfirm');
+        return {
+            $: 'Router_CCIPReceiveConfirm',
+            queryId: s.loadUintBig(64),
+            execId: ReceiveExecutionID.fromSlice(s),
+        }
+    },
+    store(self: Router_CCIPReceiveConfirm, b: c.Builder): void {
+        b.storeUint(0x1e55bbf6, 32);
+        b.storeUint(self.queryId, 64);
+        ReceiveExecutionID.store(self.execId, b);
+    },
+    toCell(self: Router_CCIPReceiveConfirm): c.Cell {
+        return makeCellFrom<Router_CCIPReceiveConfirm>(self, Router_CCIPReceiveConfirm.store);
+    }
+}
+
+/**
  > struct Any2TVMMessage {
  >     messageId: uint256
  >     sourceChainSelector: uint64
@@ -349,6 +409,23 @@ export const Any2TVMMessage = {
     },
     toCell(self: Any2TVMMessage): c.Cell {
         return makeCellFrom<Any2TVMMessage>(self, Any2TVMMessage.store);
+    }
+}
+
+/**
+ > type ReceiveExecutionID = uint192
+ */
+export type ReceiveExecutionID = uint192
+
+export const ReceiveExecutionID = {
+    fromSlice(s: c.Slice): ReceiveExecutionID {
+        return s.loadUintBig(192);
+    },
+    store(self: ReceiveExecutionID, b: c.Builder): void {
+        b.storeUint(self, 192);
+    },
+    toCell(self: ReceiveExecutionID): c.Cell {
+        return makeCellFrom<ReceiveExecutionID>(self, ReceiveExecutionID.store);
     }
 }
 
