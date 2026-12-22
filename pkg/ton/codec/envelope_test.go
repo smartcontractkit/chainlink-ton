@@ -26,6 +26,9 @@ func TestNewMessageMetaFromValueRejectsNil(t *testing.T) {
 	_, err = codec.NewMessageMetaFromValue(bindings.TypeRouter, typedNil)
 	require.ErrorContains(t, err, "unsupported nil TL-B value of type *router.ApplyRampUpdates")
 
+	_, err = codec.WrapMessage[any](bindings.TypeRouter, nil)
+	require.ErrorContains(t, err, "unsupported nil TL-B value")
+
 	_, err = codec.WrapMessage(bindings.TypeRouter, typedNil)
 	require.ErrorContains(t, err, "unsupported nil TL-B value of type *router.ApplyRampUpdates")
 }
