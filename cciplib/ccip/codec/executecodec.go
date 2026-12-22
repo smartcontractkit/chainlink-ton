@@ -240,10 +240,13 @@ func (e *executePluginCodecV1) Decode(ctx context.Context, data []byte) (ccipocr
 		receiverAddr := receiverRaw[:]
 
 		// The TON execute report carries only the gas limit, not the source-chain
-		// extra-args cell. Reconstruct the EVM-shaped args the plugin expects from
-		// that gas limit. This is intentionally lossy: AllowOutOfOrderExecution is
-		// synthesized as true and the original extra-args tag is not preserved.
-		// Only GasLimit feeds the message leaf hash, so re-hashing still matches.
+		// extra args. Rebuild TON-BOC GenericExtraArgsV2 from that gas limit so
+		// consumers can extract it. This is intentionally lossy:
+		// AllowOutOfOrderExecution is synthesized as true and the original
+		// extra-args tag and encoding are not preserved. Only GasLimit feeds the
+		// message leaf hash, so hashing the decoded message with the TON
+		// extra-data decoder yields the same leaf; source-family decoders cannot
+		// parse the synthesized bytes.
 		extraArgs := onramp.GenericExtraArgsV2{
 			GasLimit:                 &tlbe.BigUint256{Int: msg.GasLimit.Nano()},
 			AllowOutOfOrderExecution: true,

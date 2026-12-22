@@ -486,8 +486,11 @@ func TestMessageHasherV1_ExecuteCodecConsistency(t *testing.T) {
 
 func TestMessageHasherV1_ExecuteCodecLossyExtraArgsHashEquivalence(t *testing.T) {
 	ctx := context.Background()
+	// The fixture uses TON-form ExtraArgs (a BOC cell, as TON's OnRamp encodes
+	// them) and a TON source selector so the family lookup selects TON's
+	// extra-data decoder, which can parse those bytes.
 	edc := ccipocr3.ExtraDataCodecMap(map[string]ccipocr3.SourceChainExtraDataCodec{
-		chainsel.FamilyEVM: NewExtraDataDecoder(),
+		chainsel.FamilyTon: NewExtraDataDecoder(),
 	})
 	hasher := NewMessageHasherV1(logger.Test(t), edc)
 	executeCodec := NewExecutePluginCodecV1(edc)
@@ -507,7 +510,7 @@ func TestMessageHasherV1_ExecuteCodecLossyExtraArgsHashEquivalence(t *testing.T)
 	msg := ccipocr3.Message{
 		Header: ccipocr3.RampMessageHeader{
 			MessageID:           [32]byte{0x01, 0x02, 0x03},
-			SourceChainSelector: 5009297550715157269, // Ethereum mainnet (EVM)
+			SourceChainSelector: ccipocr3.ChainSelector(chainsel.TON_TESTNET.Selector),
 			DestChainSelector:   ccipocr3.ChainSelector(chainsel.TON_MAINNET.Selector),
 			SequenceNumber:      7,
 			Nonce:               11,
@@ -546,9 +549,10 @@ func TestMessageHasherV1_ExecuteCodecLossyExtraArgsHashEquivalence(t *testing.T)
 	// OnRamp is commit-plugin source metadata, not part of the execute report.
 	decodedMsg.Header.OnRamp = msg.Header.OnRamp
 
-	// Decode cannot recover the TON message's source-chain extra args, so it
-	// synthesizes EVM-shaped args from the gas limit. The synthesized args are
-	// intentionally lossy; only GasLimit feeds the hash, so the leaf is stable.
+	// Decode cannot recover the source-chain extra args, so it synthesizes
+	// TON-BOC GenericExtraArgsV2 from the gas limit. The synthesized args are
+	// intentionally lossy; only GasLimit feeds the hash, so the leaf is stable
+	// for the TON extra-data decoder that parses them.
 	require.NotEqual(t, msg.ExtraArgs, decodedMsg.ExtraArgs)
 	gotHash, err := hasher.Hash(ctx, decodedMsg)
 	require.NoError(t, err)
