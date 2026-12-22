@@ -27,6 +27,7 @@ import {
   TokenPool_LockOrBurnInV1,
   TokenPool_ReleaseOrMintInV1,
   TokenPool_RateLimitConfigPair,
+  TokenPool_RateLimitConfigArgs,
   TokenPool_ChainUpdate,
   Ownable2Step,
   TokenPool_TransferDetails,
@@ -1689,6 +1690,139 @@ describe('LockReleaseLockboxTokenPool', () => {
         expect(await lockReleaseLockboxPool.getAccruedFees()).toBe(0n)
       },
     )
+
+    it('refunds the bucket recorded at custody, not the one the current finality config selects', async () => {
+      const fastFinality = 1n
+      const amount = toNano('10')
+
+      await pool.sendTokenPoolSetAllowedFinalityConfig(deployer.getSender(), toNano('0.2'), {
+        queryId: 9960n,
+        allowedFinalityConfig: fastFinality,
+      })
+      await pool.sendTokenPoolSetRateLimitConfig(deployer.getSender(), toNano('0.2'), {
+        queryId: 9961n,
+        updates: [
+          TokenPool_RateLimitConfigArgs.create({
+            remoteChainSelector,
+            fastFinality: true,
+            outboundRateLimiterConfig: RateLimiter_Config.create({
+              isEnabled: true,
+              capacity: amount,
+              rate: 0n,
+            }),
+            inboundRateLimiterConfig: RateLimiter_Config.create({
+              isEnabled: true,
+              capacity: amount,
+              rate: 0n,
+            }),
+          }),
+        ],
+      })
+
+      const admitted = await pool.sendTokenPoolLockOrBurn(deployer.getSender(), toNano('0.5'), {
+        queryId: 9962n,
+        request: TokenPool_LockOrBurnInV1.create({
+          transfer: TokenPool_Transfer.create({
+            details: TokenPool_TransferDetails.create({
+              receiver: receiverAddress,
+              remoteChainSelector,
+              originalSender: deployer.address,
+              amount,
+              localToken: jettonMinter.address,
+            }),
+          }),
+        }),
+        requestedFinalityConfig: fastFinality,
+        tokenArgs: null,
+        replyTo: deployer.address,
+        onRampNamespaces: new Set([Namespaces.SenderAccount]),
+        finalizationValue: toNano('0.01'),
+      })
+      const withdraw = admitted.transactions.find(
+        (transaction) =>
+          transaction.inMessage?.info.type === 'internal' &&
+          transaction.inMessage.info.src.equals(lockReleaseLockboxPool.address) &&
+          transaction.inMessage.body.beginParse().preloadUint(32) ===
+            TokenPool_LockOrBurnWithdraw.PREFIX,
+      )
+      expect(withdraw).toBeDefined()
+      const operation = TokenPool_LockOrBurnWithdraw.fromSlice(
+        withdraw!.inMessage!.body.beginParse(),
+      ).forwardPayload
+
+      // Flip the allowed finality config to "wait for finality": the current config no longer
+      // selects fast finality, but the refund must still restore the bucket consumed at custody.
+      await pool.sendTokenPoolSetAllowedFinalityConfig(deployer.getSender(), toNano('0.2'), {
+        queryId: 9965n,
+        allowedFinalityConfig: 0n,
+      })
+
+      const accountAddress = deriveSenderAccountAddress({
+        router: deployer.address,
+        user: deployer.address,
+        token: jettonMinter.address,
+        deployableCode,
+      })
+      await (
+        await userWallet(deployer.address)
+      ).sendTransfer(deployer.getSender(), {
+        value: toNano('2'),
+        message: {
+          queryId: 9963,
+          jettonAmount: amount,
+          destination: accountAddress,
+          responseDestination: deployer.address,
+          customPayload: null,
+          forwardTonAmount: 0n,
+          forwardPayload: null,
+        },
+      })
+      const accountWallet = await userWallet(accountAddress)
+
+      // Reject the deposit after custody, so the pool has to unwind the consumed bucket.
+      const accessControl = blockchain.openContract(
+        AccessControlClient.createFromAddress(jettonLockBox.address),
+      )
+      const { crc32 } = require('zlib')
+      const OPERATOR_ROLE = BigInt('0x' + crc32('OPERATOR_ROLE').toString(16).padStart(8, '0'))
+      await accessControl.sendRevokeRole(deployer.getSender(), toNano('0.1'), {
+        queryId: 9964n,
+        role: OPERATOR_ROLE,
+        account: lockReleaseLockboxPool.address,
+      })
+
+      const result = await accountWallet.sendTransfer(blockchain.sender(accountAddress), {
+        value: toNano('2'),
+        message: {
+          queryId: 9962,
+          jettonAmount: amount,
+          destination: lockReleaseLockboxPool.address,
+          responseDestination: deployer.address,
+          customPayload: null,
+          forwardTonAmount: toNano('0.5'),
+          forwardPayload: da.Jetton_ForwardPayloadWrap.toCell(
+            da.Jetton_ForwardPayloadWrap.create({
+              initiator: deployer.address, // the Router: the pool requires it as the initiator
+              context: null,
+              forwardPayload: TokenPool_LockOrBurnForwardPayload.toCell(operation),
+            }),
+          ),
+        },
+      })
+      expect(result.transactions).toHaveTransaction({
+        from: jettonLockBox.address,
+        to: lockReleaseLockboxPool.address,
+        op: JettonLockBox_DepositFailed.PREFIX,
+      })
+
+      // The custody notification consumed the fast-finality bucket; the rejection restored it.
+      const fastAfter = await pool.getCurrentRateLimiterState(remoteChainSelector, true)
+      expect(fastAfter.outbound.tokens).toEqual(amount)
+      // The standard bucket is untouched, so a misrouted refund cannot hide behind it.
+      expect(
+        (await pool.getCurrentRateLimiterState(remoteChainSelector, false)).outbound.tokens,
+      ).toEqual(toNano('100'))
+    })
 
     it('rejects a malformed deposit failure from the lockbox', async () => {
       const result = await lockReleaseLockboxPool.sendJettonLockBoxDepositFailed(
