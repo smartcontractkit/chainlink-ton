@@ -70,8 +70,19 @@ func TestMessageEnvelopeRawBOCStringInput(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, wantCell.Hash(), gotCell.Hash())
 
+		// A value-typed T is never nil, so before decoding its zero Value must
+		// not be serialized as the payload.
+		encoded, err := json.Marshal(&decoded)
+		require.NoError(t, err)
+		require.Contains(t, string(encoded), `"payload":null`)
+
 		require.NoError(t, decoded.LoadDecoded(bindings.Registry))
 		require.Equal(t, "ApplyRampUpdates", decoded.Metadata.TypeName)
+
+		encoded, err = json.Marshal(&decoded)
+		require.NoError(t, err)
+		require.Contains(t, string(encoded), `"type":"ApplyRampUpdates"`)
+		require.NotContains(t, string(encoded), `"payload":null`)
 	})
 }
 

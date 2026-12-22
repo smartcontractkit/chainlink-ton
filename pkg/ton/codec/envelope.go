@@ -153,7 +153,10 @@ func (e MessageEnvelope[T]) MarshalJSON() ([]byte, error) {
 	//nolint:gocritic // allow if-else
 	if e.Payload != nil && json.Valid(e.Payload) {
 		payload = e.Payload
-	} else if !lo.IsNil(e.Value) {
+	} else if !lo.IsNil(e.Value) && e.Metadata.GoType != nil {
+		// Only marshal Value when metadata records the Go type it was populated
+		// from; for value-typed T a zero struct is never nil, so a cell-only
+		// envelope must not lift its zero Value into the payload.
 		data, err := json.Marshal(e.Value)
 		if err != nil {
 			return nil, fmt.Errorf("failed to marshal message value: %w", err)
