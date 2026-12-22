@@ -6,6 +6,7 @@ import "../../../gen/DepositAccount.code"
 
 import "../../lib/utils"
 import "../../lib/funding/withdrawable"
+import "../../lib/funding/jetton_withdrawable"
 import "../../lib/access/ownable_2step"
 import "../../lib/access/access_control"
 import "../../lib/versioning/upgradeable"
@@ -115,6 +116,16 @@ fun onInternalMessage(in: InMessage) {
         Router_WithdrawToTokenPool => {
             val st = lazy Storage.load();
             assertSenderIsOnRamp(st, msg.destChainSelector, in.senderAddress);
+            if (isCursed(st, msg.destChainSelector)) {
+                val withdrawRequest = lazy msg.withdrawRequest.load();
+                return settleWithdrawFailure(
+                    msg.executor,
+                    msg.queryId,
+                    withdrawRequest.tokenPool,
+                    withdrawRequest.forwardPayload,
+                    Router_Error.SubjectCursed as int32,
+                );
+            }
             onWithdrawToTokenPool(msg);
         }
         // OnRamp refund-only request: forward the full inbound value to the pool.
@@ -204,6 +215,13 @@ fun onInternalMessage(in: InMessage) {
             Withdrawable{
                 reserve: RESERVE
             }.withdraw(msg);
+        }
+        // Sender must be owner. Recovers jettons sent to the Router's wallets; the Router holds
+        // no jettons in custody, so no amount is capped.
+        JettonWithdrawable_Withdraw => {
+            val st = lazy Storage.load();
+            st.ownable.requireOwner(in.senderAddress);
+            JettonWithdrawable.onWithdraw(in.valueCoins, in.senderAddress, msg, null, null);
         }
         // Sender must be owner
         Upgradeable_Upgrade => {
@@ -327,6 +345,10 @@ fun onBouncedMessage(in: InMessageBounced) {
     val rich = lazy RichBounceBody.fromSlice(in.bouncedBody);
     val richMsg = lazy Router_RichBouncedMessage.fromCell(rich.originalBody);
     match (richMsg) {
+        // Only jetton withdrawals send a bounceable AskToTransfer.
+        AskToTransfer => {
+            JettonWithdrawable.onWithdrawBounced(in.senderAddress, richMsg);
+        }
         OnRamp_Send => {
             onOnRampSendBounced(richMsg, rich.exitCode);
         }
@@ -357,8 +379,8 @@ fun onBouncedMessage(in: InMessageBounced) {
                 rich.exitCode,
             );
         }
-        // Ignored: a retried deployment bounces off the already-initialized account, and a
-        // failed fresh deployment is reported by the `DepositAccount_Init` bounce that follows.
+        // Deploys are sent non-bounceable, so only one sent by an earlier version can bounce here.
+        // A failed fresh deployment is reported by the `DepositAccount_Init` bounce that follows.
         Deployable_Initialize => {}
         // The deposit account was not deployed or rejected the init.
         DepositAccount_Init => {
@@ -381,13 +403,22 @@ fun onBouncedMessage(in: InMessageBounced) {
         Receiver_CCIPReceiveV2 => {
             onCCIPReceiveBounced(richMsg.execId, in.senderAddress);
         }
-        // We cannot take any action if the OffRamp is bouncing the Router messages other than to emit an event for visibility
+        // The confirm value goes back to the receiver that paid it.
         OffRamp_CCIPReceiveConfirm => {
             emit(MESSAGE_TO_OFF_RAMP_BOUNCED_TOPIC, MessageToOffRampBounced {
                 offRamp: in.senderAddress,
                 execId: richMsg.execId,
             });
+            reserveGramsOnBalance(0, RESERVE_MODE_INCREASE_BY_ORIGINAL_BALANCE | RESERVE_MODE_BOUNCE_ON_ACTION_FAIL);
+            val refund = createMessage({
+                bounce: BounceMode.NoBounce,
+                value: 0,
+                dest: richMsg.receiver,
+                body: ReturnExcessesBack { queryId: richMsg.queryId },
+            });
+            refund.send(SEND_MODE_CARRY_ALL_BALANCE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
         }
+        // The value stays in the Router: it can't tell which executor paid it.
         OffRamp_CCIPReceiveBounced => {
             emit(MESSAGE_TO_OFF_RAMP_BOUNCED_TOPIC, MessageToOffRampBounced {
                 offRamp: in.senderAddress,
@@ -500,8 +531,8 @@ fun onGetSenderAccount(msg: Router_GetSenderAccount, sender: address) {
     beneficiaries.set(sender, ());
     val account = senderAccount(sender, msg.token);
 
-    // 1. Install the account's code/data at the shell address. On a retry to an already-deployed
-    // account this bounces (unrecognized opcode) — the init below still re-confirms the account.
+    // 1. Install the account's code/data at the shell address. An already-deployed account rejects
+    // this and keeps its value, which the init reply below carries back to the user.
     val deploy = createMessage({
         bounce: BounceMode.NoBounce,
         value: DEPLOYABLE_INIT_VALUE,
@@ -950,8 +981,8 @@ fun sendMessageValidationFailed(userAddress: address, queryId: uint64, errorCode
         if (userContext != null) {
             contextV1 = userContext.beginParse() as RemainingBitsAndRefs;
         }
-        // V1 keeps its uint256 field for old clients. The codes that reach here are thrown by
-        // Router, OnRamp or FeeQuoter, so they are never negative.
+        // V1 keeps its uint256 field for old clients. A negative code can't be serialized; the
+        // only one a bounce can carry is out of gas (-14), which the value checks prevent.
         body = Router_MessageValidationFailed_V1 {
             errorCode: errorCode as uint256,
             msg,
@@ -1202,8 +1233,10 @@ fun onRelayReleaseOrMint(msg: Router_RelayReleaseOrMint) {
 
     var beneficiaries: map<address, ()> = [];
     beneficiaries.set(details.receiver, ());
+    // An existing account rejects the deploy and keeps its value, which the init reply that
+    // follows carries back to this relay.
     val deploy = createMessage({
-        bounce: BounceMode.RichBounce,
+        bounce: BounceMode.NoBounce,
         value: DEPLOYABLE_INIT_VALUE,
         dest: account,
         body: Deployable_Initialize {
@@ -1255,6 +1288,11 @@ fun onReceiverAccountReady(relay: Router_RelayReleaseOrMint, sender: address) {
     val request = lazy relay.request.load();
     val details = lazy request.transfer.details.load();
     assert (sender == receiverAccount(details.receiver, details.localToken).calculateAddress()) throw (Router_Error.SenderIsNotDepositAccount);
+    // The lane may have been cursed while the account was being initialized.
+    val st = lazy Storage.load();
+    if (isCursed(st, relay.sourceChainSelector)) {
+        return sendDepositAccountInitFailure(relay, Router_Error.SubjectCursed as int32);
+    }
 
     val tokenPoolReleaseOrMint = createMessage({
         bounce: BounceMode.RichBounce,

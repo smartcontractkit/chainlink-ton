@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 import "../../lib/utils"
 import "../../lib/funding/withdrawable";
+import "../../lib/funding/jetton_withdrawable"
 import "../../lib/access/access_control";
 import "../../lib/versioning/upgradeable"
 import "../../lib/jetton/messages"
@@ -34,6 +35,7 @@ type Router_InMsg =
     | Router_CCIPReceiveConfirmRejectedByExecutor
     | Upgradeable_Upgrade
     | Withdrawable_Withdraw
+    | JettonWithdrawable_Withdraw
     | Router_RMNRemoteCurse
     | Router_RMNRemoteUncurse
     | Router_RMNAccessControlMessage
@@ -63,7 +65,8 @@ type Router_RichBouncedMessage =
     | DepositAccount_Withdraw
     | Receiver_CCIPReceiveV2
     | OffRamp_CCIPReceiveConfirm
-    | OffRamp_CCIPReceiveBounced;
+    | OffRamp_CCIPReceiveBounced
+    | AskToTransfer;
 
 // update multiple chain selectors in batch to the same onramp/offramp address
 struct (0x7db6745d) Router_ApplyRampUpdates {

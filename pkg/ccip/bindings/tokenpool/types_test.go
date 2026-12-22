@@ -3,6 +3,7 @@ package tokenpool
 import (
 	"bytes"
 	"math/big"
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -377,4 +378,13 @@ func TestPreparedFastFinalityConsumed_WireFormat(t *testing.T) {
 		require.Zero(t, slice.BitsLeft())
 		require.Zero(t, slice.RefsNum())
 	}
+}
+
+// Tolk's TokenPool_ReleaseOrMint stores delivery as Cell<...> with no presence
+// bit; assert the tag directly because a round-trip is symmetric.
+func TestReleaseOrMintDeliveryIsRequiredRef(t *testing.T) {
+	field, ok := reflect.TypeOf(ReleaseOrMint{}).FieldByName("Delivery")
+	require.True(t, ok)
+	require.Equal(t, "^", field.Tag.Get("tlb"),
+		"the on-chain ReleaseOrMint carries delivery as a required ref, with no presence bit")
 }

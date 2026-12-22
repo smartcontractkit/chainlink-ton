@@ -22,6 +22,7 @@ const DEPOSIT_ACCOUNT_WALLET_UNAVAILABLE =
 
 describe('Router.relayReleaseOrMint', () => {
   let blockchain: Blockchain
+  let deployer: SandboxContract<TreasuryContract>
   let receiver: SandboxContract<TreasuryContract>
   let attacker: SandboxContract<TreasuryContract>
   let tokenPool: SandboxContract<TreasuryContract>
@@ -47,7 +48,7 @@ describe('Router.relayReleaseOrMint', () => {
   })
 
   beforeEach(async () => {
-    ;({ receiver, router } = await setup(blockchain, { feeQuoter, onRamp, offRamp }))
+    ;({ deployer, receiver, router } = await setup(blockchain, { feeQuoter, onRamp, offRamp }))
     attacker = await blockchain.treasury('attacker')
     tokenPool = await blockchain.treasury('tokenPool')
     executor = await blockchain.treasury('receiveExecutor')
@@ -210,8 +211,9 @@ describe('Router.relayReleaseOrMint', () => {
       expect(beneficiaries[0].equals(receiver.address)).toBe(true)
     })
 
-    it('reuses an already deployed account: the retried Initialize bounce is ignored', async () => {
+    it('reuses an already deployed account, which returns the rejected Initialize value with the init reply', async () => {
       await relayToFreshAccount(relayOf(3n))
+      const accountBalance = (await blockchain.getContract(receiverAccountFor())).balance
       const result = await relay(relayOf(4n))
 
       expect(result.transactions).toHaveTransaction({
@@ -220,12 +222,14 @@ describe('Router.relayReleaseOrMint', () => {
         op: dep.opcodes.in.initialize,
         success: false,
       })
-      expect(result.transactions).toHaveTransaction({
+      expect(result.transactions).not.toHaveTransaction({
         from: receiverAccountFor(),
         to: router.address,
         inMessageBounced: true,
-        success: true,
       })
+      expect((await blockchain.getContract(receiverAccountFor())).balance).toBeLessThanOrEqual(
+        accountBalance,
+      )
       expect(result.transactions).not.toHaveTransaction({
         from: router.address,
         to: offRamp.address,
@@ -312,6 +316,33 @@ describe('Router.relayReleaseOrMint', () => {
             failed.replyTo.equals(executor.address) &&
             failed.errorCode ===
               BigInt(deposit.DepositAccount.Errors['DepositAccount_Error.InitPending'])
+          )
+        },
+      })
+      expect(result.transactions).not.toHaveTransaction({
+        to: tokenPool.address,
+        op: rt.TokenPool_ReleaseOrMint.PREFIX,
+      })
+    })
+
+    it('fails the relay back to the OffRamp when the source chain is cursed while the account initializes', async () => {
+      await relay(relayOf(16n))
+      await router.sendRouterRMNRemoteCurse(deployer.getSender(), toNano('1'), {
+        queryId: 0n,
+        subjects: [sourceChainSelector],
+      })
+
+      const result = await answerWalletQuery(receiverAccountFor())
+      expect(result.transactions).toHaveTransaction({
+        from: router.address,
+        to: offRamp.address,
+        op: rt.Router_TokenPoolReleaseOrMintFailed.PREFIX,
+        body(body) {
+          if (!body) return false
+          const failed = rt.Router_TokenPoolReleaseOrMintFailed.fromSlice(body.beginParse())
+          return (
+            failed.queryId === 16n &&
+            failed.errorCode === BigInt(rt.Router.Errors['Router_Error.SubjectCursed'])
           )
         },
       })

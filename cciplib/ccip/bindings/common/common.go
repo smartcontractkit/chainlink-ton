@@ -221,6 +221,9 @@ func unpackArrayWithRefChaining[T any](root *cell.Cell) ([]T, error) {
 		if cellCount > MaxCellChainDepth {
 			return nil, fmt.Errorf("cell chain depth %d exceeds maximum of %d cells", cellCount, MaxCellChainDepth)
 		}
+		if err := checkOrdinaryCell(curr); err != nil {
+			return nil, fmt.Errorf("failed to unpack array: %w", err)
+		}
 
 		length := curr.RefsNum()
 
@@ -237,6 +240,9 @@ func unpackArrayWithRefChaining[T any](root *cell.Cell) ([]T, error) {
 			if length == 4 && i == 3 { // chaining happens only when there are 4 refs, at index 3
 				curr = ref
 				break // move to next cell, do not decode this ref
+			}
+			if err = checkOrdinaryCell(ref); err != nil {
+				return nil, fmt.Errorf("failed to unpack array, at ref index %d: %w", i, err)
 			}
 			var v T
 			if err := tlb.Parse(&v, ref); err != nil {
@@ -335,42 +341,30 @@ func checkOrdinaryCell(c *cell.Cell) error {
 	return nil
 }
 
-// CheckOrdinaryTree reports the first non-ordinary cell in the tree rooted at c.
+// CheckDecodableTree reports whether a schema-aware decoder may safely expand
+// the tree rooted at c: every cell must be ordinary and the expanded tree —
+// counting a shared cell once per reference path — must fit tvm's default
+// budget. A BOC is a DAG, so a small input can otherwise materialize an
+// arbitrarily large tree.
 //
 // Special cells are rejected at the BOC root too, but that check alone is not
 // enough: TVM resolves library references at CTOS and treats the merkle/pruned
 // wrappers transparently, whereas tonutils-go copies their descriptors verbatim
 // and generic TL-B decoding then reads those descriptor bits as payload.
 //
-// Because a cell's own type is only visible once it is reached, validation has
-// to visit every reference on every path a decoder may take — fields a schema
-// never reads included.
-func CheckOrdinaryTree(c *cell.Cell) error {
-	return walkOrdinary(c, make(map[*cell.Cell]struct{}))
+// Because a cell's own type is only visible once it is reached, validation must
+// visit every reachable cell, including fields a schema never reads.
+//
+// MaxDepth is a defensive check: tonutils already caps BOC depth at 1024, but
+// callers may pass cells built outside FromBOC.
+func CheckDecodableTree(c *cell.Cell) error {
+	return tvm.WalkExpandedCells(c, checkOrdinaryCell)
 }
 
-func walkOrdinary(c *cell.Cell, seen map[*cell.Cell]struct{}) error {
-	if c == nil {
-		return nil
-	}
-	if _, ok := seen[c]; ok {
-		return nil
-	}
-	seen[c] = struct{}{}
-
-	if err := checkOrdinaryCell(c); err != nil {
-		return err
-	}
-	for i := uint(0); i < c.RefsNum(); i++ {
-		ref, err := c.PeekRef(int(i))
-		if err != nil {
-			return fmt.Errorf("failed to peek ref %d: %w", i, err)
-		}
-		if err := walkOrdinary(ref, seen); err != nil {
-			return err
-		}
-	}
-	return nil
+// CheckDecodableTreeWithLimits is CheckDecodableTree with explicit limits. A
+// zero field uses the corresponding tvm default.
+func CheckDecodableTreeWithLimits(c *cell.Cell, limits tvm.ExpandedCellBudget) error {
+	return tvm.WalkExpandedCells(c, checkOrdinaryCell, limits)
 }
 
 // CellTypeName renders a [cell.Type] for error messages
@@ -731,6 +725,10 @@ func (l *LispList[T]) LoadFromCell(s *cell.Slice) error {
 	curr := s
 	cellCount := 0
 
+	if err := checkOrdinaryCell(s.BaseCell()); err != nil {
+		return fmt.Errorf("failed to decode lisp_list: %w", err)
+	}
+
 	for curr.BitsLeft() != 0 || curr.RefsNum() != 0 {
 		cellCount++
 		if cellCount > MaxCellChainDepth {
@@ -749,6 +747,12 @@ func (l *LispList[T]) LoadFromCell(s *cell.Slice) error {
 		elemCell, err := curr.LoadRefCell()
 		if err != nil {
 			return fmt.Errorf("failed to load lisp_list element ref: %w", err)
+		}
+		if err = checkOrdinaryCell(next); err != nil {
+			return fmt.Errorf("invalid lisp_list chain cell: %w", err)
+		}
+		if err = checkOrdinaryCell(elemCell); err != nil {
+			return fmt.Errorf("invalid lisp_list element cell: %w", err)
 		}
 
 		var elem T

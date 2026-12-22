@@ -7,6 +7,8 @@ import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
 import { setup, contractsCoverageConfig, genexecId } from './Router.Setup'
 import { ChainSelectors } from '../../utils/Selectors'
+import { buildRichBounceBody, RichBouncePhase } from '../../utils/richBounce'
+import { sendBouncedMessage } from '../../utils/sendInternalMessage'
 
 describe('Router', () => {
   let blockchain: Blockchain
@@ -85,6 +87,44 @@ describe('Router', () => {
       success: false,
       exitCode: rt.Router.Errors['Router_Error.SourceChainNotEnabled'],
     })
+  })
+
+  it('should refund the receiver when the OffRamp bounces its confirmation', async () => {
+    const execId = genexecId({
+      sourceChainSelector: ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001,
+      messageID: 2n,
+    })
+    const routerBalance = (await blockchain.getContract(router.address)).balance
+    const result = await sendBouncedMessage(blockchain, offRamp.address, {
+      to: router.address,
+      value: toNano('0.05'),
+      body: buildRichBounceBody({
+        originalBody: of.OffRamp_CCIPReceiveConfirm.toCell(
+          of.OffRamp_CCIPReceiveConfirm.create({
+            queryId: 8n,
+            execId,
+            receiver: receiver.address,
+          }),
+        ),
+        bouncedByPhase: RichBouncePhase.ComputeFailed,
+        exitCode: 0xffff,
+      }),
+    })
+
+    expect(result.transactions).toHaveTransaction({
+      from: router.address,
+      to: receiver.address,
+      op: rt.ReturnExcessesBack.PREFIX,
+      inMessageBounceable: false,
+      value: (v) => v !== undefined && v > 0n,
+      body(x) {
+        if (!x) return false
+        return rt.ReturnExcessesBack.fromSlice(x.beginParse()).queryId === 8n
+      },
+    })
+    expect((await blockchain.getContract(router.address)).balance).toBeGreaterThanOrEqual(
+      routerBalance,
+    )
   })
 
   it('should relay a rejected confirmation to its sender with the value', async () => {

@@ -1,4 +1,4 @@
-package codec
+package tvm
 
 import (
 	"errors"
@@ -8,10 +8,18 @@ import (
 )
 
 const (
-	// DefaultMaxExpandedCells is four times the TON per-message cell limit. A
-	// linear message stays comfortably below it; a shared-cell DAG does not.
-	DefaultMaxExpandedCells = 4 * (1 << 13)
-	// DefaultMaxExpandedCellDepth is the TON cell tree depth limit.
+	// tvmMaxMessageCells is TON's ConfigParam 20 MaxMsgCells default (1 << 13).
+	// It is the number of cells allowed in a single message.
+	tvmMaxMessageCells = 1 << 13
+
+	// DefaultMaxExpandedCells is a decode-policy budget, not a TVM limit. It is
+	// 4x the TON per-message cell limit, leaving room for legitimate hash-shared
+	// cells while still rejecting fan-out DAGs that expand by orders of
+	// magnitude.
+	DefaultMaxExpandedCells = 4 * tvmMaxMessageCells
+
+	// DefaultMaxExpandedCellDepth matches tonutils' BOC cell depth limit. It is
+	// a defensive bound for callers that pass cells built outside FromBOC.
 	DefaultMaxExpandedCellDepth = 1024
 )
 
@@ -34,6 +42,14 @@ type ExpandedCellBudget struct {
 // The budget is optional; the first value is used and non-positive fields fall
 // back to the default budget.
 func CheckExpandedCellBudget(c *cell.Cell, budget ...ExpandedCellBudget) error {
+	return WalkExpandedCells(c, nil, budget...)
+}
+
+// WalkExpandedCells is CheckExpandedCellBudget with a visitor that runs once per
+// distinct cell, before that cell's children are walked. It lets callers fold a
+// per-cell validation into the same bounded walk, for example rejecting special
+// cells in addition to enforcing the expansion budget.
+func WalkExpandedCells(c *cell.Cell, visit func(*cell.Cell) error, budget ...ExpandedCellBudget) error {
 	b := ExpandedCellBudget{
 		MaxCells: DefaultMaxExpandedCells,
 		MaxDepth: DefaultMaxExpandedCellDepth,
@@ -67,6 +83,11 @@ func CheckExpandedCellBudget(c *cell.Cell, budget ...ExpandedCellBudget) error {
 				return subtree{}, fmt.Errorf("%w: depth exceeds %d", ErrExpandedCellLimit, b.MaxDepth)
 			}
 			return cached, nil
+		}
+		if visit != nil {
+			if err := visit(c); err != nil {
+				return subtree{}, err
+			}
 		}
 
 		sub := subtree{cells: 1}

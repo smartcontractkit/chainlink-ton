@@ -118,6 +118,36 @@ func TestKeyBitSizeDetection(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestDictWithNamedIntegerKey(t *testing.T) {
+	type namedKey uint64
+
+	dict := NewEmptyDict[namedKey, uint64]()
+	dict.Set(namedKey(1), 42)
+
+	encoded, err := dict.ToCell()
+	require.NoError(t, err)
+
+	var restored Dict[namedKey, uint64]
+	require.NoError(t, tlb.Parse(&restored, encoded))
+	require.Equal(t, uint64(42), restored.entries[namedKey(1)])
+}
+
+type customMarshallerUint64 uint64
+
+func (customMarshallerUint64) ToCell() (*cell.Cell, error) {
+	return cell.BeginCell().MustStoreUInt(7, 32).EndCell(), nil
+}
+
+func (customMarshallerUint64) BitsLen() uint { return 32 }
+
+func TestDictWithCustomMarshallerKey(t *testing.T) {
+	dict := NewEmptyDict[customMarshallerUint64, uint64]()
+	dict.Set(customMarshallerUint64(7), 42)
+
+	_, err := dict.ToCell()
+	require.NoError(t, err)
+}
+
 func TestDictRejectsMismatchedKeyWidth(t *testing.T) {
 	dict := Dict[badKey, testValue]{}
 	dict.Set(badKey{}, testValue{Sum: 10})

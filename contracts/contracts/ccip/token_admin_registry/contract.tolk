@@ -216,14 +216,15 @@ fun forwardToEntry(token: address, queryId: uint64, content: TokenAdminRegistryE
 ///
 /// The root's own balance pays for the upgrade. This is affordable for every entry because only the
 /// owner registers tokens, which keeps the number of entries limited until self-registration is
-/// rolled out. If the root can't pay, the Resume still goes out and fails on the stale entry, so
-/// the request is reported as failed instead of left unanswered.
+/// rolled out. The root keeps `WITHDRAW_RESERVE` for its own storage. If it can't pay above that,
+/// the Resume still goes out and fails on the stale entry, so the request is reported as failed
+/// instead of left unanswered.
 fun upgradeAndResume(entry: address, queryId: uint64, request: Cell<TokenAdminRegistryEntry_MessageFromRoot>, requestValue: coins) {
     val code = entryCode();
     val upgradeValue = TokenAdminRegistryEntry_upgradeCost(code);
     val (cells, bits, _) = code.calculateSizeStrict(TokenAdminRegistryEntry_MAX_CODE_CELLS);
     val upgradeFwdFee = 2 * calculateForwardFee(BASECHAIN, bits, cells + 1);
-    if (contract.getOriginalBalance() - requestValue >= upgradeValue + upgradeFwdFee) {
+    if (contract.getOriginalBalance() - requestValue >= WITHDRAW_RESERVE + upgradeValue + upgradeFwdFee) {
         sendUpgrade(entry, queryId, upgradeValue, SEND_MODE_PAY_FEES_SEPARATELY);
     }
     val resume = createMessage({

@@ -79,3 +79,56 @@ func TestCellRejectsPointerTypes(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "must be a value type, not a pointer type")
 }
+
+// ToCell backs Dict key/value encoding: Dict.AsDictionary calls it for every
+// key and value, and lookupDictKeyBits accepts uint/int and named integer
+// kinds. No current Dict uses those kinds, so this guards the helper contract
+// and the latent Dict path.
+func TestToCellIntegerKinds(t *testing.T) {
+	type namedUint8 uint8
+	type namedUint64 uint64
+	type namedInt16 int16
+
+	tests := []struct {
+		name   string
+		v      any
+		bits   uint
+		uvalue uint64
+		ivalue int64
+		signed bool
+	}{
+		{"uint", uint(42), 64, 42, 0, false},
+		{"int", int(-42), 64, 0, -42, true},
+		{"named uint8", namedUint8(42), 8, 42, 0, false},
+		{"named uint64", namedUint64(42), 64, 42, 0, false},
+		{"named int16", namedInt16(-42), 16, 0, -42, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var c *cell.Cell
+			var err error
+			require.NotPanics(t, func() { c, err = ToCell(tt.v) })
+			require.NoError(t, err)
+			require.Equal(t, tt.bits, c.BitsSize())
+
+			s, err := c.BeginParse()
+			require.NoError(t, err)
+			if tt.signed {
+				var got int64
+				got, err = s.LoadInt(tt.bits)
+				require.NoError(t, err)
+				require.Equal(t, tt.ivalue, got)
+				return
+			}
+			got, err := s.LoadUInt(tt.bits)
+			require.NoError(t, err)
+			require.Equal(t, tt.uvalue, got)
+		})
+	}
+
+	t.Run("nil", func(t *testing.T) {
+		_, err := ToCell(nil)
+		require.Error(t, err)
+	})
+}
