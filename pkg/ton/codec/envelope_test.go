@@ -72,6 +72,20 @@ func TestMessageEnvelopeRawBOCStringInput(t *testing.T) {
 		require.NoError(t, decoded.LoadDecoded(bindings.Registry))
 		require.NotNil(t, decoded.Value)
 		require.Equal(t, "ApplyRampUpdates", decoded.Metadata.TypeName)
+		require.Equal(t, bindings.TypeRouter, decoded.Metadata.Contract)
+		require.Equal(t, uint64(0x7db6745d), decoded.Metadata.Opcode)
+
+		// Decoded metadata makes the envelope JSON-representable again.
+		encoded, err := json.Marshal(&decoded)
+		require.NoError(t, err)
+		require.Contains(t, string(encoded), `"opcode":"0x7db6745d"`)
+
+		var reloaded codec.MessageEnvelope[*router.ApplyRampUpdates]
+		require.NoError(t, json.Unmarshal(encoded, &reloaded))
+		require.NoError(t, reloaded.LoadDecoded(bindings.Registry))
+		reloadedCell, err := reloaded.ToCell()
+		require.NoError(t, err)
+		require.Equal(t, wantCell.Hash(), reloadedCell.Hash())
 	})
 
 	t.Run("value envelope", func(t *testing.T) {
@@ -90,12 +104,47 @@ func TestMessageEnvelopeRawBOCStringInput(t *testing.T) {
 
 		require.NoError(t, decoded.LoadDecoded(bindings.Registry))
 		require.Equal(t, "ApplyRampUpdates", decoded.Metadata.TypeName)
+		require.Equal(t, bindings.TypeRouter, decoded.Metadata.Contract)
+		require.Equal(t, uint64(0x7db6745d), decoded.Metadata.Opcode)
 
 		encoded, err = json.Marshal(&decoded)
 		require.NoError(t, err)
 		require.Contains(t, string(encoded), `"type":"ApplyRampUpdates"`)
 		require.NotContains(t, string(encoded), `"payload":null`)
 	})
+
+	t.Run("ambiguous contract leaves metadata empty", func(t *testing.T) {
+		registry := tvm.ContractTLBRegistry{
+			"contract.A": tvm.MustNewTLBMap([]any{router.ApplyRampUpdates{}}),
+			"contract.B": tvm.MustNewTLBMap([]any{router.ApplyRampUpdates{}}),
+		}
+		var decoded codec.MessageEnvelope[any]
+		require.NoError(t, json.Unmarshal(raw, &decoded))
+
+		require.NoError(t, decoded.LoadDecoded(registry))
+		require.Equal(t, "ApplyRampUpdates", decoded.Metadata.TypeName)
+		require.Empty(t, decoded.Metadata.Contract)
+		require.Zero(t, decoded.Metadata.Opcode)
+
+		gotCell, err := decoded.ToCell()
+		require.NoError(t, err)
+		require.Equal(t, wantCell.Hash(), gotCell.Hash())
+	})
+}
+
+// LoadDecoded must not leave partially updated state when nested decoding fails.
+func TestMessageEnvelopeLoadDecodedKeepsStateOnNestedError(t *testing.T) {
+	raw := `{"contract":"link.chain.ton.ccip.Router","type":"RMNOwnableMessage","opcode":"0xaf7a9ac6","payload":{"Content":{"contract":"link.chain.ton.lib.access.Ownable","type":"AcceptOwnership","opcode":"0xf9e29e4a","payload":null}}}`
+
+	var env codec.MessageEnvelope[any]
+	require.NoError(t, json.Unmarshal([]byte(raw), &env))
+
+	err := env.LoadDecoded(bindings.Registry)
+	require.ErrorContains(t, err, "message payload is null")
+	require.Nil(t, env.Value)
+	require.Nil(t, env.Cell)
+	require.Nil(t, env.Metadata.GoType)
+	require.Equal(t, "RMNOwnableMessage", env.Metadata.TypeName)
 }
 
 // Envelope JSON without a decoded payload is invalid input: it must not

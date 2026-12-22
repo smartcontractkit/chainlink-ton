@@ -269,19 +269,48 @@ func (e *MessageEnvelope[T]) LoadDecoded(r tvm.ContractTLBRegistry) error {
 		return fmt.Errorf("failed to load message from registry: %w", err)
 	}
 
-	e.Value = val
-	if err = LoadNestedEnvelopes(e.Value, r); err != nil {
+	if err = LoadNestedEnvelopes(val, r); err != nil {
 		return fmt.Errorf("failed to load nested message envelopes: %w", err)
 	}
 
-	e.Metadata.TypeName = messageTypeName(reflect.TypeOf(val))
-	e.Metadata.GoType = reflect.TypeOf(val)
-	e.Cell, err = tlb.ToCell(val)
+	cellVal, err := tlb.ToCell(val)
 	if err != nil {
 		return fmt.Errorf("failed to convert loaded message to cell: %w", err)
 	}
 
+	// Metadata-free raw BOC input: fill contract and opcode when the decoded
+	// type identifies a single registered contract.
+	valType := reflect.TypeOf(val)
+	if !e.hasTypeMetadata() {
+		if opcode, err := messageMagic(valType); err == nil {
+			if contract, ok := uniqueContractForType(r, opcode, messageTypeName(valType)); ok {
+				e.Metadata.Contract = contract
+				e.Metadata.Opcode = opcode
+			}
+		}
+	}
+
+	e.Value = val
+	e.Metadata.TypeName = messageTypeName(valType)
+	e.Metadata.GoType = valType
+	e.Cell = cellVal
 	return nil
+}
+
+// uniqueContractForType returns the contract whose TL-B map registers opcode
+// under the given message type name, if exactly one contract does.
+func uniqueContractForType(r tvm.ContractTLBRegistry, opcode uint64, typeName string) (tvm.FullyQualifiedName, bool) {
+	var found tvm.FullyQualifiedName
+	matches := 0
+	for contract, tlbs := range r {
+		registered, ok := tlbs[opcode]
+		if !ok || messageTypeName(reflect.TypeOf(registered)) != typeName {
+			continue
+		}
+		found = contract
+		matches++
+	}
+	return found, matches == 1
 }
 
 // coerceDecodedToType normalizes a decoded value to the envelope type parameter T.
