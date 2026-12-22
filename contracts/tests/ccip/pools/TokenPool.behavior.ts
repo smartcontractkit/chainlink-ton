@@ -13,6 +13,7 @@ import {
   TokenPool_RateLimitConfigArgs,
   TokenPool_LockOrBurn,
   TokenPool_LockOrBurnInV1,
+  TokenPool_LockOrBurnWithdraw,
   TokenPool_ReleaseOrMint,
   TokenPool_ReleaseOrMintDelivery,
   TokenPool_LockOrBurnFailure,
@@ -62,6 +63,24 @@ export type TokenPoolBehaviorContext = {
 
 export type TokenPoolBehaviorHooks = {
   setup?: (ctx: TokenPoolBehaviorContext) => Promise<void>
+}
+
+export function lockOrBurnRequest(
+  ctx: TokenPoolBehaviorContext,
+  overrides: Partial<TokenPool_LockOrBurnInV1> = {},
+): TokenPool_LockOrBurnInV1 {
+  return TokenPool_LockOrBurnInV1.create({
+    transfer: TokenPool_Transfer.create({
+      details: TokenPool_TransferDetails.create({
+        receiver: ctx.destTokenAddress,
+        remoteChainSelector: ctx.remoteChainSelector,
+        originalSender: ctx.deployer.address,
+        amount: 1n,
+        localToken: ctx.localToken,
+      }),
+    }),
+    ...overrides,
+  })
 }
 
 export function releaseRequest(
@@ -462,22 +481,8 @@ export function runTokenPoolBehaviorTests(
         inboundFastRefunded: 'TokenPool_FastFinalityInboundRateLimitRefunded',
       } as const
 
-      function lockOrBurnRequest(ctx: TokenPoolBehaviorContext): TokenPool_LockOrBurnInV1 {
-        return TokenPool_LockOrBurnInV1.create({
-          transfer: TokenPool_Transfer.create({
-            details: TokenPool_TransferDetails.create({
-              receiver: ctx.destTokenAddress,
-              remoteChainSelector: ctx.remoteChainSelector,
-              originalSender: ctx.deployer.address,
-              amount: 1n,
-              localToken: ctx.localToken,
-            }),
-          }),
-        })
-      }
-
-      // `id = 255` throws on PreflightCheck/PostflightCheck, so the hook callback bounces
-      // back to the pool after admission and the pool must refund the consumed capacity.
+      // `id = 255` throws on PreflightCheck/PostflightCheck, so the hook callback bounces back to
+      // the pool after admission; the pool must fail the flow without touching the bucket.
       async function deployBounceHooks(ctx: TokenPoolBehaviorContext) {
         const hooks = ctx.blockchain.openContract(
           MockAdvancedPoolHooks.fromStorage(
@@ -494,7 +499,10 @@ export function runTokenPoolBehaviorTests(
         })
       }
 
-      async function configureRefundCase(ctx: TokenPoolBehaviorContext, fastEnabled: boolean) {
+      async function configureFastFinalityBuckets(
+        ctx: TokenPoolBehaviorContext,
+        fastEnabled: boolean,
+      ) {
         await ctx.pool.sendTokenPoolSetAllowedFinalityConfig(
           ctx.deployer.getSender(),
           toNano('0.2'),
@@ -538,7 +546,7 @@ export function runTokenPoolBehaviorTests(
         async ({ fastEnabled }) => {
           const ctx = await setup()
           await deployBounceHooks(ctx)
-          await configureRefundCase(ctx, fastEnabled)
+          await configureFastFinalityBuckets(ctx, fastEnabled)
           const standardBefore = await ctx.pool.getCurrentRateLimiterState(
             ctx.remoteChainSelector,
             false,
@@ -598,7 +606,7 @@ export function runTokenPoolBehaviorTests(
         async ({ fastEnabled }) => {
           const ctx = await setup()
           await deployBounceHooks(ctx)
-          await configureRefundCase(ctx, fastEnabled)
+          await configureFastFinalityBuckets(ctx, fastEnabled)
           const standardBefore = await ctx.pool.getCurrentRateLimiterState(
             ctx.remoteChainSelector,
             false,
@@ -726,6 +734,97 @@ export function runTokenPoolBehaviorTests(
         success: false,
       })
     })
+
+    it.each([
+      { label: 'default bucket', requestedFinalityConfig: 0n, fastFinalityConfigured: false },
+      {
+        label: 'fast-finality fallback bucket',
+        requestedFinalityConfig: 1n,
+        fastFinalityConfigured: true,
+      },
+    ])(
+      'rejects lockOrBurn at admission when the $label cannot fit the amount',
+      async ({ requestedFinalityConfig, fastFinalityConfigured }) => {
+        const ctx = await setup()
+        if (fastFinalityConfigured) {
+          // Allowed, but its own bucket is disabled, so the check falls back to the default one.
+          await ctx.pool.sendTokenPoolSetAllowedFinalityConfig(
+            ctx.deployer.getSender(),
+            toNano('0.2'),
+            {
+              queryId: 933n,
+              allowedFinalityConfig: requestedFinalityConfig,
+            },
+          )
+          await ctx.pool.sendTokenPoolSetRateLimitConfig(ctx.deployer.getSender(), toNano('0.2'), {
+            queryId: 934n,
+            updates: [
+              TokenPool_RateLimitConfigArgs.create({
+                remoteChainSelector: ctx.remoteChainSelector,
+                fastFinality: true,
+                outboundRateLimiterConfig: RateLimiter_Config.create({
+                  isEnabled: false,
+                  capacity: 0n,
+                  rate: 0n,
+                }),
+                inboundRateLimiterConfig: RateLimiter_Config.create({
+                  isEnabled: false,
+                  capacity: 0n,
+                  rate: 0n,
+                }),
+              }),
+            ],
+          })
+        }
+
+        // An enabled bucket with zero capacity can never fit the amount.
+        await ctx.pool.sendTokenPoolSetRateLimitConfig(ctx.deployer.getSender(), toNano('0.2'), {
+          queryId: 935n,
+          updates: [
+            TokenPool_RateLimitConfigArgs.create({
+              remoteChainSelector: ctx.remoteChainSelector,
+              fastFinality: false,
+              outboundRateLimiterConfig: RateLimiter_Config.create({
+                isEnabled: true,
+                capacity: 0n,
+                rate: 0n,
+              }),
+              inboundRateLimiterConfig: RateLimiter_Config.create({
+                isEnabled: true,
+                capacity: 0n,
+                rate: 0n,
+              }),
+            }),
+          ],
+        })
+
+        const { transactions } = await ctx.pool.sendTokenPoolLockOrBurn(
+          ctx.deployer.getSender(),
+          toNano('1'),
+          {
+            queryId: 936n,
+            request: lockOrBurnRequest(ctx),
+            requestedFinalityConfig,
+            tokenArgs: null,
+            replyTo: ctx.deployer.address,
+            finalizationValue: toNano('0.01'),
+            onRampNamespaces: new Set([Namespaces.SenderAccount]),
+          },
+        )
+
+        expect(transactions).toHaveTransaction({
+          from: ctx.deployer.address,
+          to: ctx.pool.address,
+          op: TokenPool_LockOrBurn.PREFIX,
+          success: false,
+        })
+        // Rejected at admission: no withdraw message, so nothing ever moves.
+        expect(transactions).not.toHaveTransaction({
+          from: ctx.pool.address,
+          op: TokenPool_LockOrBurnWithdraw.PREFIX,
+        })
+      },
+    )
 
     it('refills elapsed capacity and caps at capacity (EVM 2.0)', async () => {
       const ctx = await setup()
