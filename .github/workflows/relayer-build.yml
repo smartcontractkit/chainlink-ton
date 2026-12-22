@@ -89,9 +89,9 @@ jobs:
       - name: Ensure consumed modules have no local replaces
         run: |
           set -euo pipefail
-          if grep -nE '=>[[:space:]]+[^[:space:]]+[[:space:]]*(//.*)?$' \
-            go.mod cciplib/go.mod deployment/go.mod devenv/go.mod; then
-            echo "::error::Filesystem replace directives are not allowed in consumed modules (go.mod, cciplib/go.mod, deployment/go.mod, devenv/go.mod)."
+          modules=(go.mod cciplib/go.mod deployment/go.mod devenv/go.mod)
+          if grep -nE '=>[[:space:]]+[^[:space:]]+[[:space:]]*(//.*)?$' "${modules[@]}"; then
+            echo "::error::Filesystem replace directives are not allowed in consumed modules (${modules[*]})."
             exit 1
           fi
 
