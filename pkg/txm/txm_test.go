@@ -193,3 +193,38 @@ func requireHighloadV3Sendable(t *testing.T, extBody *cell.Cell) {
 	require.NoError(t, err)
 	require.False(t, hasStateInit, "message_to_send must not carry a state init")
 }
+
+func TestEnqueueReservesBalanceOfQueuedTransactions(t *testing.T) {
+	tm, w := newStartedTestTxm(t, &slowAPIClient{})
+	request := Request{FromWallet: *w, ContractAddress: *w.WalletAddress(), Amount: tlb.MustFromTON("40")}
+
+	// The wallet holds 100 TON: two 40 TON requests fit, a third only if the queued ones are ignored.
+	require.NoError(t, tm.Enqueue(request))
+	require.NoError(t, tm.Enqueue(request))
+	require.ErrorContains(t, tm.Enqueue(request), "insufficient balance")
+	require.Len(t, tm.broadcastChan, 2)
+
+	// A failed broadcast releases its reservation.
+	tm.reservations.broadcastEnded(<-tm.broadcastChan, false, time.Time{})
+	require.NoError(t, tm.Enqueue(request))
+	require.Len(t, tm.broadcastChan, 2)
+}
+
+func TestEnqueueReleasesReservationWhenNotQueued(t *testing.T) {
+	tm, w := newStartedTestTxm(t, &slowAPIClient{})
+	tm.broadcastChan = make(chan *Tx)
+	request := Request{FromWallet: *w, ContractAddress: *w.WalletAddress(), Amount: tlb.MustFromTON("60")}
+
+	require.ErrorContains(t, tm.Enqueue(request), "broadcast channel full")
+	require.Empty(t, tm.reservations.byTx)
+}
+
+func TestEnqueueCarryAllRemainingBalanceIsAdmittedAlone(t *testing.T) {
+	tm, w := newStartedTestTxm(t, &slowAPIClient{})
+	request := Request{FromWallet: *w, ContractAddress: *w.WalletAddress(), Amount: tlb.MustFromTON("0.1")}
+
+	carryAll := request
+	carryAll.Mode = wallet.CarryAllRemainingBalance
+	require.NoError(t, tm.Enqueue(carryAll))
+	require.ErrorContains(t, tm.Enqueue(request), "carries the whole remaining balance")
+}
