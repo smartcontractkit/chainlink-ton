@@ -11,6 +11,7 @@ import (
 	"github.com/xssnick/tonutils-go/tlb"
 	"github.com/xssnick/tonutils-go/tvm/cell"
 
+	"github.com/smartcontractkit/chainlink-ton/cciplib/ton/tvm"
 	"github.com/smartcontractkit/chainlink-ton/pkg/bindings"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/ownable2step"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/router"
@@ -323,6 +324,75 @@ func TestMessageEnvelopeAcceptsLegacyGenericTypeName(t *testing.T) {
 
 		err := env.LoadDecoded(bindings.Registry)
 		require.ErrorContains(t, err, "message type mismatch")
+	})
+}
+
+// Metadata, when present, must agree with the decoded/value type and the
+// registry: opcode is the type's magic, (contract, opcode) resolves to the
+// same message type, and a cell carries the metadata opcode.
+func TestMessageEnvelopeRejectsMetadataMismatch(t *testing.T) {
+	env, err := codec.WrapMessage(bindings.TypeRouter, router.ApplyRampUpdates{})
+	require.NoError(t, err)
+	cell, err := env.ToCell()
+	require.NoError(t, err)
+
+	t.Run("value envelope with wrong opcode", func(t *testing.T) {
+		tampered := *env
+		tampered.Metadata.Opcode = 0xdeadbeef
+
+		err := tampered.LoadDecoded(bindings.Registry)
+		require.ErrorContains(t, err, "message opcode mismatch")
+	})
+
+	t.Run("value envelope with unknown contract", func(t *testing.T) {
+		tampered := *env
+		tampered.Metadata.Contract = "unknown.Contract"
+
+		err := tampered.LoadDecoded(bindings.Registry)
+		require.ErrorContains(t, err, "message type not found in registry")
+	})
+
+	t.Run("value envelope with registry resolving another type", func(t *testing.T) {
+		registry := tvm.ContractTLBRegistry{
+			bindings.TypeRouter: tvm.TLBMap{0x7db6745d: router.GetSenderAccount{}},
+		}
+
+		err := env.LoadDecoded(registry)
+		require.ErrorContains(t, err, "registry resolves")
+	})
+
+	t.Run("cell envelope with wrong metadata opcode", func(t *testing.T) {
+		tampered := codec.MessageEnvelope[*router.ApplyRampUpdates]{
+			Metadata: env.Metadata,
+			Cell:     cell,
+		}
+		tampered.Metadata.Opcode = 0xdeadbeef
+
+		err := tampered.LoadDecoded(bindings.Registry)
+		require.ErrorContains(t, err, "message opcode mismatch")
+	})
+
+	t.Run("cell envelope opcode differs from metadata", func(t *testing.T) {
+		otherCell, err := tlb.ToCell(router.GetSenderAccount{})
+		require.NoError(t, err)
+		tampered := codec.MessageEnvelope[*router.ApplyRampUpdates]{
+			Metadata: env.Metadata,
+			Cell:     otherCell,
+		}
+
+		err = tampered.LoadDecoded(bindings.Registry)
+		require.ErrorContains(t, err, "message opcode mismatch")
+	})
+
+	t.Run("cell envelope with unknown contract", func(t *testing.T) {
+		tampered := codec.MessageEnvelope[*router.ApplyRampUpdates]{
+			Metadata: env.Metadata,
+			Cell:     cell,
+		}
+		tampered.Metadata.Contract = "unknown.Contract"
+
+		err := tampered.LoadDecoded(bindings.Registry)
+		require.ErrorContains(t, err, "message type not found in registry")
 	})
 }
 

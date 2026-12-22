@@ -335,6 +335,68 @@ func isInstantiatedTypeName(name, bare string) bool {
 	return strings.HasPrefix(name, bare+"[") && strings.HasSuffix(name, "]")
 }
 
+// hasTypeMetadata reports whether the envelope carries contract/opcode
+// metadata. Metadata-free envelopes come from raw BOC strings.
+func (e MessageEnvelope[T]) hasTypeMetadata() bool {
+	return e.Metadata.Contract != "" || e.Metadata.Opcode != 0
+}
+
+// messageMagic returns the TL-B magic (message opcode) of a message type.
+func messageMagic(typ reflect.Type) (uint64, error) {
+	for typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
+	opcode, err := tvm.ExtractMagic(typ)
+	if err != nil {
+		return 0, fmt.Errorf("failed to extract opcode for decoded type %s: %w", messageTypeName(typ), err)
+	}
+	return opcode, nil
+}
+
+// lookupMetadataType resolves the registry type selected by envelope metadata
+// and checks that its opcode matches opcode. It returns nil when metadata is
+// absent (metadata-free raw BOC envelopes).
+func (e MessageEnvelope[T]) lookupMetadataType(r tvm.ContractTLBRegistry, opcode uint64) (any, error) {
+	if !e.hasTypeMetadata() {
+		return nil, nil
+	}
+	if opcode != e.Metadata.Opcode {
+		return nil, fmt.Errorf("message opcode mismatch: envelope has 0x%08x, message has 0x%08x", e.Metadata.Opcode, opcode)
+	}
+	registered, ok := r.Lookup(e.Metadata.Contract, opcode)
+	if !ok {
+		return nil, fmt.Errorf("message type not found in registry for contract=%s opcode=0x%08x", e.Metadata.Contract, opcode)
+	}
+	return registered, nil
+}
+
+// validateMetadata checks that envelope metadata, when present, matches a
+// value-typed message: the opcode is the type's magic and (contract, opcode)
+// resolves in the registry to the same message type. The payload and cell
+// paths select their type from the registry, so they only validate the type
+// name against the metadata.
+func (e MessageEnvelope[T]) validateMetadata(r tvm.ContractTLBRegistry, typ reflect.Type) error {
+	if err := e.validateTypeName(typ); err != nil {
+		return err
+	}
+	if !e.hasTypeMetadata() {
+		return nil
+	}
+	opcode, err := messageMagic(typ)
+	if err != nil {
+		return err
+	}
+	registered, err := e.lookupMetadataType(r, opcode)
+	if err != nil {
+		return err
+	}
+	registeredName := messageTypeName(reflect.TypeOf(registered))
+	if got := messageTypeName(typ); got != registeredName {
+		return fmt.Errorf("message type mismatch: registry resolves contract=%s opcode=0x%08x to %q, decoded type is %q", e.Metadata.Contract, e.Metadata.Opcode, registeredName, got)
+	}
+	return nil
+}
+
 // isJSONNull reports whether data is the JSON null literal.
 func isJSONNull(data json.RawMessage) bool {
 	return bytes.Equal(bytes.TrimSpace(data), []byte("null"))
@@ -345,7 +407,7 @@ func (e MessageEnvelope[T]) decode(r tvm.ContractTLBRegistry) (T, error) {
 	var zero T
 
 	if e.Payload == nil && e.Cell == nil && !lo.IsNil(e.Value) {
-		if err := e.validateTypeName(reflect.TypeOf(e.Value)); err != nil {
+		if err := e.validateMetadata(r, reflect.TypeOf(e.Value)); err != nil {
 			return zero, err
 		}
 		return e.Value, nil
@@ -389,7 +451,22 @@ func (e MessageEnvelope[T]) decode(r tvm.ContractTLBRegistry) (T, error) {
 
 	// Try to load cell + registry
 	if e.Cell != nil {
-		inst, err := DecodeTLBCellToAny(e.Cell, r.Snapshot())
+		// Metadata-free envelopes decode by the cell's own opcode across all
+		// contracts. When metadata is present it selects the type and must
+		// match the opcode carried by the cell.
+		tlbs := r.Snapshot()
+		if e.hasTypeMetadata() {
+			opcode, err := cellOpcode(e.Cell)
+			if err != nil {
+				return zero, fmt.Errorf("failed to decode cell for contract=%s opcode=0x%08x: %w", e.Metadata.Contract, e.Metadata.Opcode, err)
+			}
+			registered, err := e.lookupMetadataType(r, opcode)
+			if err != nil {
+				return zero, err
+			}
+			tlbs = tvm.TLBMap{opcode: registered}
+		}
+		inst, err := DecodeTLBCellToAny(e.Cell, tlbs)
 		if err != nil {
 			return zero, fmt.Errorf("failed to decode cell for contract=%s opcode=0x%08x: %w", e.Metadata.Contract, e.Metadata.Opcode, err)
 		}
