@@ -15,5 +15,9 @@ func TestRouterMessageOpcodes(t *testing.T) {
 		TolkNames: map[string]string{
 			"GetReceiverAccountAddressMessage": "Router_GetReceiverAccountAddress",
 		},
+		Skip: map[string]bool{
+			// Contract uses crc32('Router_CCIPSendNACK_V2') (`nolint:opcode`).
+			"CCIPSendNACK": true,
+		},
 	})
 }

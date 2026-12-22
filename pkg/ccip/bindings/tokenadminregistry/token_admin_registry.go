@@ -108,7 +108,7 @@ type TokenInfo struct {
 type PoolInfo struct {
 	TokenPool *address.Address `tlb:"addr"`
 	// TransferInitiator reported by the pool; nil when the pool delivers by minting.
-	TransferInitiator *address.Address          `tlb:"maybe ^ addr"`
+	TransferInitiator *address.Address          `tlb:"addr"`
 	Admission         tokenpool.AdmissionBudget `tlb:"^"`
 }
 
