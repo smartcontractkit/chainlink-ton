@@ -83,9 +83,9 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v5
 
-      # These modules are consumed downstream via the module proxy (core plugin,
-      # chainlink-ccip smoke tests). A local replace affects only this repository's
-      # own builds and hides the real pin from the org go-mod-validator check.
+      # Avoid local replaces for published modules used downstream (core plugin,
+      # chainlink-ccip smoke tests): replaces are ignored by consumers and hide
+      # the real pin from go-mod-validator.
       - name: Ensure consumed modules have no local replaces
         run: |
           set -euo pipefail
