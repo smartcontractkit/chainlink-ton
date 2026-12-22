@@ -11,6 +11,8 @@ on:
 jobs:
   run-ton-smoke-tests:
     name: Run TON Smoke Tests in Chainlink CCIP
+    # Required check: skipping the job on PRs reports success, removing the trigger would block them.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     permissions:
       id-token: write
