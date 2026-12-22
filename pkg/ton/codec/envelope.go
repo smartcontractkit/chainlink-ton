@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"reflect"
 	"strconv"
 	"strings"
@@ -474,9 +475,15 @@ func (e MessageEnvelope[T]) decode(r tvm.ContractTLBRegistry) (T, error) {
 			return zero, err
 		}
 		inst := reflect.New(rt).Interface()
-
-		if err := json.Unmarshal(e.Payload, inst); err != nil {
+		// Authored payload JSON must match the message type exactly: unknown
+		// fields are almost always typos and must not silently zero a field.
+		dec := json.NewDecoder(bytes.NewReader(e.Payload))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(inst); err != nil {
 			return zero, fmt.Errorf("failed to unmarshal payload into type %s: %w", rt.String(), err)
+		}
+		if err := dec.Decode(new(struct{})); !errors.Is(err, io.EOF) {
+			return zero, fmt.Errorf("failed to unmarshal payload into type %s: trailing data after JSON value", rt.String())
 		}
 
 		val, ok := coerceDecodedToType[T](inst)

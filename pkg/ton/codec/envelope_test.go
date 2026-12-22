@@ -199,6 +199,18 @@ func TestMessageEnvelopeRejectsNullOrMissingPayload(t *testing.T) {
 
 // ToCell must refuse a JSON payload that has not been decoded instead of
 // encoding a zero-valued message for value-typed T.
+// Authored payload JSON with an unknown field is rejected instead of silently
+// dropping the field.
+func TestMessageEnvelopeRejectsUnknownPayloadFields(t *testing.T) {
+	raw := `{"contract":"link.chain.ton.ccip.Router","type":"ApplyRampUpdates","opcode":"0x7db6745d","payload":{"QueryID":42,"QeuryID":7}}`
+
+	var env codec.MessageEnvelope[any]
+	require.NoError(t, json.Unmarshal([]byte(raw), &env))
+
+	err := env.LoadDecoded(bindings.Registry)
+	require.ErrorContains(t, err, `unknown field "QeuryID"`)
+}
+
 func TestMessageEnvelopeToCellRequiresDecodedPayload(t *testing.T) {
 	sample := router.ApplyRampUpdates{QueryID: 9}
 	env, err := codec.WrapMessage(bindings.PkgCCIP+".Router", sample)
