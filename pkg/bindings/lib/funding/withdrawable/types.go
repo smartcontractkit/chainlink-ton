@@ -14,10 +14,10 @@ type Withdraw struct {
 	// Query ID of the change request.
 	QueryID uint64 `tlb:"## 64"`
 
-	Destination       *address.Address `tlb:"addr"` // Role definition.
-	Amount            *tlb.Coins       `tlb:"."`    // Amount to withdraw. Ignored if drain is true.
-	Reserve           *tlb.Coins       `tlb:"."`    // Overwrite reserve.
-	DrainAllAvailable bool             `tlb:"bool"` // Ignore amount. If force is true, withdraw all balance, otherwise withdraw all balance above reserve.
+	Destination       *address.Address `tlb:"addr"`    // Role definition.
+	Amount            *tlb.Coins       `tlb:"."`       // Amount to withdraw. Ignored if drain is true.
+	Reserve           *tlb.Coins       `tlb:"maybe ."` // Overwrite reserve.
+	DrainAllAvailable bool             `tlb:"bool"`    // Ignore amount. If force is true, withdraw all balance, otherwise withdraw all balance above reserve.
 }
 
 var TLBs = tvm.MustNewTLBMap([]any{

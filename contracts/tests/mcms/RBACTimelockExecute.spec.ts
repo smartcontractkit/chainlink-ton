@@ -74,6 +74,38 @@ describe('MCMS - RBACTimelockExecuteTest', () => {
       })
     })
 
+    it('should reject a bypasser batch of 127 calls', async () => {
+      const calls: rbactl.Call[] = Array.from({ length: rbactl.MAX_BATCH_CALLS + 1 }, (_, i) => ({
+        target: baseTest.bind.counter.address,
+        value: toNano('0.02'),
+        data: counter.builder.message.in.increaseCount.encode({ queryId: BigInt(i + 1) }).asCell(),
+      }))
+      const encodedCalls = asSnakedCell<rbactl.Call>(calls, (c) =>
+        rbactl.builder.data.call.encode(c),
+      )
+
+      const body = rbactl.builder.message.in.bypasserExecuteBatch
+        .encode({
+          queryId: 1n,
+          calls: encodedCalls,
+        })
+        .asCell()
+
+      const result = await baseTest.bind.timelock.sendInternal(
+        baseTest.acc.bypasserOne.getSender(),
+        toNano('1'),
+        body,
+      )
+
+      expect(result.transactions).toHaveTransaction({
+        from: baseTest.acc.bypasserOne.address,
+        to: baseTest.bind.timelock.address,
+        success: false,
+        exitCode: rbactl.Error.BatchTooLarge,
+      })
+      expect(await baseTest.bind.counter.getValue()).toEqual(0)
+    })
+
     it('should fail if one target reverts (invalid call)', async () => {
       // Create a call with invalid data that will cause failure
       const invalidCall: rbactl.Call = {
