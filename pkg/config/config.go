@@ -34,7 +34,9 @@ func (c *Chain) TxManager() *txm.Config {
 	if c.TransactionManager != nil {
 		return c.TransactionManager
 	}
-	return &txm.DefaultConfigSet
+	cfg := &txm.Config{}
+	cfg.ApplyDefaults()
+	return cfg
 }
 
 // LogPollerConfig returns the log poller configuration
@@ -42,7 +44,9 @@ func (c *Chain) LogPollerConfig() *logpoller.Config {
 	if c.LogPoller != nil {
 		return c.LogPoller
 	}
-	return &logpoller.DefaultConfigSet
+	cfg := &logpoller.Config{}
+	cfg.ApplyDefaults()
+	return cfg
 }
 
 // ContractTransmitterConfig returns the contract transmitter configuration
@@ -50,7 +54,9 @@ func (c *Chain) ContractTransmitterConfig() *ocr.Config {
 	if c.ContractTransmitter != nil {
 		return c.ContractTransmitter
 	}
-	return &ocr.DefaultConfigSet
+	cfg := &ocr.Config{}
+	cfg.ApplyDefaults()
+	return cfg
 }
 
 type Node struct {
