@@ -1,6 +1,6 @@
 import { Address, beginCell, Cell, MessageRelaxed, storeMessageRelaxed } from '@ton/core'
 import type { Blockchain } from '@ton/sandbox'
-import { computeFwdFees, loadConfigParamsAsSlice, parseFullConfig } from '@ton/ton'
+import { computeFwdFees, loadConfigParamsAsSlice, MsgPrices, parseFullConfig } from '@ton/ton'
 
 import { ZERO_ADDRESS } from './utils'
 
@@ -28,6 +28,17 @@ export function distinctCellStats(root: Cell): { cells: bigint; bits: bigint } {
   return { cells, bits }
 }
 
+const msgPricesCache = new Map<string, ReturnType<typeof getMsgPrices>>()
+
+function getMsgPrices(blockchain: Blockchain): MsgPrices {
+  const config = blockchain.configBase64
+  const cached = msgPricesCache.get(config)
+  if (cached) return cached
+  const prices = parseFullConfig(loadConfigParamsAsSlice(config)).msgPrices.workchain
+  msgPricesCache.set(config, prices)
+  return prices
+}
+
 /**
  * Full forward fee of an internal message, matching the on-chain `estimateFeeWithoutSending`:
  * the lump price plus every distinct cell and bit outside the message root.
@@ -36,16 +47,24 @@ export function distinctCellStats(root: Cell): { cells: bigint; bits: bigint } {
  * so the body can stay inline in the root), and an address for messages built by the TS sender
  * (the larger header pushes the body into a ref, and TON charges that cell).
  *
+ * `value` does not change the charged root bits, but it can make the body spill into a ref, so it
+ * is part of the serialized message and must be passed for an exact estimate.
+ *
  * This helper is required because the builtin @ton/ton's computeMessageForwardFees always excludes
  * the root cell of the body from the calculation, even if it's stored in a ref.
  */
-export function messageForwardFee(blockchain: Blockchain, body: Cell, src: Address | null): bigint {
+export function messageForwardFee(
+  blockchain: Blockchain,
+  body: Cell,
+  value: bigint,
+  src: Address | null,
+): bigint {
   const message: MessageRelaxed = {
     info: {
       type: 'internal',
       src,
       dest: ZERO_ADDRESS,
-      value: { coins: 0n },
+      value: { coins: value },
       bounce: true,
       bounced: false,
       ihrDisabled: true,
@@ -62,8 +81,6 @@ export function messageForwardFee(blockchain: Blockchain, body: Cell, src: Addre
     .endCell()
 
   const { cells, bits } = distinctCellStats(root)
-  const prices = parseFullConfig(loadConfigParamsAsSlice(blockchain.configBase64)).msgPrices
-    .workchain
   // The message root's bits and cell are paid by the lump price.
-  return computeFwdFees(prices, cells - 1n, bits - BigInt(root.bits.length))
+  return computeFwdFees(getMsgPrices(blockchain), cells - 1n, bits - BigInt(root.bits.length))
 }

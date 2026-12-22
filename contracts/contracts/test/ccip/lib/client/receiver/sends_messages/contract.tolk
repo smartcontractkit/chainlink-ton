@@ -62,7 +62,8 @@ fun businessLogicAndSendMsg(st: Storage) {
         // Full cell
         body: beginCell().storeInt(0, 256).storeInt(0, 256).storeInt(0, 256).storeInt(0, 255).endCell(),
     });
-    outMessage.send(SEND_MODE_PAY_FEES_SEPARATELY);
+    // All other messages should be sent with SEND_MODE_BOUNCE_ON_ACTION_FAIL. Otherwise, if the action fails, the confirmation can be lost without bouncing.
+    outMessage.send(SEND_MODE_PAY_FEES_SEPARATELY | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
 const ExampleReceiver_OutgoingValue_FACILITY_NAME = "link.chain.ton.ccip.test.Receiver.OutgoingValue.";

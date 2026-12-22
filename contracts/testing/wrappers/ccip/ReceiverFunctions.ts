@@ -133,7 +133,6 @@ type int32 = bigint
 type uint8 = bigint
 type uint32 = bigint
 type uint64 = bigint
-type uint192 = bigint
 
 type varuint32 = bigint
 
@@ -329,65 +328,6 @@ export const Storage = {
     }
 }
 
-/**
- > struct (0x1e55bbf6) Router_CCIPReceiveConfirm {
- >     queryId: uint64
- >     execId: ReceiveExecutionID
- > }
- */
-export interface Router_CCIPReceiveConfirm {
-    readonly $: 'Router_CCIPReceiveConfirm'
-    queryId: uint64
-    execId: ReceiveExecutionID
-}
-
-export const Router_CCIPReceiveConfirm = {
-    PREFIX: 0x1e55bbf6,
-
-    create(args: {
-        queryId: uint64
-        execId: ReceiveExecutionID
-    }): Router_CCIPReceiveConfirm {
-        return {
-            $: 'Router_CCIPReceiveConfirm',
-            ...args
-        }
-    },
-    fromSlice(s: c.Slice): Router_CCIPReceiveConfirm {
-        loadAndCheckPrefix32(s, 0x1e55bbf6, 'Router_CCIPReceiveConfirm');
-        return {
-            $: 'Router_CCIPReceiveConfirm',
-            queryId: s.loadUintBig(64),
-            execId: ReceiveExecutionID.fromSlice(s),
-        }
-    },
-    store(self: Router_CCIPReceiveConfirm, b: c.Builder): void {
-        b.storeUint(0x1e55bbf6, 32);
-        b.storeUint(self.queryId, 64);
-        ReceiveExecutionID.store(self.execId, b);
-    },
-    toCell(self: Router_CCIPReceiveConfirm): c.Cell {
-        return makeCellFrom<Router_CCIPReceiveConfirm>(self, Router_CCIPReceiveConfirm.store);
-    }
-}
-
-/**
- > type ReceiveExecutionID = uint192
- */
-export type ReceiveExecutionID = uint192
-
-export const ReceiveExecutionID = {
-    fromSlice(s: c.Slice): ReceiveExecutionID {
-        return s.loadUintBig(192);
-    },
-    store(self: ReceiveExecutionID, b: c.Builder): void {
-        b.storeUint(self, 192);
-    },
-    toCell(self: ReceiveExecutionID): c.Cell {
-        return makeCellFrom<ReceiveExecutionID>(self, ReceiveExecutionID.store);
-    }
-}
-
 // ————————————————————————————————————————————
 //    class ReceiverFunctions
 //
@@ -471,21 +411,6 @@ export class ReceiverFunctions implements c.Contract {
             ) },
             { type: 'int', value: valueCoins },
             { type: 'slice', cell: beginCell().storeSlice(body).endCell() },
-        ]));
-        return r.readBigInt();
-    }
-
-    async getRequiredValue(provider: ContractProvider, minAcceptanceValue: coins, responseValue: coins, senderAddress: c.Address, valueCoins: coins, body: c.Slice, confirmationValue: coins | null, confirmationSendMode: uint8): Promise<coins> {
-        const r = StackReader.fromGetMethod(1, await provider.get('requiredValue', [
-            { type: 'int', value: minAcceptanceValue },
-            { type: 'int', value: responseValue },
-            { type: 'slice', cell: makeCellFrom<c.Address>(senderAddress,
-                (v,b) => b.storeAddress(v)
-            ) },
-            { type: 'int', value: valueCoins },
-            { type: 'slice', cell: beginCell().storeSlice(body).endCell() },
-            confirmationValue === null ? { type: 'null' } : { type: 'int', value: confirmationValue },
-            { type: 'int', value: confirmationSendMode },
         ]));
         return r.readBigInt();
     }

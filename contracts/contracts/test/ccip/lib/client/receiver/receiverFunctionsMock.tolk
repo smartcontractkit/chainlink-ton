@@ -27,34 +27,3 @@ get fun estimateRichBounceFwdFee(senderAddress: address, valueCoins: coins, body
         body,
     }.estimateRichBounceFwdFee();
 }
-
-get fun requiredValue(
-    minAcceptanceValue: coins,
-    responseValue: coins,
-    senderAddress: address,
-    valueCoins: coins,
-    body: slice,
-    confirmationValue: coins?,
-    confirmationSendMode: uint8,
-): coins {
-    val (_, requiredValue) = buildConfirmationAndCalculateRequiredValue(
-        0,
-        0,
-        responseValue,
-        {
-            router: contract.getAddress(),
-            minAcceptanceValue,
-            inMsg: {
-                senderAddress,
-                valueCoins,
-                valueExtra: [],
-                body,
-            },
-            confirmationMsg: {
-                value: confirmationValue,
-                sendMode: confirmationSendMode,
-            },
-        },
-    );
-    return requiredValue;
-}

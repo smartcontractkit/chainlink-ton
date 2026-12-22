@@ -4,9 +4,9 @@ import { findTransactionRequired, flattenTransaction } from '@ton/test-utils'
 
 import { contractCode } from '../../../../testing/helpers/common/codeLoader'
 import { messageForwardFee } from '../../../../testing/helpers/common/fees'
-import { generateRandomContractId } from '../../../../testing/helpers/common/utils'
+import { generateRandomContractId, ZERO_ADDRESS } from '../../../../testing/helpers/common/utils'
 import { Costs as RouterCosts } from '../../../../testing/helpers/ccip/Router'
-import { Costs as OffRampCosts } from '../../../../testing/helpers/ccip/OffRamp'
+import { DEFAULT_MIN_GASLIMIT } from '../../../../testing/helpers/ccip/OffRamp'
 import * as bouncerMod from '../../../../testing/helpers/mock/Bouncer'
 import * as receiverFunctions from '../../../../testing/wrappers/ccip/ReceiverFunctions'
 import * as noMsg from '../../../../testing/wrappers/ccip/ExampleReceiver_NoMessages'
@@ -41,38 +41,15 @@ function confirmationCell(): Cell {
   return rt.Router_CCIPReceiveConfirm.toCell(rt.Router_CCIPReceiveConfirm.create({ execId }))
 }
 
-/**
- * Off-chain mirror of `buildConfirmationAndCalculateRequiredValue`.
- *
- * The confirmation is built with value 0 (the example receivers' confirmation options) and
- * `SEND_MODE_CARRY_ALL_BALANCE`; the bounce uses the compute-failed rich body.
- */
-function requiredValueOffchain(
-  blockchain: Blockchain,
-  minAcceptanceValue: bigint,
-  valueCoins: bigint,
-): bigint {
-  const bouncedMsgFwdFee = messageForwardFee(
-    blockchain,
-    buildRichBounceBody({
-      originalBody: r.Receiver_CCIPReceiveV2.toCell(ccipReceive()),
-      bouncedByPhase: RichBouncePhase.ComputeFailed,
-      exitCode: 0,
-      originalValue: valueCoins,
-      computePhase: { gasUsed: 0, vmSteps: 0 },
-    }),
-    null,
-  )
-  const confirmationFwdFee = messageForwardFee(blockchain, confirmationCell(), null)
-  return (
-    minAcceptanceValue +
-    (bouncedMsgFwdFee > confirmationFwdFee ? bouncedMsgFwdFee : confirmationFwdFee) +
-    responseValue
-  )
-}
-
 async function balanceOf(blockchain: Blockchain, address: Address): Promise<bigint> {
   return (await blockchain.getContract(address)).balance
+}
+
+function findResponse(result: { transactions: any[] }, receiver: Address, router: Address): bigint {
+  const tx = flattenTransaction(
+    findTransactionRequired(result.transactions, { from: receiver, to: router }),
+  )
+  return tx.value ?? 0n
 }
 
 function expectBalancePreserved(before: bigint, after: bigint) {
@@ -136,25 +113,14 @@ describe('Receiver library', () => {
   let blockchain: Blockchain
   let deployer: SandboxContract<TreasuryContract>
   let router: SandboxContract<TreasuryContract>
-  let functions: SandboxContract<receiverFunctions.ReceiverFunctions>
 
   // gas available for business logic of the receiver
   const availableGas = toNano('0.02')
   const gasLimit = responseValue + availableGas
 
-  // Value required to be attached to Receiver_CCIPReceiveV2 for successful execution.
-  // Mirrors the on-chain `buildConfirmationAndCalculateRequiredValue` off-chain. Starting from 1,
-  // iterate `value = required(value)` until it stabilizes.
+  // A comfortably funded value: response reserve + receiver costs + a fixed margin.
   function minGasLimit({ minAcceptanceValue }: { minAcceptanceValue: bigint }) {
-    let value = 1n
-    for (let i = 0; i < 32; i++) {
-      const required = requiredValueOffchain(blockchain, minAcceptanceValue, value)
-      if (required === value) {
-        return value
-      }
-      value = required
-    }
-    throw new Error('minGasLimit did not stabilize')
+    return responseValue + minAcceptanceValue + toNano('0.1')
   }
 
   beforeEach(async () => {
@@ -162,17 +128,18 @@ describe('Receiver library', () => {
     blockchain.now = 1 // freze time to prevent storage fees
     deployer = await blockchain.treasury('deployer')
     router = await blockchain.treasury('router')
-    functions = blockchain.openContract(
-      receiverFunctions.ReceiverFunctions.fromStorage(
-        {},
-        { overrideContractCode: await contractCode.ccip.local('ReceiverFunctions') },
-      ),
-    )
-    await functions.sendDeploy(deployer.getSender(), toNano('0.05'))
   })
 
   describe('estimateRichBounceFwdFee', () => {
     it('estimates the RichBounce forward fee exactly', async () => {
+      const functions = blockchain.openContract(
+        receiverFunctions.ReceiverFunctions.fromStorage(
+          {},
+          { overrideContractCode: await contractCode.ccip.local('ReceiverFunctions') },
+        ),
+      )
+      await functions.sendDeploy(deployer.getSender(), toNano('0.05'))
+
       const bouncer = blockchain.openContract(
         bouncerMod.ContractClient.createFromConfig(
           await contractCode.ccip.local('tests.mock.Bouncer'),
@@ -201,6 +168,7 @@ describe('Receiver library', () => {
           originalValue: value,
           computePhase: { gasUsed: 0, vmSteps: 0 },
         }),
+        0n,
         null,
       )
 
@@ -330,108 +298,107 @@ describe('Receiver library', () => {
       )
     }
 
-    it('sends its outgoing message when minAcceptanceValue accounts for all costs', async () => {
-      const outMsgValue = toNano('0.01')
-      // Value the receiver calculated for minAcceptanceValue
-      const valueUsedByReceiverLogic = computePhaseGas + outMsgValue
-      // The value attached to Receiver_CCIPReceiveV2
-      const gasLimit = minGasLimit({
-        minAcceptanceValue: valueUsedByReceiverLogic,
-      })
-      const receiver = await deployTestReceiver({
-        minAcceptanceValue: valueUsedByReceiverLogic,
-        outMsgValue,
-      })
-      const balanceBefore = await balanceOf(blockchain, receiver.address)
+    const outMsgValue = toNano('0.01')
+    const correctMinAcceptanceValue = computePhaseGas + outMsgValue
+    const correctThreshold = responseValue + correctMinAcceptanceValue
 
-      const result = await receiver.sendReceiverCCIPReceiveV2(
-        router.getSender(),
-        gasLimit,
-        ccipReceive(),
-      )
+    describe('correct receiver', () => {
+      expect(DEFAULT_MIN_GASLIMIT).toBeGreaterThan(responseValue)
 
-      expect(result.transactions).toHaveTransaction({
-        from: receiver.address,
-        value: outMsgValue,
-      })
-
-      expect(result.transactions).toHaveTransaction({
-        from: receiver.address,
-        to: router.address,
-        success: true,
-        body: confirmationCell(),
-        value: (value) => (value ?? 0n) >= OffRampCosts.receiveConfirmOrBounce,
-      })
-      expect(balanceBefore).toBe(await balanceOf(blockchain, receiver.address))
-    })
-
-    describe("bounces when the value doesn't cover the required costs", () => {
-      interface TestCase {
-        name: string
-        outMsgValue: bigint
-        // Value the receiver checks to cover all cost usage
-        minAcceptanceValue: bigint
-        exitCode: number
-        gasLimit?: bigint
-      }
-
-      const cases: TestCase[] = [
+      const cases = [
+        { name: 'protocol minimum', value: DEFAULT_MIN_GASLIMIT, expectOutgoing: false },
+        { name: 'below the receiver threshold', value: correctThreshold, expectOutgoing: false },
         {
-          name: "The gas limit doesn't cover for minAcceptanceValue",
-          ...(() => {
-            const outMsgValue = toNano('0.01')
-            const minAcceptanceValue = outMsgValue + computePhaseGas
-            return {
-              outMsgValue,
-              minAcceptanceValue,
-              // gasLimit: minAcceptanceValue - 1n, // TODO use this when estimation is fixed
-              gasLimit: responseValue + toNano('0.01') /*(gas consumed for validation)*/,
-            }
-          })(),
-          exitCode: outgoing.ExampleReceiverOutgoingValue.Errors['Receiver_Error.LowValue'],
+          name: 'tight but passing',
+          value: correctThreshold + toNano('0.001'),
+          expectOutgoing: true,
         },
         {
-          name: 'The receiver forgets to account for computePhaseGas',
-          ...(() => {
-            const outMsgValue = toNano('0.01')
-            return {
-              outMsgValue,
-              minAcceptanceValue: outMsgValue,
-            }
-          })(),
-          exitCode: TVMError.ActionPhaseNotEnoughGRAMs,
+          name: 'funded',
+          value: minGasLimit({ minAcceptanceValue: correctMinAcceptanceValue }),
+          expectOutgoing: true,
         },
       ]
-      it.each(cases)('$name', async (testCase) => {
-        // The value attached to Receiver_CCIPReceiveV2
+
+      it.each(cases)('$name', async ({ value, expectOutgoing }) => {
         const receiver = await deployTestReceiver({
-          minAcceptanceValue: testCase.minAcceptanceValue,
-          outMsgValue: testCase.outMsgValue,
+          minAcceptanceValue: correctMinAcceptanceValue,
+          outMsgValue,
         })
-        const gasLimit =
-          testCase.gasLimit ??
-          minGasLimit({
-            minAcceptanceValue: testCase.minAcceptanceValue,
-          })
-        const ccipReceiveMsg = ccipReceive()
+        const balanceBefore = await balanceOf(blockchain, receiver.address)
+
         const result = await receiver.sendReceiverCCIPReceiveV2(
           router.getSender(),
-          gasLimit,
-          ccipReceiveMsg,
+          value,
+          ccipReceive(),
         )
 
-        expect(result.transactions).toHaveTransaction({
-          from: router.address,
-          to: receiver.address,
-          success: false,
-          exitCode: testCase.exitCode,
+        const response = findResponse(result, receiver.address, router.address)
+        expect(response).toBeGreaterThanOrEqual(responseValue)
+        if (expectOutgoing) {
+          expect(result.transactions).toHaveTransaction({
+            from: receiver.address,
+            to: ZERO_ADDRESS,
+            value: outMsgValue,
+          })
+        } else {
+          expect(result.transactions).not.toHaveTransaction({
+            from: receiver.address,
+            to: ZERO_ADDRESS,
+            value: outMsgValue,
+          })
+        }
+        expectBalancePreserved(balanceBefore, await balanceOf(blockchain, receiver.address))
+      })
+    })
+
+    describe('miscalculated minAcceptanceValue', () => {
+      const cases = [
+        {
+          name: 'correct',
+          minAcceptanceValue: correctMinAcceptanceValue,
+          outMsgValue,
+        },
+        {
+          name: 'forgets computePhaseGas but is covered by margin',
+          minAcceptanceValue: outMsgValue,
+          outMsgValue,
+        },
+        {
+          name: 'under-declares minAcceptanceValue and sends enough outMsgValue that uses most of the TON',
+          minAcceptanceValue: 0n,
+          outMsgValue: responseValue + toNano('0.000176865'),
+        },
+        {
+          name: 'outgoing message exceeds the value',
+          ...(() => {
+            const minAcceptanceValue = outMsgValue
+            return {
+              minAcceptanceValue,
+              outMsgValue: responseValue + minAcceptanceValue + toNano('1'),
+            }
+          })(),
+        },
+      ]
+
+      it.each(cases)('$name', async ({ minAcceptanceValue, outMsgValue: outgoingValue }) => {
+        // Send a value that just passes value threshold verification to test the limit
+        const value = responseValue + minAcceptanceValue + toNano('0.001')
+        const receiver = await deployTestReceiver({
+          minAcceptanceValue,
+          outMsgValue: outgoingValue,
         })
-        expect(result.transactions).toHaveTransaction({
-          from: receiver.address,
-          to: router.address,
-          inMessageBounced: true,
-          value: (value) => (value ?? 0n) >= ccipReceiveMsg.responseValue,
-        })
+        const balanceBefore = await balanceOf(blockchain, receiver.address)
+
+        const result = await receiver.sendReceiverCCIPReceiveV2(
+          router.getSender(),
+          value,
+          ccipReceive(),
+        )
+
+        const response = findResponse(result, receiver.address, router.address)
+        expect(response).toBeGreaterThanOrEqual(responseValue)
+        expectBalancePreserved(balanceBefore, await balanceOf(blockchain, receiver.address))
       })
     })
   })
