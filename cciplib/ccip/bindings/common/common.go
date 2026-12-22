@@ -560,14 +560,18 @@ func unloadCellToByteArray(c *cell.Cell) ([]byte, error) {
 		}
 		// Match the shape rules of the on-chain canonical byte-snake check
 		// (contracts/lib/utils.tolk, assertCanonicalByteSnake): every cell is
-		// byte-aligned and only the terminal cell may be partial; a non-terminal
-		// cell must be full. The Go chain-depth bound remains MaxCellChainDepth.
+		// byte-aligned, only the terminal cell may be partial, a non-terminal
+		// cell must be full, and only the root may be empty. The Go chain-depth
+		// bound remains MaxCellChainDepth.
 		bits := curr.BitsSize()
 		if bits%8 != 0 {
 			return nil, fmt.Errorf("failed to unload byte array: cell has %d data bits, not a whole number of bytes", bits)
 		}
 		if curr.RefsNum() == 1 && bits != MaxCellDataBytes*8 {
 			return nil, fmt.Errorf("failed to unload byte array: non-terminal cell has %d data bits, expected %d", bits, MaxCellDataBytes*8)
+		}
+		if cellCount > 1 && curr.RefsNum() == 0 && bits == 0 {
+			return nil, errors.New("failed to unload byte array: empty terminal continuation cell")
 		}
 
 		s, err := curr.BeginParse()

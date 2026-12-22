@@ -957,6 +957,30 @@ func TestSnakeBytesRejectsNonCanonicalEncoding(t *testing.T) {
 		require.Contains(t, err.Error(), "non-terminal cell")
 	})
 
+	t.Run("empty terminal continuation cell", func(t *testing.T) {
+		// A byte-full cell referencing an empty terminal cell encodes the same
+		// 127 bytes as a single full cell but canonical packing drops the ref.
+		c := cell.BeginCell().
+			MustStoreSlice(make([]byte, MaxCellDataBytes), MaxCellDataBytes*8).
+			MustStoreRef(cell.BeginCell().EndCell()).
+			EndCell()
+
+		var snake SnakeBytes
+		err := snake.LoadFromCell(c.MustBeginParse())
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "empty terminal continuation cell")
+	})
+
+	t.Run("canonical single full cell is accepted", func(t *testing.T) {
+		want := SnakeBytes(make([]byte, MaxCellDataBytes))
+		c, err := want.ToCell()
+		require.NoError(t, err)
+
+		var got SnakeBytes
+		require.NoError(t, got.LoadFromCell(c.MustBeginParse()))
+		require.Equal(t, want, got)
+	})
+
 	t.Run("canonical multi-cell snake is accepted", func(t *testing.T) {
 		want := SnakeBytes(make([]byte, MaxCellDataBytes+1))
 		c, err := want.ToCell()
