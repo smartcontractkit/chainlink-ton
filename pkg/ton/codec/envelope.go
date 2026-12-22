@@ -313,17 +313,26 @@ func coerceDecodedToType[T any](inst any) (T, bool) {
 }
 
 // validateTypeName rejects an envelope whose displayed type does not match the
-// concrete type selected by the registry or decoded from the cell.
+// concrete type selected by the registry or decoded from the cell. Envelopes
+// written before generic instantiation suffixes were stripped carry the
+// instantiated name (e.g. "RMNOwnableMessage[github.com/.../AcceptOwnership]");
+// accept those too while continuing to emit the bare name.
 func (e MessageEnvelope[T]) validateTypeName(typ reflect.Type) error {
 	want := e.Metadata.TypeName
 	if want == "" {
 		return nil
 	}
 	got := messageTypeName(typ)
-	if want != got {
+	if want != got && !isInstantiatedTypeName(want, got) {
 		return fmt.Errorf("message type mismatch: envelope has %q, decoded type is %q for contract=%s opcode=0x%08x", want, got, e.Metadata.Contract, e.Metadata.Opcode)
 	}
 	return nil
+}
+
+// isInstantiatedTypeName reports whether name is a legacy generic-instantiated
+// form of the bare type name, e.g. "RMNOwnableMessage[github.com/.../AcceptOwnership]".
+func isInstantiatedTypeName(name, bare string) bool {
+	return strings.HasPrefix(name, bare+"[") && strings.HasSuffix(name, "]")
 }
 
 // isJSONNull reports whether data is the JSON null literal.

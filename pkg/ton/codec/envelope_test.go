@@ -2,6 +2,9 @@ package codec_test
 
 import (
 	"encoding/json"
+	"reflect"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -9,6 +12,7 @@ import (
 	"github.com/xssnick/tonutils-go/tvm/cell"
 
 	"github.com/smartcontractkit/chainlink-ton/pkg/bindings"
+	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/ownable2step"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/router"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ton/codec"
 )
@@ -257,6 +261,68 @@ func TestMessageEnvelopeUnmarshalClearsCachedState(t *testing.T) {
 		got, err := env.ToCell()
 		require.NoError(t, err)
 		require.Equal(t, cellB.Hash(), got.Hash())
+	})
+}
+
+// Envelopes written before generic instantiation suffixes were stripped carry
+// the instantiated type name; validation still accepts that legacy form while
+// emission stays on the bare name.
+func TestMessageEnvelopeAcceptsLegacyGenericTypeName(t *testing.T) {
+	inner := codec.MustWrapMessage(bindings.TypeOwnable, ownable2step.AcceptOwnership{QueryID: 42})
+	outer := codec.MustWrapMessage(bindings.TypeRouter, router.RMNOwnableMessage[ownable2step.AcceptOwnership]{Content: inner})
+
+	raw, err := json.Marshal(outer)
+	require.NoError(t, err)
+	require.Contains(t, string(raw), `"type":"RMNOwnableMessage"`)
+
+	concreteName := reflect.TypeFor[router.RMNOwnableMessage[ownable2step.AcceptOwnership]]().Name()
+	require.NotEqual(t, "RMNOwnableMessage", concreteName)
+	registryName := reflect.TypeFor[router.RMNOwnableMessage[any]]().Name()
+	require.NotEqual(t, "RMNOwnableMessage", registryName)
+
+	withTypeName := func(name string) []byte {
+		legacy := strings.Replace(string(raw), `"type":"RMNOwnableMessage"`, `"type":`+strconv.Quote(name), 1)
+		require.NotEqual(t, string(raw), legacy, "fixture must contain the bare type name")
+		return []byte(legacy)
+	}
+
+	t.Run("payload envelope", func(t *testing.T) {
+		for name, typeName := range map[string]string{
+			"concrete instantiation": concreteName,
+			"registry instantiation": registryName,
+		} {
+			t.Run(name, func(t *testing.T) {
+				var env codec.MessageEnvelope[any]
+				require.NoError(t, json.Unmarshal(withTypeName(typeName), &env))
+
+				require.NoError(t, env.LoadDecoded(bindings.Registry))
+				got, err := env.ToCell()
+				require.NoError(t, err)
+				want, err := outer.ToCell()
+				require.NoError(t, err)
+				require.Equal(t, want.Hash(), got.Hash())
+			})
+		}
+	})
+
+	t.Run("value envelope", func(t *testing.T) {
+		legacy := *outer
+		legacy.Metadata.TypeName = concreteName
+
+		require.NoError(t, legacy.LoadDecoded(bindings.Registry))
+		got, err := legacy.ToCell()
+		require.NoError(t, err)
+		want, err := outer.ToCell()
+		require.NoError(t, err)
+		require.Equal(t, want.Hash(), got.Hash())
+	})
+
+	t.Run("unrelated instantiated name is rejected", func(t *testing.T) {
+		var env codec.MessageEnvelope[any]
+		require.NoError(t, json.Unmarshal(withTypeName("NotRMNOwnableMessage"+concreteName[len("RMNOwnableMessage"):]), &env))
+
+		err := env.LoadDecoded(bindings.Registry)
+		require.ErrorContains(t, err, "message type mismatch")
 	})
 }
 
