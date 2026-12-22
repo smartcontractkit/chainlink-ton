@@ -2,10 +2,12 @@ package logpoller
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/xssnick/tonutils-go/address"
@@ -92,7 +94,7 @@ func TestApplyReplayOverride(t *testing.T) {
 		require.Equal(t, uint32(100), result.ToSeqNo())
 	})
 
-	t.Run("replay rejected and status reset when block beyond current", func(t *testing.T) {
+	t.Run("replay kept for retry when block beyond current", func(t *testing.T) {
 		t.Parallel()
 		currentMasterchainBlock := &ton.BlockIDExt{Workchain: address.MasterchainID, SeqNo: 100, Shard: 1}
 		// Replay from block 151 stores fromBlock=151, prevBlock=150, validation checks 150 >= 100
@@ -106,15 +108,91 @@ func TestApplyReplayOverride(t *testing.T) {
 		}
 		lp.replay.status = models.ReplayStatusRequested
 		lp.replay.fromBlock = 151
-		lp.replay.prevBlock = prevBlock // replayFromBlock (151) is beyond current block
+		lp.replay.prevBlock = prevBlock
 
 		result, _ := lp.applyReplayOverride(context.Background(), nil, currentMasterchainBlock)
 		require.Nil(t, result)
-		// Status should be NoRequest after clearReplayRequest() is called (rejection resets to initial state)
-		require.Equal(t, models.ReplayStatusNoRequest, lp.replay.status)
-		require.Equal(t, uint32(0), lp.replay.fromBlock)
-		require.Nil(t, lp.replay.prevBlock)
+		// Replay() already checked the block against the head, so this head comes from a lagging liteserver
+		require.Equal(t, models.ReplayStatusRequested, lp.replay.status)
+		require.Equal(t, uint32(151), lp.replay.fromBlock)
+		require.Same(t, prevBlock, lp.replay.prevBlock)
 	})
+
+	t.Run("replay kept after a transient lookup error and applied on the next tick", func(t *testing.T) {
+		t.Parallel()
+		currentMasterchainBlock := &ton.BlockIDExt{Workchain: address.MasterchainID, SeqNo: 100, Shard: 1}
+		prevBlock := &ton.BlockIDExt{Workchain: address.MasterchainID, SeqNo: 50, Shard: 1}
+		originalRange := &models.BlockRange{Prev: &ton.BlockIDExt{SeqNo: 90}, To: currentMasterchainBlock}
+
+		client := &tonmock.APIClient{LookupBlockErr: errors.New("liteserver timeout")}
+		lp := &service{
+			lggr:           logger.Sugared(logger.Nop()),
+			clientProvider: func(_ context.Context) (ton.APIClientWrapped, error) { return client, nil },
+		}
+		lp.replay.status = models.ReplayStatusRequested
+		lp.replay.fromBlock = 51
+		lp.replay.prevBlock = prevBlock
+
+		result, replayFrom := lp.applyReplayOverride(context.Background(), originalRange, currentMasterchainBlock)
+		require.Same(t, originalRange, result)
+		require.Equal(t, uint32(90), result.FromSeqNo())
+		require.Equal(t, uint32(0), replayFrom)
+		require.Equal(t, models.ReplayStatusRequested, lp.replay.status)
+		require.Equal(t, uint32(51), lp.replay.fromBlock)
+		require.Same(t, prevBlock, lp.replay.prevBlock)
+
+		client.LookupBlockErr = nil
+		client.LookupBlockResult = prevBlock
+		result, replayFrom = lp.applyReplayOverride(context.Background(), nil, currentMasterchainBlock)
+		require.NotNil(t, result)
+		require.Equal(t, uint32(50), result.FromSeqNo())
+		require.Equal(t, uint32(51), replayFrom)
+		require.Equal(t, models.ReplayStatusPending, lp.replay.status)
+	})
+
+	for name, lookupErr := range map[string]error{
+		"pruned block":    ton.ErrBlockNotFound,
+		"transient error": errors.New("liteserver timeout"),
+	} {
+		t.Run("earlier replay request arriving during a failed lookup is kept: "+name, func(t *testing.T) {
+			t.Parallel()
+			currentMasterchainBlock := &ton.BlockIDExt{Workchain: address.MasterchainID, SeqNo: 100, Shard: 1}
+
+			var lp *service
+			failing := &tonmock.APIClient{
+				LookupBlockErr: lookupErr,
+				LookupBlockFunc: func(uint32) *ton.BlockIDExt {
+					assert.NoError(t, lp.Replay(context.Background(), 31))
+					return nil
+				},
+			}
+			healthy := &tonmock.APIClient{
+				MasterchainInfo: currentMasterchainBlock,
+				LookupBlockFunc: func(seqNo uint32) *ton.BlockIDExt { return &ton.BlockIDExt{SeqNo: seqNo} },
+			}
+			calls := 0
+			lp = &service{
+				lggr: logger.Sugared(logger.Nop()),
+				clientProvider: func(_ context.Context) (ton.APIClientWrapped, error) {
+					calls++
+					if calls == 1 {
+						return failing, nil
+					}
+					return healthy, nil
+				},
+			}
+			lp.replay.status = models.ReplayStatusRequested
+			lp.replay.fromBlock = 51
+			lp.replay.prevBlock = &ton.BlockIDExt{SeqNo: 50}
+
+			result, replayFrom := lp.applyReplayOverride(context.Background(), nil, currentMasterchainBlock)
+			require.Nil(t, result)
+			require.Equal(t, uint32(0), replayFrom)
+			require.Equal(t, models.ReplayStatusRequested, lp.replay.status)
+			require.Equal(t, uint32(31), lp.replay.fromBlock)
+			require.Equal(t, uint32(30), lp.replay.prevBlock.SeqNo)
+		})
+	}
 
 	t.Run("replay rejected when prevBlock pruned between request and override", func(t *testing.T) {
 		t.Parallel()
