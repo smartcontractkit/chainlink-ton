@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/xssnick/tonutils-go/tlb"
+	"github.com/xssnick/tonutils-go/tvm/cell"
 
 	"github.com/smartcontractkit/chainlink-ton/pkg/bindings"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/router"
@@ -41,17 +43,31 @@ func TestMessageEnvelopeRawBOCStringInput(t *testing.T) {
 	raw, err := json.Marshal(wantCell)
 	require.NoError(t, err)
 
-	var decoded codec.MessageEnvelope[*router.ApplyRampUpdates]
-	require.NoError(t, json.Unmarshal(raw, &decoded))
-	require.Nil(t, decoded.Payload)
+	t.Run("pointer envelope", func(t *testing.T) {
+		var decoded codec.MessageEnvelope[*router.ApplyRampUpdates]
+		require.NoError(t, json.Unmarshal(raw, &decoded))
+		require.Nil(t, decoded.Payload)
 
-	gotCell, err := decoded.ToCell()
-	require.NoError(t, err)
-	require.Equal(t, wantCell.Hash(), gotCell.Hash())
+		gotCell, err := decoded.ToCell()
+		require.NoError(t, err)
+		require.Equal(t, wantCell.Hash(), gotCell.Hash())
 
-	require.NoError(t, decoded.LoadDecoded(bindings.Registry))
-	require.NotNil(t, decoded.Value)
-	require.Equal(t, "ApplyRampUpdates", decoded.Metadata.TypeName)
+		require.NoError(t, decoded.LoadDecoded(bindings.Registry))
+		require.NotNil(t, decoded.Value)
+		require.Equal(t, "ApplyRampUpdates", decoded.Metadata.TypeName)
+	})
+
+	t.Run("value envelope", func(t *testing.T) {
+		var decoded codec.MessageEnvelope[router.ApplyRampUpdates]
+		require.NoError(t, json.Unmarshal(raw, &decoded))
+
+		gotCell, err := decoded.ToCell()
+		require.NoError(t, err)
+		require.Equal(t, wantCell.Hash(), gotCell.Hash())
+
+		require.NoError(t, decoded.LoadDecoded(bindings.Registry))
+		require.Equal(t, "ApplyRampUpdates", decoded.Metadata.TypeName)
+	})
 }
 
 // Envelope JSON without a decoded payload is invalid input: it must not
@@ -76,7 +92,171 @@ func TestMessageEnvelopeRejectsNullOrMissingPayload(t *testing.T) {
 
 		err := env.LoadDecoded(bindings.Registry)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "no data available to decode message")
+		require.Contains(t, err.Error(), "message payload is null")
+	})
+
+	// A zero-valued Value is not nil for struct-typed T, so an absent payload
+	// must be rejected by the payload check rather than falling back to Value.
+	t.Run("value-typed envelope rejects null payload", func(t *testing.T) {
+		raw := `{"contract":"link.chain.ton.ccip.Router","type":"ApplyRampUpdates","opcode":"0x7db6745d","payload":null}`
+
+		var env codec.MessageEnvelope[router.ApplyRampUpdates]
+		require.NoError(t, json.Unmarshal([]byte(raw), &env))
+
+		err := env.LoadDecoded(bindings.Registry)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "message payload is null")
+	})
+
+	t.Run("value-typed envelope rejects missing payload", func(t *testing.T) {
+		raw := `{"contract":"link.chain.ton.ccip.Router","type":"ApplyRampUpdates","opcode":"0x7db6745d"}`
+
+		var env codec.MessageEnvelope[router.ApplyRampUpdates]
+		require.NoError(t, json.Unmarshal([]byte(raw), &env))
+
+		err := env.LoadDecoded(bindings.Registry)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "message payload is null")
+	})
+}
+
+// ToCell must refuse a JSON payload that has not been decoded instead of
+// encoding a zero-valued message for value-typed T.
+func TestMessageEnvelopeToCellRequiresDecodedPayload(t *testing.T) {
+	sample := router.ApplyRampUpdates{QueryID: 9}
+	env, err := codec.WrapMessage(bindings.PkgCCIP+".Router", sample)
+	require.NoError(t, err)
+	wantCell, err := env.ToCell()
+	require.NoError(t, err)
+	raw, err := json.Marshal(env)
+	require.NoError(t, err)
+
+	t.Run("pointer envelope", func(t *testing.T) {
+		var decoded codec.MessageEnvelope[*router.ApplyRampUpdates]
+		require.NoError(t, json.Unmarshal(raw, &decoded))
+
+		_, err := decoded.ToCell()
+		require.ErrorContains(t, err, "not decoded")
+
+		require.NoError(t, decoded.LoadDecoded(bindings.Registry))
+		got, err := decoded.ToCell()
+		require.NoError(t, err)
+		require.Equal(t, wantCell.Hash(), got.Hash())
+	})
+
+	t.Run("value envelope", func(t *testing.T) {
+		var decoded codec.MessageEnvelope[router.ApplyRampUpdates]
+		require.NoError(t, json.Unmarshal(raw, &decoded))
+
+		_, err := decoded.ToCell()
+		require.ErrorContains(t, err, "not decoded")
+
+		require.NoError(t, decoded.LoadDecoded(bindings.Registry))
+		require.Equal(t, uint64(9), decoded.Value.QueryID)
+		got, err := decoded.ToCell()
+		require.NoError(t, err)
+		require.Equal(t, wantCell.Hash(), got.Hash())
+	})
+}
+
+// Unmarshaling replaces the whole envelope so cached cell/value state from a
+// previous use can never be encoded or returned for the new input.
+func TestMessageEnvelopeUnmarshalClearsCachedState(t *testing.T) {
+	msgA := router.ApplyRampUpdates{QueryID: 1}
+	msgB := router.ApplyRampUpdates{QueryID: 2}
+
+	cellOf := func(t *testing.T, msg router.ApplyRampUpdates) *cell.Cell {
+		t.Helper()
+		c, err := tlb.ToCell(msg)
+		require.NoError(t, err)
+		return c
+	}
+	envelopeJSON := func(t *testing.T, msg router.ApplyRampUpdates) []byte {
+		t.Helper()
+		raw, err := json.Marshal(codec.MustWrapMessage(bindings.PkgCCIP+".Router", msg))
+		require.NoError(t, err)
+		return raw
+	}
+	rawBOC := func(t *testing.T, c *cell.Cell) []byte {
+		t.Helper()
+		raw, err := json.Marshal(c)
+		require.NoError(t, err)
+		return raw
+	}
+
+	cellA := cellOf(t, msgA)
+	cellB := cellOf(t, msgB)
+
+	t.Run("object form replaces a raw BOC cell", func(t *testing.T) {
+		var env codec.MessageEnvelope[any]
+		require.NoError(t, json.Unmarshal(rawBOC(t, cellA), &env))
+		require.NotNil(t, env.Cell)
+
+		require.NoError(t, json.Unmarshal(envelopeJSON(t, msgB), &env))
+		require.Nil(t, env.Cell, "stale cached cell must be cleared")
+		require.NotNil(t, env.Payload)
+
+		require.NoError(t, env.LoadDecoded(bindings.Registry))
+		got, err := env.ToCell()
+		require.NoError(t, err)
+		require.Equal(t, cellB.Hash(), got.Hash())
+		v, ok := env.Value.(*router.ApplyRampUpdates)
+		require.True(t, ok)
+		require.Equal(t, uint64(2), v.QueryID)
+	})
+
+	t.Run("object form replaces a decoded value and cell", func(t *testing.T) {
+		var env codec.MessageEnvelope[any]
+		require.NoError(t, json.Unmarshal(envelopeJSON(t, msgA), &env))
+		require.NoError(t, env.LoadDecoded(bindings.Registry))
+
+		require.NoError(t, json.Unmarshal(envelopeJSON(t, msgB), &env))
+		require.Nil(t, env.Cell, "stale cached cell must be cleared")
+		require.Nil(t, env.Value, "stale decoded value must be cleared")
+		_, err := env.ToCell()
+		require.ErrorContains(t, err, "not decoded")
+
+		require.NoError(t, env.LoadDecoded(bindings.Registry))
+		got, err := env.ToCell()
+		require.NoError(t, err)
+		require.Equal(t, cellB.Hash(), got.Hash())
+	})
+
+	t.Run("raw BOC form replaces a decoded value", func(t *testing.T) {
+		var env codec.MessageEnvelope[any]
+		require.NoError(t, json.Unmarshal(envelopeJSON(t, msgA), &env))
+		require.NoError(t, env.LoadDecoded(bindings.Registry))
+
+		require.NoError(t, json.Unmarshal(rawBOC(t, cellB), &env))
+		require.Nil(t, env.Value, "stale decoded value must be cleared")
+		require.Nil(t, env.Payload)
+
+		got, err := env.ToCell()
+		require.NoError(t, err)
+		require.Equal(t, cellB.Hash(), got.Hash())
+
+		require.NoError(t, env.LoadDecoded(bindings.Registry))
+		v, ok := env.Value.(*router.ApplyRampUpdates)
+		require.True(t, ok)
+		require.Equal(t, uint64(2), v.QueryID)
+	})
+
+	t.Run("value-typed envelope does not reuse the decoded value", func(t *testing.T) {
+		var env codec.MessageEnvelope[router.ApplyRampUpdates]
+		require.NoError(t, json.Unmarshal(envelopeJSON(t, msgA), &env))
+		require.NoError(t, env.LoadDecoded(bindings.Registry))
+		require.Equal(t, uint64(1), env.Value.QueryID)
+
+		require.NoError(t, json.Unmarshal(envelopeJSON(t, msgB), &env))
+		require.Equal(t, uint64(0), env.Value.QueryID, "stale decoded value must be cleared")
+		_, err := env.ToCell()
+		require.ErrorContains(t, err, "not decoded")
+
+		require.NoError(t, env.LoadDecoded(bindings.Registry))
+		require.Equal(t, uint64(2), env.Value.QueryID)
+		got, err := env.ToCell()
+		require.NoError(t, err)
+		require.Equal(t, cellB.Hash(), got.Hash())
 	})
 }
 

@@ -174,15 +174,15 @@ func (e MessageEnvelope[T]) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON populates the envelope metadata and rebuilds the typed value.
+// It replaces the whole envelope: cached cell/value state from a previous use
+// must not leak into the freshly unmarshaled one.
 func (e *MessageEnvelope[T]) UnmarshalJSON(data []byte) error {
 	// Try to unmarshal as raw cell first
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) >= 2 && trimmed[0] == '"' && trimmed[len(trimmed)-1] == '"' {
 		cellVal := new(cell.Cell)
 		if err := cellVal.UnmarshalJSON(trimmed); err == nil {
-			e.Cell = cellVal
-			e.Payload = nil
-			e.Metadata = MessageMeta{}
+			*e = MessageEnvelope[T]{Cell: cellVal}
 			return nil
 		}
 	}
@@ -201,26 +201,40 @@ func (e *MessageEnvelope[T]) UnmarshalJSON(data []byte) error {
 	if err != nil {
 		return fmt.Errorf("invalid opcode format %s: %w", raw.Opcode, err)
 	}
-	e.Metadata = MessageMeta{
-		Contract: raw.Contract,
-		TypeName: raw.Type,
-		Opcode:   opcode,
-	}
-	// Keep the payload as authored: nil when the field is absent, so decode()
-	// can reject missing/null payloads instead of treating them as a
-	// zero-valued message.
-	e.Payload = raw.Payload
 
+	payload := raw.Payload
+	if payload == nil {
+		// An omitted payload is invalid envelope JSON. Record it as explicit
+		// null so decode() rejects it for every instantiation of T (pointer or
+		// value) instead of falling back to a zero-valued Value.
+		payload = json.RawMessage("null")
+	}
+
+	*e = MessageEnvelope[T]{
+		Metadata: MessageMeta{
+			Contract: raw.Contract,
+			TypeName: raw.Type,
+			Opcode:   opcode,
+		},
+		Payload: payload,
+	}
 	return nil
 }
 
+// ToCell returns the encoded message body. A cached cell (from a raw BOC input
+// or a previous decode) is authoritative; otherwise a set Value is encoded.
+// An envelope that only carries a JSON payload must be decoded first.
 func (e MessageEnvelope[T]) ToCell() (*cell.Cell, error) {
-	if !lo.IsNil(e.Value) {
-		return tlb.ToCell(e.Value)
-	}
-
 	if e.Cell != nil {
 		return e.Cell, nil
+	}
+
+	if e.Payload != nil {
+		return nil, errors.New("message payload is not decoded: call LoadDecoded before ToCell")
+	}
+
+	if !lo.IsNil(e.Value) {
+		return tlb.ToCell(e.Value)
 	}
 
 	return nil, errors.New("no value or cell data to convert to cell")
@@ -231,9 +245,12 @@ func (e *MessageEnvelope[T]) LoadFromCell(slice *cell.Slice) error {
 		return errors.New("invalid nil receiver")
 	}
 
-	var err error
-	e.Cell, err = slice.ToCell()
-	return err
+	cl, err := slice.ToCell()
+	if err != nil {
+		return err
+	}
+	*e = MessageEnvelope[T]{Cell: cl}
+	return nil
 }
 
 // LoadFromRegistry attempts to populate the Value T field from the Payload or Cell using the provided registry.
