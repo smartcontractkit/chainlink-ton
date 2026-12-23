@@ -417,12 +417,12 @@ fun Router_Costs.MessageValidationFailed(): int {
 // (OffRamp_ReturnExcessToExecutor and its forward to the executor).
 fun Router_Costs.routeMessage(): int {
     val baseFee = grams("0.007");
-    return baseFee + Router_Costs.receiveConfirm();
+    return baseFee + Router_Costs.receiveConfirmOrBounce();
 }
 
-// Minimum value for calling Router_CCIPReceiveConfirm
-fun Router_Costs.receiveConfirm(): int {
-    val baseFee = ROUTER_RECEIVE_CONFIRM_FEE;
+// Minimum value for calling Router_CCIPReceiveConfirm or handling the bounce of Receiver_CCIPReceiveV2
+fun Router_Costs.receiveConfirmOrBounce(): int {
+    val baseFee = ROUTER_RECEIVE_CONFIRM_OR_BOUNCE_FEE;
     return baseFee + OffRamp_Costs.receiveConfirmOrDeny();
 }
 
@@ -456,5 +456,5 @@ fun Router_Costs.forwardCursedSubjects(): int {
     return grams("0.05");
 }
 
-const ROUTER_RECEIVE_CONFIRM_FEE = grams("0.0015");
+const ROUTER_RECEIVE_CONFIRM_OR_BOUNCE_FEE = grams("0.0015");
 

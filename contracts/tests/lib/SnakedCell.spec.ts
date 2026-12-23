@@ -230,9 +230,9 @@ describe('snaked cell helpers built into the generated bindings', () => {
   )
 
   it('covers every binding that has a snaked-cell field', () => {
-    // 13 published bindings and the 2 test-only ones; update when a contract starts or stops
+    // 13 published bindings and the 4 test-only ones; update when a contract starts or stops
     // using snaked cells
-    expect(bindings).toHaveLength(15)
+    expect(bindings).toHaveLength(17)
   })
 
   it.each(bindings.map((file) => [path.relative(path.resolve(__dirname, '../../..'), file), file]))(

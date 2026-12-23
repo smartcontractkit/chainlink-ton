@@ -15,7 +15,7 @@ export const FACILITY_NAME = 'link.chain.ton.ccip.OffRamp'
 export const FACILITY_ID = facilityId(crc32(FACILITY_NAME))
 export const ERROR_CODE = errorCode(crc32(FACILITY_NAME))
 
-/** Receiver budget floor: the Router's suggested `confirmValue` plus a minimal receiver's own fees. */
+/** Receiver budget floor: the Router's suggested `responseValue` plus a minimal receiver's own fees. */
 export const DEFAULT_MIN_GASLIMIT = toNano('0.025')
 /** Global `destGasAmount` floor, below every shipped pool's release admission at mainnet gas
  * (LockRelease 0.0583, BurnMint 0.1); the executor checks the pool's own admission. */
@@ -33,8 +33,10 @@ export const Costs = (() => {
   const notify = toNano('0.003') + markState
   const confirmedOrBounced = toNano('0.002') + notify
   const receiveConfirmOrDeny = toNano('0.002') + confirmedOrBounced
-  const receiveConfirm = toNano('0.0015') + receiveConfirmOrDeny
-  const routeMessage = toNano('0.007') + receiveConfirm
+  /** Mirrors `Router_Costs.receiveConfirmOrBounce()`: covers handling the confirmation or the
+   * receiver's bounce, whichever is the costlier path (the confirmation, per the gas report). */
+  const receiveConfirmOrBounce = toNano('0.0015') + receiveConfirmOrDeny
+  const routeMessage = toNano('0.007') + receiveConfirmOrBounce
   const dispatchValidated = toNano('0.005') + routeMessage
   const depositAccount = RouterCosts.depositAccountReserve + RouterCosts.depositAccountWalletQuery
   const deliveryForward = toNano('0.01')
@@ -62,7 +64,7 @@ export const Costs = (() => {
     notify,
     confirmedOrBounced,
     receiveConfirmOrDeny,
-    receiveConfirm,
+    receiveConfirmOrBounce,
     routeMessage,
     dispatchValidated,
     releaseOrMint,

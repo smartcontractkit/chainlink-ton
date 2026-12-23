@@ -123,12 +123,48 @@ depends = []
 
 # CCIP Test contracts
 
+## LongLived TestReceiver
+
 [contracts.TestReceiver]
 display-name = "link.chain.ton.ccip.test.Receiver"
 src = "contracts/ccip/test/receiver/contract.tolk"
 depends = []
 
 [contracts.TestReceiver.wrappers.typescript]
+output-dir = "testing/wrappers/ccip"
+
+## Testing Receiver Lib
+
+[contracts.ExampleReceiver_NoMessages]
+display-name = "link.chain.ton.ccip.test.Receiver.NoMessages"
+src = "contracts/test/ccip/lib/client/receiver/no_messages/contract.tolk"
+depends = []
+
+[contracts.ExampleReceiver_NoMessages.wrappers.typescript]
+output-dir = "testing/wrappers/ccip"
+
+[contracts.ExampleReceiver_OutgoingValue]
+display-name = "link.chain.ton.ccip.test.Receiver.OutgoingValue"
+src = "contracts/test/ccip/lib/client/receiver/sends_messages/contract.tolk"
+depends = []
+
+[contracts.ExampleReceiver_OutgoingValue.wrappers.typescript]
+output-dir = "testing/wrappers/ccip"
+
+[contracts.ExampleReceiver_FixedValue]
+display-name = "link.chain.ton.ccip.test.Receiver.FixedValue"
+src = "contracts/test/ccip/lib/client/receiver/fixed_value/contract.tolk"
+depends = []
+
+[contracts.ExampleReceiver_FixedValue.wrappers.typescript]
+output-dir = "testing/wrappers/ccip"
+
+[contracts.ReceiverFunctions]
+display-name = "link.chain.ton.ccip.test.Receiver.functions"
+src = "contracts/test/ccip/lib/client/receiver/receiverFunctionsMock.tolk"
+depends = []
+
+[contracts.ReceiverFunctions.wrappers.typescript]
 output-dir = "testing/wrappers/ccip"
 
 # TokenTransfer contracts
@@ -428,3 +464,5 @@ negated-is-type-can-use-not-is = "deny" # S008 - Detects negated type checks wri
 
 [import-mappings]
 acton = ".acton"
+ccip = "./contracts/ccip"
+lib = "./contracts/lib"

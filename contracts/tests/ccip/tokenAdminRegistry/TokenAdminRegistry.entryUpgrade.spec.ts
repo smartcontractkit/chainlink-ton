@@ -6,6 +6,7 @@ import { computeFwdFees, loadConfigParamsAsSlice, parseFullConfig } from '@ton/t
 
 import * as coverage from '../../coverage/coverage'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import { distinctCellStats } from '../../../testing/helpers/common/fees'
 import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
 import * as tare from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistryEntry'
 import { UpgradeTarget } from '../../../testing/wrappers/ccip/UpgradeTarget'
@@ -242,19 +243,10 @@ describe('TokenAdminRegistry - Entry Upgrades', () => {
     // The root's funding check: its reserve, the upgrade value and the forward fee estimate of
     // `upgradeAndResume`, computed from the distinct cells and bits of the entry code.
     const minFundingBalance = async () => {
-      const seen = new Set<string>()
-      let bits = 0n
-      const visit = (c: Cell) => {
-        const hash = c.hash().toString('hex')
-        if (seen.has(hash)) return
-        seen.add(hash)
-        bits += BigInt(c.bits.length)
-        c.refs.forEach(visit)
-      }
-      visit(entryCode)
+      const { cells, bits } = distinctCellStats(entryCode)
       const prices = parseFullConfig(loadConfigParamsAsSlice(blockchain.configBase64)).msgPrices
         .workchain
-      const upgradeFwdFee = 2n * computeFwdFees(prices, BigInt(seen.size) + 1n, bits)
+      const upgradeFwdFee = 2n * computeFwdFees(prices, cells + 1n, bits)
       return rootReserve + (await fx.registry.getEntryUpgradeCost()) + upgradeFwdFee
     }
 

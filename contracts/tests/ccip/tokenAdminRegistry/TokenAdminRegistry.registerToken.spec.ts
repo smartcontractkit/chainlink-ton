@@ -10,8 +10,8 @@ import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
 import * as tare from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistryEntry'
 import { Costs, ENTRY_VERSION, EventTopics } from '../../../testing/helpers/ccip/TokenAdminRegistry'
 import { generateRandomTonAddress } from '../../../testing/helpers/common/utils'
+import { TVMError } from '../../utils/tvmErrors'
 import {
-  CELL_UNDERFLOW,
   EntryErrors,
   Fixture,
   OPERATION_VALUE,
@@ -152,7 +152,7 @@ describe('TokenAdminRegistry - Register Token', () => {
       from: fx.owner.address,
       to: fx.registry.address,
       success: false,
-      exitCode: CELL_UNDERFLOW,
+      exitCode: TVMError.ComputePhaseCellUnderflow,
     })
     expect(result.transactions).not.toHaveTransaction({ to: entryAddress(fx) })
   })

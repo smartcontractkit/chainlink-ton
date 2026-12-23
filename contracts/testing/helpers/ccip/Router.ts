@@ -179,6 +179,16 @@ export const Costs = (() => {
   const depositAccountReserve = toNano('0.01')
   const depositAccountInit = toNano('0.005')
   const depositAccountWalletQuery = toNano('0.005')
+  const routerReceiveConfirmOrBounceFee = toNano('0.0015')
+  /**
+   * Mirrors `Router_Costs.receiveConfirmOrBounce()`: the Router receive fee plus
+   * `OffRamp_Costs.receiveConfirmOrDeny()`. `OffRamp.ts` imports this module for the deposit-account
+   * costs, so it is resolved lazily here to avoid an eager module cycle.
+   */
+  const receiveConfirmOrBounce = (): bigint => {
+    const { Costs: OffRampCosts } = require('./OffRamp') as typeof import('./OffRamp')
+    return routerReceiveConfirmOrBounceFee + OffRampCosts.receiveConfirmOrDeny
+  }
   return {
     feeQuoterGetValidatedFee,
     messageSent,
@@ -206,6 +216,7 @@ export const Costs = (() => {
     depositAccountWalletQuery,
     getSenderAccount:
       toNano('0.0055') + depositAccountReserve + depositAccountInit + depositAccountWalletQuery,
+    receiveConfirmOrBounce,
   }
 })()
 
