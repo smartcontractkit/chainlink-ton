@@ -151,6 +151,14 @@ depends = []
 [contracts.ExampleReceiver_OutgoingValue.wrappers.typescript]
 output-dir = "testing/wrappers/ccip"
 
+[contracts.ExampleReceiver_FixedValue]
+display-name = "link.chain.ton.ccip.test.Receiver.FixedValue"
+src = "contracts/test/ccip/lib/client/receiver/fixed_value/contract.tolk"
+depends = []
+
+[contracts.ExampleReceiver_FixedValue.wrappers.typescript]
+output-dir = "testing/wrappers/ccip"
+
 [contracts.ReceiverFunctions]
 display-name = "link.chain.ton.ccip.test.Receiver.functions"
 src = "contracts/test/ccip/lib/client/receiver/receiverFunctionsMock.tolk"

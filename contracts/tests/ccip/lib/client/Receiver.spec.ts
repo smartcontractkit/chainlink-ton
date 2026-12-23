@@ -11,6 +11,7 @@ import * as bouncerMod from '../../../../testing/helpers/mock/Bouncer'
 import * as receiverFunctions from '../../../../testing/wrappers/ccip/ReceiverFunctions'
 import * as noMsg from '../../../../testing/wrappers/ccip/ExampleReceiver_NoMessages'
 import * as outgoing from '../../../../testing/wrappers/ccip/ExampleReceiver_OutgoingValue'
+import * as fixedValue from '../../../../testing/wrappers/ccip/ExampleReceiver_FixedValue'
 import * as r from '@chainlink/ton-ccip-contracts/bindings/lib/Receiver'
 import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import EVM_ADDRESS from '../../../utils/evmAddress'
@@ -336,6 +337,227 @@ describe('Receiver library', () => {
           value: businessValue,
         })
       }
+      expectBalancePreserved(balanceBefore, await balanceOf(blockchain, receiver.address))
+    })
+  })
+
+  describe('confirms with a fixed value', () => {
+    const overspendValue = toNano('1')
+
+    async function deployFixedValue({
+      confirmValue = responseValue,
+      behavior = fixedValue.TestReceiver_Behavior.Accept,
+    }: {
+      confirmValue?: bigint
+      behavior?: fixedValue.TestReceiver_Behavior
+    }) {
+      const receiver = blockchain.openContract(
+        fixedValue.ExampleReceiverFixedValue.fromStorage(
+          {
+            id: generateRandomContractId(),
+            router: router.address,
+            confirmValue,
+            overspendValue,
+            behavior,
+          },
+          { overrideContractCode: await contractCode.ccip.local('ExampleReceiver_FixedValue') },
+        ),
+      )
+      await receiver.sendDeploy(deployer.getSender(), toNano('0.05'), { bounce: false })
+
+      const state = await blockchain.getContract(receiver.address)
+      expect(state.accountState?.type).toEqual('active')
+      expect(state.balance).toBeGreaterThan(0n)
+      return receiver
+    }
+
+    it.each([
+      { label: 'the minimum response value', confirmValue: responseValue },
+      { label: 'more than the response value', confirmValue: responseValue + toNano('0.01') },
+    ])(
+      'sends the confirmation first with $label, then forwards the remaining value',
+      async ({ confirmValue }) => {
+        const receiver = await deployFixedValue({ confirmValue })
+        const balanceBefore = await balanceOf(blockchain, receiver.address)
+
+        const result = await receiver.sendReceiverCCIPReceiveV2(
+          router.getSender(),
+          gasLimit,
+          ccipReceive(),
+        )
+
+        // Actions run in the order they were queued: the response is funded before the receiver
+        // spends what is left.
+        const tx = findTransactionRequired(result.transactions, {
+          from: router.address,
+          to: receiver.address,
+        })
+        const outMessages = [...tx.outMessages.values()]
+        expect(outMessages.map((msg) => msg.info.dest?.toString())).toEqual([
+          router.address.toString(),
+          ZERO_ADDRESS.toString(),
+        ])
+
+        // The confirmation attaches exactly `confirmValue`, not the whole inbound value, and it is
+        // what the Router receives instead of a bounce.
+        expect(result.transactions).toHaveTransaction({
+          from: receiver.address,
+          to: router.address,
+          body: confirmationCell(),
+          value: confirmValue,
+          success: true,
+        })
+        expect(result.transactions).not.toHaveTransaction({
+          from: receiver.address,
+          to: router.address,
+          inMessageBounced: true,
+        })
+
+        expectBalancePreserved(balanceBefore, await balanceOf(blockchain, receiver.address))
+      },
+    )
+
+    it('rejects a confirmation below the response value and bounces the message', async () => {
+      const receiver = await deployFixedValue({ confirmValue: responseValue - 1n })
+      const balanceBefore = await balanceOf(blockchain, receiver.address)
+
+      const result = await receiver.sendReceiverCCIPReceiveV2(
+        router.getSender(),
+        gasLimit,
+        ccipReceive(),
+      )
+
+      expect(result.transactions).toHaveTransaction({
+        from: router.address,
+        to: receiver.address,
+        success: false,
+        aborted: true,
+        exitCode: fixedValue.ExampleReceiverFixedValue.Errors['Receiver_Error.LowValue'],
+      })
+      // Even a rejected confirmation leaves the Router with a response: the bounce.
+      expect(result.transactions).toHaveTransaction({
+        from: receiver.address,
+        to: router.address,
+        inMessageBounced: true,
+        value: (value) => (value ?? 0n) >= responseValue,
+      })
+      expect(result.transactions).not.toHaveTransaction({
+        from: receiver.address,
+        to: router.address,
+        body: confirmationCell(),
+      })
+
+      expectBalancePreserved(balanceBefore, await balanceOf(blockchain, receiver.address))
+    })
+
+    it('rejects a value that does not cover the fixed value and the response fee', async () => {
+      // The receiver demands the whole inbound value as its confirmation value, so nothing is left
+      // to pay the forward fee of the response.
+      const receiver = await deployFixedValue({ confirmValue: gasLimit })
+      const balanceBefore = await balanceOf(blockchain, receiver.address)
+
+      const result = await receiver.sendReceiverCCIPReceiveV2(
+        router.getSender(),
+        gasLimit,
+        ccipReceive(),
+      )
+
+      expect(result.transactions).toHaveTransaction({
+        from: router.address,
+        to: receiver.address,
+        success: false,
+        aborted: true,
+        exitCode: fixedValue.ExampleReceiverFixedValue.Errors['Receiver_Error.LowValue'],
+      })
+      // The message could not fund the fixed value, but the Router still gets enough back to run
+      // its bounce handler.
+      expect(result.transactions).toHaveTransaction({
+        from: receiver.address,
+        to: router.address,
+        inMessageBounced: true,
+        value: (value) => (value ?? 0n) >= responseValue,
+      })
+      expect(result.transactions).not.toHaveTransaction({
+        from: receiver.address,
+        to: router.address,
+        body: confirmationCell(),
+      })
+
+      expectBalancePreserved(balanceBefore, await balanceOf(blockchain, receiver.address))
+    })
+
+    it('bounces with the response when the receiver runs out of gas', async () => {
+      const receiver = await deployFixedValue({
+        behavior: fixedValue.TestReceiver_Behavior.ConsumeAllGas,
+      })
+      const balanceBefore = await balanceOf(blockchain, receiver.address)
+
+      const result = await receiver.sendReceiverCCIPReceiveV2(
+        router.getSender(),
+        gasLimit,
+        ccipReceive(),
+      )
+
+      expect(result.transactions).toHaveTransaction({
+        from: router.address,
+        to: receiver.address,
+        success: false,
+        aborted: true,
+        exitCode: TVMError.ComputePhaseOutOfGas,
+      })
+      // The gas cap keeps the response budget out of the compute phase, so the bounce can fund the
+      // Router's `onCCIPReceiveBounced`.
+      expect(result.transactions).toHaveTransaction({
+        from: receiver.address,
+        to: router.address,
+        inMessageBounced: true,
+        value: (value) => (value ?? 0n) >= responseValue,
+      })
+      expect(result.transactions).not.toHaveTransaction({
+        from: receiver.address,
+        to: router.address,
+        body: confirmationCell(),
+      })
+
+      expectBalancePreserved(balanceBefore, await balanceOf(blockchain, receiver.address))
+    })
+
+    it('bounces instead of dropping the response when the receiver overspends after confirming', async () => {
+      const receiver = await deployFixedValue({
+        behavior: fixedValue.TestReceiver_Behavior.Overspend,
+      })
+      const balanceBefore = await balanceOf(blockchain, receiver.address)
+
+      const result = await receiver.sendReceiverCCIPReceiveV2(
+        router.getSender(),
+        gasLimit,
+        ccipReceive(),
+      )
+
+      // The confirmation was queued, but the action that spends more than the message carried
+      // fails, so none of the actions are applied.
+      const tx = findTransactionRequired(result.transactions, {
+        from: router.address,
+        to: receiver.address,
+      })
+      if (tx.description.type !== 'generic' || tx.description.computePhase.type !== 'vm') {
+        throw new Error('Expected a generic transaction with a VM compute phase')
+      }
+      expect(tx.description.computePhase.success).toBe(true)
+      expect(tx.description.actionPhase?.success).toBe(false)
+      expect(result.transactions).not.toHaveTransaction({
+        from: receiver.address,
+        to: router.address,
+        body: confirmationCell(),
+      })
+
+      expect(result.transactions).toHaveTransaction({
+        from: receiver.address,
+        to: router.address,
+        inMessageBounced: true,
+        value: (value) => (value ?? 0n) >= responseValue,
+      })
+
       expectBalancePreserved(balanceBefore, await balanceOf(blockchain, receiver.address))
     })
   })
