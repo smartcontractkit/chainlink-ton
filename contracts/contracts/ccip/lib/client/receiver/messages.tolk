@@ -354,7 +354,7 @@ fun Receiver_Confirmation<Receiver_ConfirmRaw>.send(self, sentValue: coins) {
 ///
 /// ```
 /// var sends = Receiver_OutBox.new();
-/// sends.send(outMessage, outMsgValue, sendMode);
+/// sends.send({ bounce, value, dest, body }, sendMode);
 /// confirmation.send(sends.total);
 /// ```
 struct Receiver_OutBox {
@@ -365,14 +365,24 @@ fun Receiver_OutBox.new(): Receiver_OutBox {
     return Receiver_OutBox { total: 0 };
 }
 
-/// Sends a receiver message and adds its balance debit (attached value plus the forwarding fee when
-/// paid separately) to `self`.
-fun Receiver_OutBox.send(mutate self, message: OutMessage, value: coins, sendMode: int) {
-    self.total += value;
+/// Creates and sends a receiver message from `options`, the same options `createMessage` takes, and
+/// adds its balance debit (`options.value` plus the forwarding fee when paid separately) to `self`.
+///
+/// Carry-all modes are rejected with `InvalidSendMode`: their debit is not `options.value`, and
+/// they would leave nothing for a carry-remaining confirmation.
+fun Receiver_OutBox.send<TBody>(mutate self, options: CreateMessageOptions<TBody>, sendMode: int) {
+    val carriesAll = (sendMode & (SEND_MODE_CARRY_ALL_BALANCE | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE)) != 0;
+    assert (!carriesAll) throw (Receiver_Error.InvalidSendMode);
+
+    val preparedMsg = createMessage(options);
+    self.total += match (options.value) {
+        coins => options.value,
+        (coins, ExtraCurrenciesMap) => options.value.0,
+    };
     if ((sendMode & SEND_MODE_PAY_FEES_SEPARATELY) != 0) {
-        self.total += message.estimateFeeWithoutSending(sendMode);
+        self.total += preparedMsg.estimateFeeWithoutSending(sendMode);
     }
-    message.send(sendMode);
+    preparedMsg.send(sendMode);
 }
 
 /// Confirmation sent back to the Router after the receiver accepted the message
