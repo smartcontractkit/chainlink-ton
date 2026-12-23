@@ -108,11 +108,12 @@ struct Receiver_ConfirmRaw {
     sendMode: int;
 }
 
-// Every strategy exposes the same interface, used by `buildConfirmationAndCalculateRequiredValue`:
+// Every strategy exposes the same interface, used by `validateAndPrepareConfirmWithSpec`:
 // - `attachValue()`: value to attach to the confirmation message;
 // - `messageMode()`: send mode before `SEND_MODE_BOUNCE_ON_ACTION_FAIL` is added;
 // - `responseCost()`: part of the required incoming value allocated to the confirmation, excluding
-//   its forward fee (added once by the builder).
+//   its forward fee: `validateAndPrepareConfirmWithSpec` adds the forward fee of the costlier
+//   response once.
 
 /// No value is attached: `SEND_MODE_CARRY_ALL_BALANCE` supplies it.
 fun Receiver_ConfirmCarryRemaining.attachValue(self): coins {
@@ -210,46 +211,15 @@ fun validateAndPrepareConfirmWithSpec<TSpec>(
     // 1. Check that Receiver_CCIPReceiveV2 comes only from the Router
     assert (opts.inMsg.senderAddress == opts.router) throw (Receiver_Error.Unauthorized);
 
-    // 2. Build the confirmation and calculate the minimum incoming value.
-    val (confirmation, requiredValue) = buildConfirmationAndCalculateRequiredValue<TSpec>(
-        ccipReceive.queryId,
-        ccipReceive.execId,
-        ccipReceive.responseValue,
-        opts,
-        spec,
-    );
-    assert (opts.inMsg.valueCoins >= requiredValue) throw (Receiver_Error.LowValue);
-
-    // 3. Cap gas at what the message can pay with `requiredValue` set aside. It includes the
-    // forward fee of the bounce: if the compute phase burns the whole limit, the TX fails with
-    // exitCode -14 and the bounce still delivers `responseValue` to the Router.
-    // calculateGasFee would return the flat price, i.e. the price of `flat_gas_limit` gas units
-    // instead of the price of one gas unit
-    val gasPrice = calculateGasFeeWithoutFlatPrice(contract.getAddress().getWorkchain(), 1);
-    // floor division, so the limit never buys more gas than `valueCoins - requiredValue`
-    val gasLimit = (opts.inMsg.valueCoins - requiredValue) / gasPrice;
-    setGasLimit(gasLimit);
-
-    return confirmation;
-}
-
-/// Builds the confirmation message and returns it together with the minimum incoming value that
-/// passes the `LowValue` check.
-fun buildConfirmationAndCalculateRequiredValue<TSpec>(
-    queryId: uint64,
-    execId: ReceiveExecutionID,
-    responseValue: coins,
-    opts: Receiver_ValidateOptions,
-    spec: TSpec,
-): (Receiver_Confirmation<TSpec>, coins) {
+    // 2. Build the confirmation
     val confirmationValue = spec.attachValue();
     val receiveConfirm = createMessage({
         bounce: BounceMode.RichBounce,
         value: confirmationValue,
         dest: opts.inMsg.senderAddress,
         body: Router_CCIPReceiveConfirm {
-            queryId,
-            execId,
+            queryId: ccipReceive.queryId,
+            execId: ccipReceive.execId,
         }
     });
 
@@ -259,6 +229,7 @@ fun buildConfirmationAndCalculateRequiredValue<TSpec>(
     val sendMode = rawSendMode | SEND_MODE_BOUNCE_ON_ACTION_FAIL;
     val carriesAll = (sendMode & (SEND_MODE_CARRY_ALL_BALANCE | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE)) != 0;
 
+    // 3. Calculate the minimum incoming value.
     // Pass the real mode so the estimate uses the value the send will attach (+64 adds the
     // incoming value, +128 the balance). The fee only moves if that wider value overflows the
     // message root and spills the body into a ref; root bits are paid by the lump price.
@@ -270,30 +241,28 @@ fun buildConfirmationAndCalculateRequiredValue<TSpec>(
     // takes the forwarding fee out of the attached value.
     val paysFeesSeparately = (sendMode & SEND_MODE_PAY_FEES_SEPARATELY) != 0;
     val carriedValue = paysFeesSeparately ? confirmationValue : confirmationValue - confirmationFwdFee;
-    assert (carriesAll || carriedValue >= responseValue) throw (Receiver_Error.LowValue);
+    assert (carriesAll || carriedValue >= ccipReceive.responseValue) throw (Receiver_Error.LowValue);
 
     // `responseCost` excludes the forward fee, so it is added here exactly once: the incoming value
     // must cover the value the confirmation attaches (or the response budget for carry-all modes)
     // plus the forward fee of whichever response is delivered.
-    val requiredValue = spec.responseCost(responseValue) + max(bouncedMsgFwdFee, confirmationFwdFee);
+    val requiredValue = spec.responseCost(ccipReceive.responseValue) + max(bouncedMsgFwdFee, confirmationFwdFee);
+    assert (opts.inMsg.valueCoins >= requiredValue) throw (Receiver_Error.LowValue);
 
-    return (
-        Receiver_Confirmation {
-            spec,
-            message: receiveConfirm,
-            sendMode,
-            responseValue,
-            inboundValue: opts.inMsg.valueCoins,
-        },
-        requiredValue
-    );
+    // 4. Cap gas at what the message can pay with `requiredValue` set aside. It includes the
+    // forward fee of the bounce: if the compute phase burns the whole limit, the TX fails with
+    // exitCode -14 and the bounce still delivers `responseValue` to the Router.
+    val gasLimit = setGasLimitInNano(opts.inMsg.valueCoins - requiredValue);
+
+    return Receiver_Confirmation {
+        spec,
+        message: receiveConfirm,
+        sendMode,
+        requiredValue,
+        inboundValue: opts.inMsg.valueCoins,
+        gasLimit,
+    };
 }
-
-/// Default for the `gasReserve` parameter of `Receiver_Confirmation.send`: gas units still to be
-/// consumed after the confirmation check (`SENDRAWMSG`, the return from `send`, and the end of the
-/// compute phase). It upper-bounds the part of the gas fee that is not known yet when the check
-/// runs (gas is settled at the end of the compute phase).
-const CONFIRMATION_CHECK_GAS_RESERVE = 3000
 
 /// Confirmation prepared by the `validateAndPrepareConfirm*` entry points. `TSpec` selects how the
 /// confirmation is funded and, therefore, which `send` is called.
@@ -302,19 +271,37 @@ struct Receiver_Confirmation<TSpec> {
     message: OutMessage;
     // Send mode with the bounce bit already included
     sendMode: int;
-    // Minimum value the confirmation must carry; set from the inbound message
-    responseValue: coins;
+    // Value set aside for the response: the confirmation's cost plus the forward fee of the
+    // costlier response, the confirmation or the bounce
+    requiredValue: coins;
     // Value credited by the inbound message
     inboundValue: coins;
+    // Gas limit set at validation
+    gasLimit: int;
 }
 
-/// Gas fee upper bound for the gas consumed so far plus `gasReserve` units for the rest of the
-/// compute phase.
-fun confirmationGasFee(gasReserve: int): coins {
-    return calculateGasFee(
-        contract.getAddress().getWorkchain(),
-        getGasConsumedAtTheMoment() + gasReserve,
-    );
+/// Sets the gas limit to the gas `value` pays for, in gas units, and returns it.
+fun setGasLimitInNano(value: coins): int {
+    // calculateGasFee would return the flat price, i.e. the price of `flat_gas_limit` gas units
+    // instead of the price of one gas unit
+    val gasPrice = calculateGasFeeWithoutFlatPrice(contract.getAddress().getWorkchain(), 1);
+    // floor division, so the limit never buys more gas than `value`
+    val gasLimit = value / gasPrice;
+    setGasLimit(gasLimit);
+    return gasLimit;
+}
+
+/// Lowers the gas limit to the gas `available` pays for. It never goes above `ceiling`, the limit
+/// set at validation: `setGasLimit` can raise the limit up to the network's maximum, which the
+/// receiver's own balance would pay for.
+///
+/// Throws `LowValue` when the gas consumed so far already costs more than `available`.
+fun lowerGasLimit(available: coins, ceiling: int) {
+    val workchain = contract.getAddress().getWorkchain();
+    assert (available >= calculateGasFee(workchain, getGasConsumedAtTheMoment())) throw (Receiver_Error.LowValue);
+    if (available < ceiling * calculateGasFeeWithoutFlatPrice(workchain, 1)) {
+        setGasLimitInNano(available);
+    }
 }
 
 /// Sends the confirmation prepared by `validateAndPrepareConfirm`.
@@ -323,18 +310,15 @@ fun confirmationGasFee(gasReserve: int): coins {
 /// message: attached values plus separately paid forwarding fees of the messages already sent.
 /// Pass 0 when the confirmation is the only action.
 ///
-/// `gasReserve` overrides `CONFIRMATION_CHECK_GAS_RESERVE`: the gas units the check keeps for the
-/// rest of the compute phase. Increase it if the code after `send` consumes more.
+/// The gas limit is lowered to what the inbound value pays for once `sentValue` and `requiredValue`
+/// are set aside, so the rest of the compute phase cannot eat into the confirmation: the
+/// transaction either completes with the confirmation funded or fails with exitCode -14 and
+/// bounces with the inbound value.
 ///
 /// The receiver's original balance is reserved here, so the confirmation can only use the inbound
-/// value. A failed check runs in the compute phase, so the transaction bounces with the inbound
-/// value instead of answering with an under-funded confirmation.
-fun Receiver_Confirmation<Receiver_ConfirmCarryRemaining>.send(
-    self,
-    sentValue: coins,
-    gasReserve: int = CONFIRMATION_CHECK_GAS_RESERVE,
-) {
-    assert (self.inboundValue - confirmationGasFee(gasReserve) - sentValue >= self.responseValue) throw (Receiver_Error.LowValue);
+/// value.
+fun Receiver_Confirmation<Receiver_ConfirmCarryRemaining>.send(self, sentValue: coins) {
+    lowerGasLimit(self.inboundValue - self.requiredValue - sentValue, self.gasLimit);
     reserveGramsOnBalance(0, RESERVE_MODE_INCREASE_BY_ORIGINAL_BALANCE | RESERVE_MODE_BOUNCE_ON_ACTION_FAIL);
     self.message.send(self.sendMode);
 }
@@ -351,18 +335,14 @@ fun Receiver_Confirmation<Receiver_ConfirmFixedValue>.send(self) {
 /// `sentValue` is the total amount that the action phase subtracts from the balance before this
 /// message. For carry-all modes, include any amount already reserved by the caller.
 ///
-/// `gasReserve` overrides `CONFIRMATION_CHECK_GAS_RESERVE`, like the carry-remaining `send`.
-fun Receiver_Confirmation<Receiver_ConfirmRaw>.send(
-    self,
-    sentValue: coins,
-    gasReserve: int = CONFIRMATION_CHECK_GAS_RESERVE,
-) {
-    val gasFee = confirmationGasFee(gasReserve);
+/// For carry-all modes the gas limit is lowered like the carry-remaining `send`, against the value
+/// the mode carries.
+fun Receiver_Confirmation<Receiver_ConfirmRaw>.send(self, sentValue: coins) {
     if ((self.sendMode & SEND_MODE_CARRY_ALL_BALANCE) != 0) {
-        assert (contract.getOriginalBalance() - gasFee - sentValue >= self.responseValue) throw (Receiver_Error.LowValue);
+        lowerGasLimit(contract.getOriginalBalance() - self.requiredValue - sentValue, self.gasLimit);
     } else if ((self.sendMode & SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE) != 0) {
         // This mode carries the inbound message value, not the contract balance.
-        assert (self.inboundValue - gasFee >= self.responseValue) throw (Receiver_Error.LowValue);
+        lowerGasLimit(self.inboundValue - self.requiredValue, self.gasLimit);
     }
     self.message.send(self.sendMode);
 }
