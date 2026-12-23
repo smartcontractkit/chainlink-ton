@@ -128,10 +128,8 @@ func NewService(
 	lp.replay.status = models.ReplayStatusNoRequest
 	// Initialize filter cache
 	lp.filtersByName = make(map[string]*models.Filter)
-	lp.Service, lp.eng = services.Config{
-		Name:  "TONLogPoller",
-		Start: lp.start,
-	}.NewServiceEngine(lggr)
+	lp.Service, lp.eng = services.NewEngine("TONLogPoller", lggr)
+	lp.eng.OnStart(lp.start)
 	return lp, nil
 }
 

@@ -73,7 +73,7 @@ type txmMetrics struct {
 }
 
 func newMetrics(chainID string) (*txmMetrics, error) {
-	m := beholder.GetMeter()
+	m := beholder.GetMeter() //nolint:staticcheck // SA1019: low priority, the meter should be injected
 	var err error
 
 	successTxs, err := m.Int64Counter("ton_txm_tx_success")

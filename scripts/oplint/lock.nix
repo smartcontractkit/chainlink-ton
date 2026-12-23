@@ -1,3 +1,5 @@
+# Notice: `pkgs.lib.fakeHash` can be used as a placeholder,
+#   but `lock-nix-tidy` will only replace actual hashes.
 {pkgs}: {
-  oplint = "sha256-tyOgXlGAmnCIj34xMoi2vDY0Lz6MYEQrqyDF9iY/jdQ=";
+  oplint = "sha256-6vyDMFTTs3BnN/bRVsjhosDw/c9Clgh0kpLvZjepFhs=";
 }
