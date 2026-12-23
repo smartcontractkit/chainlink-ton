@@ -42,7 +42,9 @@ struct Receiver_ValidateOptions {
 /// The confirmation goes to the Router. Receivers that send nothing besides the confirmation can use
 /// `Receiver_ConfirmOpts.forwardRemainingValue()` to return all remaining value.
 struct Receiver_ConfirmOpts {
-    // Value to attach to the confirmation message, defaults to the message's `responseValue`
+    // Value to attach to the confirmation message, defaults to the message's `responseValue`.
+    // It must be at least `responseValue`, unless `sendMode` carries all the balance or all the
+    // remaining message value.
     value: coins? = null;
     // Send mode for the confirmation message; `SEND_MODE_BOUNCE_ON_ACTION_FAIL` is always added
     sendMode: uint8 = SEND_MODE_PAY_FEES_SEPARATELY;
@@ -63,6 +65,10 @@ fun Receiver_ConfirmOpts.forwardRemainingValue(): Receiver_ConfirmOpts {
 /// `Router_CCIPReceiveConfirm`. Call it before any other action, so the receiver's own work runs
 /// under the gas cap and the message keeps enough value to answer or bounce.
 ///
+/// Use `validate` + `Receiver_Confirmation.send(sentValue)` instead when the receiver sends
+/// messages besides the confirmation, so the send can verify that the confirmation still carries
+/// the response budget.
+///
 /// A rejected confirmation leaves the message in progress; the receiver can claim it later by
 /// resending Router_CCIPReceiveConfirm with the same `execId`.
 fun Receiver_CCIPReceiveV2.validateAndConfirm(self, opts: Receiver_ValidateOptions) {
@@ -70,8 +76,9 @@ fun Receiver_CCIPReceiveV2.validateAndConfirm(self, opts: Receiver_ValidateOptio
 
     val confirmation = self.validate(opts);
 
-    // 5. Enqueue CCIPReceiveConfirm to the Router
-    confirmation.send();
+    // 5. Enqueue CCIPReceiveConfirm to the Router. Nothing else is sent, so nothing reduces
+    // the value the confirmation will carry.
+    confirmation.send(0);
 }
 
 /// Forward fee of a `RichBounce` of `self.body`, with the body inlined like the bounce phase.
@@ -110,9 +117,10 @@ fun buildConfirmationAndCalculateRequiredValue(
     responseValue: coins,
     opts: Receiver_ValidateOptions,
 ): (Receiver_Confirmation, coins) {
+    val confirmationValue = opts.confirmationMsg.value ?? responseValue;
     val receiveConfirm = createMessage({
         bounce: BounceMode.RichBounce,
-        value: opts.confirmationMsg.value ?? responseValue,
+        value: confirmationValue,
         dest: opts.inMsg.senderAddress,
         body: Router_CCIPReceiveConfirm {
             queryId,
@@ -120,6 +128,10 @@ fun buildConfirmationAndCalculateRequiredValue(
         }
     });
     val sendMode = opts.confirmationMsg.sendMode | SEND_MODE_BOUNCE_ON_ACTION_FAIL;
+
+    // The response budget has to be attached explicitly, unless a carry-all mode provides it.
+    val carriesAll = (sendMode & (SEND_MODE_CARRY_ALL_BALANCE | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE)) != 0;
+    assert (carriesAll || confirmationValue >= responseValue) throw (Receiver_Error.LowValue);
 
     // Pass the real mode so the estimate uses the value the send will attach (+64 adds the
     // incoming value, +128 the balance). The fee only moves if that wider value overflows the
@@ -129,7 +141,15 @@ fun buildConfirmationAndCalculateRequiredValue(
     val requiredValue =
         opts.minAcceptanceValue + max(bouncedMsgFwdFee, confirmationFwdFee) + responseValue;
 
-    return (Receiver_Confirmation { message: receiveConfirm, sendMode }, requiredValue);
+    return (
+        Receiver_Confirmation {
+            message: receiveConfirm,
+            sendMode,
+            responseValue,
+            inboundValue: opts.inMsg.valueCoins,
+        },
+        requiredValue
+    );
 }
 
 fun Receiver_CCIPReceiveV2.validate(self, opts: Receiver_ValidateOptions): Receiver_Confirmation  {
@@ -158,12 +178,46 @@ fun Receiver_CCIPReceiveV2.validate(self, opts: Receiver_ValidateOptions): Recei
     return confirmation;
 }
 
+/// Gas units still to be consumed after the confirmation check: `SENDRAWMSG`, the return from
+/// `send`, and the end of the compute phase. It upper-bounds the part of the gas fee that is not
+/// known yet when the check runs (gas is settled at the end of the compute phase).
+const CONFIRMATION_CHECK_GAS_RESERVE = 3000
+
 struct Receiver_Confirmation {
     message: OutMessage;
     sendMode: int;
+    // Minimum value the confirmation must carry; set from the inbound message
+    responseValue: coins;
+    // Value credited by the inbound message, used by the carry-all-remaining-value mode
+    inboundValue: coins;
 }
 
-fun Receiver_Confirmation.send(self) {
+/// Sends the confirmation after checking that a carry-all mode leaves at least `responseValue`
+/// for it (before the message's own forwarding fee, which `requiredValue` already accounts for).
+///
+/// `sentValue` is the total amount that the action phase subtracts from the balance before this
+/// message: attached values plus separately paid forwarding fees of the messages already sent,
+/// and any amount already reserved on the balance. Pass 0 when the confirmation is the only
+/// action. The check runs in the compute phase, so a failure bounces with the inbound value
+/// instead of letting the receiver answer with an under-funded confirmation.
+///
+/// `SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE` is verified against the inbound value, so it must
+/// not follow a message that already consumed the remaining message value (any carry-all send).
+fun Receiver_Confirmation.send(self, sentValue: coins) {
+    val workchain = contract.getAddress().getWorkchain();
+    // `getOriginalBalance()` is the balance at the start of the compute phase: it already includes
+    // the inbound value, and is not reduced by the gas fees consumed so far (gas is settled at the
+    // end of the compute phase). Subtract both to get what the confirmation will carry.
+    val gasFee = calculateGasFee(
+        workchain,
+        getGasConsumedAtTheMoment() + CONFIRMATION_CHECK_GAS_RESERVE,
+    );
+    if ((self.sendMode & SEND_MODE_CARRY_ALL_BALANCE) != 0) {
+        assert (contract.getOriginalBalance() - gasFee - sentValue >= self.responseValue) throw (Receiver_Error.LowValue);
+    } else if ((self.sendMode & SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE) != 0) {
+        // This mode carries the inbound message value, not the contract balance.
+        assert (self.inboundValue - gasFee >= self.responseValue) throw (Receiver_Error.LowValue);
+    }
     self.message.send(self.sendMode);
 }
 

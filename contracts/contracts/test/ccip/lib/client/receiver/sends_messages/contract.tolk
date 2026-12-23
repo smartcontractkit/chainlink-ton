@@ -46,15 +46,19 @@ fun onInternalMessage(in: InMessage) {
     });
 
     // 2. Simulate business logic that involves sending some message
-    businessLogicAndSendMsg(st);
+    // Receivers with differed send must track the total value sent out before sending the confirmation, so that the confirmation can verify it still carries the required response budget.
+    val sentValue = businessLogicAndSendMsg(st);
 
     // 3. Confirmation is prepared to be sent with SEND_MODE_CARRY_ALL_BALANCE, so we need to call reserveGramsOnBalance
+    val reservedValue = contract.getOriginalBalance() - in.valueCoins;
     reserveGramsOnBalance(0, RESERVE_MODE_INCREASE_BY_ORIGINAL_BALANCE | RESERVE_MODE_BOUNCE_ON_ACTION_FAIL);
-    // 4. Send confirmation message
-    confirmation.send();
+    // 4. Send confirmation message. `sentValue` and `reservedValue` are the amounts the action
+    // phase subtracts from the balance before the confirmation, so `send` can verify that the
+    // confirmation still carries the response budget.
+    confirmation.send(sentValue + reservedValue);
 }
 
-fun businessLogicAndSendMsg(st: Storage) {
+fun businessLogicAndSendMsg(st: Storage): coins {
     val outMessage = createMessage(CreateMessageOptions {
         bounce: BounceMode.NoBounce,
         value: st.outMsgValue,
@@ -63,7 +67,11 @@ fun businessLogicAndSendMsg(st: Storage) {
         body: beginCell().storeInt(0, 256).storeInt(0, 256).storeInt(0, 256).storeInt(0, 255).endCell(),
     });
     // All other messages should be sent with SEND_MODE_BOUNCE_ON_ACTION_FAIL. Otherwise, if the action fails, the confirmation can be lost without bouncing.
-    outMessage.send(SEND_MODE_PAY_FEES_SEPARATELY | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
+    val sendMode = SEND_MODE_PAY_FEES_SEPARATELY | SEND_MODE_BOUNCE_ON_ACTION_FAIL;
+    // Total debit: attached value + forwarding fee paid separately.
+    val cost = st.outMsgValue + outMessage.estimateFeeWithoutSending(sendMode);
+    outMessage.send(sendMode);
+    return cost;
 }
 
 const ExampleReceiver_OutgoingValue_FACILITY_NAME = "link.chain.ton.ccip.test.Receiver.OutgoingValue.";
