@@ -220,14 +220,14 @@ fun validateAndPrepareConfirmWithSpec<TSpec>(
     );
     assert (opts.inMsg.valueCoins >= requiredValue) throw (Receiver_Error.LowValue);
 
-    // 3. Cap gas at what the message can pay with `responseValue` set aside: if the compute phase
-    // burns the whole limit, the TX reverts with exitCode -14 and the remaining value pays the
-    // bounce's forward fee.
+    // 3. Cap gas at what the message can pay with `requiredValue` set aside. It includes the
+    // forward fee of the bounce: if the compute phase burns the whole limit, the TX fails with
+    // exitCode -14 and the bounce still delivers `responseValue` to the Router.
     // calculateGasFee would return the flat price, i.e. the price of `flat_gas_limit` gas units
     // instead of the price of one gas unit
     val gasPrice = calculateGasFeeWithoutFlatPrice(contract.getAddress().getWorkchain(), 1);
-    // floor division, so the limit never buys more gas than `valueCoins - responseValue`
-    val gasLimit = (opts.inMsg.valueCoins - ccipReceive.responseValue) / gasPrice;
+    // floor division, so the limit never buys more gas than `valueCoins - requiredValue`
+    val gasLimit = (opts.inMsg.valueCoins - requiredValue) / gasPrice;
     setGasLimit(gasLimit);
 
     return confirmation;
