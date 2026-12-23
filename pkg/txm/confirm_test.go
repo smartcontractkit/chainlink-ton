@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"github.com/xssnick/tonutils-go/tlb"
+	"github.com/xssnick/tonutils-go/tvm/cell"
 
 	"github.com/smartcontractkit/chainlink-common/pkg/config"
 	"github.com/smartcontractkit/chainlink-common/pkg/logger"
@@ -65,4 +67,105 @@ func TestCheckUnconfirmed_FinalizesOnlyCompleteTraces(t *testing.T) {
 	requireStatus(tracetracking.Finalized)
 	_, succeeded, _, _, _ := store.GetTxState(root.LamportTime)
 	require.True(t, succeeded)
+}
+
+func TestCheckUnconfirmed_WalletSkippedSendFails(t *testing.T) {
+	wallet, contract := tracetest.Addr(1), tracetest.Addr(2)
+	skipAction := func(tx tracetest.Tx) {
+		d := tx.Description.(tlb.TransactionDescriptionOrdinary)
+		d.ActionPhase = &tlb.ActionPhase{Success: true, SkippedActions: 1}
+		tx.Description = d
+	}
+
+	for _, tc := range []struct {
+		name string
+		// trace records the wallet transaction processing the broadcast and returns it
+		trace func(chain *tracetest.Chain) tracetest.Tx
+		// edit is applied to the wallet transaction once mapped
+		edit      func(m *tracetracking.ReceivedMessage)
+		stateInit bool
+		succeeded bool
+	}{
+		{
+			name: "send succeeded",
+			trace: func(chain *tracetest.Chain) tracetest.Tx {
+				root := chain.Receive(chain.Send(contract, wallet, tracetest.Body(1)), tracetest.Out{Dst: contract, Body: tracetest.Body(2)})
+				chain.Receive(root.Out[0])
+				return root
+			},
+			succeeded: true,
+		},
+		{
+			name: "skipped action",
+			trace: func(chain *tracetest.Chain) tracetest.Tx {
+				root := chain.Receive(chain.Send(contract, wallet, tracetest.Body(1)))
+				skipAction(root)
+				return root
+			},
+		},
+		{
+			name: "no message sent",
+			trace: func(chain *tracetest.Chain) tracetest.Tx {
+				root := chain.Receive(chain.Send(contract, wallet, tracetest.Body(1)), tracetest.Out{Dst: contract, Body: tracetest.Body(2)})
+				chain.Receive(root.Out[0])
+				return root
+			},
+			edit: func(m *tracetracking.ReceivedMessage) { m.OutgoingInternalSentMessages = nil },
+		},
+		{
+			name: "dispatch skipped action",
+			trace: func(chain *tracetest.Chain) tracetest.Tx {
+				root := chain.Receive(chain.Send(contract, wallet, tracetest.Body(1)), tracetest.Out{Dst: wallet, Body: tracetest.Body(2)})
+				skipAction(chain.Receive(root.Out[0]))
+				return root
+			},
+			edit:      func(m *tracetracking.ReceivedMessage) { m.ExternalMsg = &tlb.ExternalMessageIn{DstAddr: wallet} },
+			stateInit: true,
+		},
+		{
+			name: "transfer to the wallet itself",
+			trace: func(chain *tracetest.Chain) tracetest.Tx {
+				root := chain.Receive(chain.Send(contract, wallet, tracetest.Body(1)), tracetest.Out{Dst: wallet, Body: tracetest.Body(2)})
+				chain.Receive(root.Out[0])
+				return root
+			},
+			edit:      func(m *tracetracking.ReceivedMessage) { m.ExternalMsg = &tlb.ExternalMessageIn{DstAddr: wallet} },
+			succeeded: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			chain := tracetest.NewChain(t)
+			rootTx := tc.trace(chain)
+			root, err := tracetracking.MapToReceivedMessage(rootTx.Transaction)
+			require.NoError(t, err)
+			if tc.edit != nil {
+				tc.edit(&root)
+			}
+
+			cfg := DefaultConfigSet
+			cfg.EnableTraceLogging = new(false)
+			txm, err := New(logger.Test(t), "test", nil, func(context.Context) (tracetracking.SignedAPIClient, error) {
+				return tracetracking.SignedAPIClient{Client: chain}, nil
+			}, cfg)
+			require.NoError(t, err)
+
+			store := txm.accountStore.GetTxStore(wallet.String())
+			expiration := time.Now().Add(time.Hour)
+			tx := &Tx{Expiration: expiration, ReceivedMessage: root}
+			if tc.stateInit {
+				tx.StateInit = cell.BeginCell().EndCell()
+			}
+			require.NoError(t, store.AddUnconfirmed(root.LamportTime, uint64(expiration.UnixMilli()), tx))
+
+			txm.checkUnconfirmed(t.Context())
+
+			status, succeeded, exitCode, _, found := store.GetTxState(root.LamportTime)
+			require.True(t, found)
+			require.Equal(t, tracetracking.Finalized, status)
+			require.Equal(t, tc.succeeded, succeeded)
+			if !tc.succeeded {
+				require.Equal(t, exitCodeActionSkipped, exitCode)
+			}
+		})
+	}
 }

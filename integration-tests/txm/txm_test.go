@@ -8,7 +8,6 @@ import (
 	"time"
 
 	chainsel "github.com/smartcontractkit/chain-selectors"
-	"go.uber.org/zap/zapcore"
 
 	commonconfig "github.com/smartcontractkit/chainlink-common/pkg/config"
 	"github.com/smartcontractkit/chainlink-common/pkg/logger"
@@ -172,29 +171,15 @@ func TestTxmLocal(t *testing.T) {
 				counterAddr := deployCounterContract(t, setup.setupClient.Wallet, initialValue)
 
 				unblockSend := make(chan struct{})
-				step := func() { unblockSend <- struct{}{} }
 				// Assert that SendWaitTransaction is called only once, which means Txm is not retrying the transaction after the first failure
 				setup.txmTestingClient.On("SendExternalMessageWaitTransaction", mock.Anything, mock.Anything, mock.Anything).
 					Run(func(args mock.Arguments) {
 						ext := args.Get(1).(*tlb.ExternalMessage)
 						t.Logf("Mock SendWaitTransaction called with dstAddr: %s", ext.DstAddr.String())
 						<-unblockSend
-					}).Twice() // drain tx + tx expected to fail
+					}).Once()
 
-				// Enqueue tx that will drain the transmitter's balance
-				{
-					err := tonTxm.Enqueue(txm.Request{
-						Mode:            wallet.IgnoreErrors | wallet.CarryAllRemainingBalance,
-						FromWallet:      setup.setupClient.Wallet,
-						ContractAddress: *tvm.ZeroAddress,
-						Amount:          tlb.MustFromTON("0.1"),
-						Bounce:          false,
-						Body:            tvm.EmptyCell,
-					})
-					require.NoError(t, err)
-				}
-
-				// Enqueue valid tx which should now fail due to insufficient funds
+				// Enqueue valid tx, which fails once the balance is drained before its broadcast
 				{
 					incrementBody, incErr := tlb.ToCell(counter.IncreaseCount{QueryID: 1})
 					require.NoError(t, incErr)
@@ -211,19 +196,23 @@ func TestTxmLocal(t *testing.T) {
 				}
 
 				{
-					// TMP sleep 3 seconds
-					time.Sleep(3 * time.Second)
-					tbb := balance.MustGet(t, setup.setupClient.Client, setup.setupClient.Wallet.WalletAddress())
-					require.Falsef(t, tbb.IsZero(), "Transmitter balance should not be zero before any tx, but it is %s", tbb.String())
-
-					// Drain balance
-					step()
-					waitForStableInflightCount(lggr, tonTxm, 10*time.Second)
-					tb := balance.MustGet(t, setup.setupClient.Client, setup.setupClient.Wallet.WalletAddress())
-					require.Truef(t, tb.IsZero(), "Transmitter balance should be zero after depletion, but it is %s", tb.String())
+					// Drain the balance outside the TXM, whose Enqueue would reject the tx above after a drain it knows of
+					_, _, err := setup.setupClient.Wallet.SendWaitTransaction(t.Context(), &wallet.Message{
+						Mode: wallet.IgnoreErrors | wallet.CarryAllRemainingBalance,
+						InternalMessage: &tlb.InternalMessage{
+							IHRDisabled: true,
+							DstAddr:     tvm.ZeroAddress,
+							Amount:      tlb.MustFromTON("0.1"),
+							Body:        tvm.EmptyCell,
+						},
+					})
+					require.NoError(t, err)
+					require.Eventually(t, func() bool {
+						return balance.MustGet(t, setup.setupClient.Client, setup.setupClient.Wallet.WalletAddress()).IsZero()
+					}, 30*time.Second, time.Second, "Transmitter balance should be zero after depletion")
 
 					// Unblock SendWaitTransaction for the tx with zero balance and wait for it to process, which should result in an error and not be retried
-					step()
+					unblockSend <- struct{}{}
 					waitForStableInflightCount(lggr, tonTxm, 10*time.Second)
 
 					currentValue, err := tvm.CallGetterLatest(t.Context(), setup.setupClient.Client, counterAddr, counter.GetValue)
@@ -234,23 +223,19 @@ func TestTxmLocal(t *testing.T) {
 			}}, {
 			name: "InsufficientBalance",
 			test: func(t *testing.T, setup TestSetup) {
-				// txm should log that wallet didn't output any message
-				lggr, logs := test_logger.NewObserved()
+				lggr := test_logger.New()
 				tonTxm := setup.startTXM(lggr)
 				t.Cleanup(func() { require.NoError(t, tonTxm.Close(), "Fail to close TXM") })
 
-				// Deploy counter contract
 				const initialValue uint32 = 0
 				counterAddr := deployCounterContract(t, setup.setupClient.Wallet, initialValue)
 
 				unblockSend := make(chan struct{})
-				step := func() { unblockSend <- struct{}{} }
-
 				setup.txmTestingClient.On("SendExternalMessageWaitTransaction", mock.Anything, mock.Anything, mock.Anything).Run(func(args mock.Arguments) {
 					ext := args.Get(1).(*tlb.ExternalMessage)
 					t.Logf("Mock SendWaitTransaction called with dstAddr: %s", ext.DstAddr.String())
 					<-unblockSend
-				}).Twice()
+				}).Once()
 
 				// Enqueue tx that will drain most of the transmitter's balance, leaving insufficient for the next tx
 				{
@@ -268,7 +253,7 @@ func TestTxmLocal(t *testing.T) {
 					require.NoError(t, err)
 				}
 
-				// Enqueue tx which should be rejected by Enqueue due to insufficient funds
+				// The balance covers this tx only if the queued drain tx is ignored, so Enqueue rejects it.
 				{
 					incrementBody, incErr := tlb.ToCell(counter.IncreaseCount{QueryID: 1})
 					require.NoError(t, incErr)
@@ -281,21 +266,16 @@ func TestTxmLocal(t *testing.T) {
 						Bounce:          true,
 						Body:            incrementBody,
 					})
-					require.NoError(t, err)
+					require.ErrorContains(t, err, "reserved by queued transactions")
 				}
 				{
-					step()
-					step()
+					unblockSend <- struct{}{}
 					waitForStableInflightCount(lggr, tonTxm, 10*time.Second)
 
 					currentValue, err := tvm.CallGetterLatest(t.Context(), setup.setupClient.Client, counterAddr, counter.GetValue)
 					require.NoError(t, err)
 					require.Equal(t, initialValue, currentValue, "Counter should remain unchanged after tx with insufficient funds")
 					setup.txmTestingClient.AssertExpectations(t)
-
-					// TODO[TEST]: [NONEVM-4956] TXM should enabling getting TX results with error. Testing logs is not reliable.
-					entries := logs.FilterMessage("transaction did not produce any outgoing messages, this may indicate that the value of the enqueued message was higher than the balance of the account").FilterLevelExact(zapcore.ErrorLevel)
-					require.GreaterOrEqual(t, entries.Len(), 1, "expected TXM to log error")
 				}
 			}}, {
 			name: "ExpiredTransaction",

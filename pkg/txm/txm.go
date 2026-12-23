@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math/big"
 	"sync"
 	"time"
 
@@ -60,6 +61,7 @@ type Txm struct {
 	messageClockSkew time.Duration
 	broadcastChan    chan *Tx
 	accountStore     *AccountStore
+	reservations     *balanceReservations
 	starter          services.StateMachine
 	done             sync.WaitGroup
 	stop             services.StopChan
@@ -105,6 +107,7 @@ func New(
 		messageClockSkew: broadcastClockSkew,
 		broadcastChan:    make(chan *Tx, config.BroadcastChanSize),
 		accountStore:     NewAccountStore(),
+		reservations:     newBalanceReservations(config.TxExpiration.Duration()),
 		stop:             make(chan struct{}),
 	}
 	for _, opt := range opts {
@@ -192,6 +195,8 @@ func (t *Txm) Enqueue(request Request) error {
 	ctx, cancel := context.WithTimeout(context.TODO(), time.Second*10)
 	defer cancel()
 
+	var account *tlb.Account
+	var maxAmount *big.Int
 	{
 		client, err := t.clientProvider(context.TODO())
 		if err != nil {
@@ -210,18 +215,19 @@ func (t *Txm) Enqueue(request Request) error {
 		if !transmitterAccount.IsActive || transmitterAccount.State == nil {
 			return fmt.Errorf("failed to get account status: account.IsActive: %v, account.State == nil: %v", transmitterAccount.IsActive, transmitterAccount.State == nil)
 		}
-		maxAmount, err := request.Amount.Add(*walletGas(request))
+		withGas, err := request.Amount.Add(*walletGas(request))
 		if err != nil {
 			return fmt.Errorf("failed to add wallet gas: %w", err)
 		}
-
-		if transmitterAccount.State.Balance.Nano().Cmp(maxAmount.Nano()) == -1 {
-			return fmt.Errorf("insufficient balance for transmission: have %s, need %s", transmitterAccount.State.Balance, maxAmount)
-		}
+		account, maxAmount = transmitterAccount, withGas.Nano()
 	}
 
 	tx, err := newTx(request, time.Now(), t.config.TxExpiration.Duration())
 	if err != nil {
+		return err
+	}
+	carryAll := request.Mode&wallet.CarryAllRemainingBalance != 0
+	if err := t.reservations.reserve(tx, account.State.Balance.Nano(), account.LastTxLT, maxAmount, carryAll, time.Now()); err != nil {
 		return err
 	}
 
@@ -235,7 +241,10 @@ func (t *Txm) Enqueue(request Request) error {
 		}
 	})
 	if !started {
-		return errors.New("txm stopped, could not enqueue transaction")
+		enqueueErr = errors.New("txm stopped, could not enqueue transaction")
+	}
+	if enqueueErr != nil {
+		t.reservations.release(tx)
 	}
 	return enqueueErr
 }
@@ -252,48 +261,55 @@ func (t *Txm) broadcastLoop() {
 	for {
 		select {
 		case tx := <-t.broadcastChan:
-			t.logger.Debugw("broadcasting transaction", "to", tx.To.String(), "amount", tx.Amount.Nano().String())
-
-			msg, err := newWalletMessage(tx)
-			if err != nil {
-				t.logger.Errorw("failed to build wallet message", "err", err, "to", tx.To.String())
-				continue
-			}
-
-			// 3. Sign and send
-			txID := "none"
-			if tx.ID != nil {
-				txID = *tx.ID
-			}
-			bodyBOC := "none"
-			if tx.Body != nil {
-				bodyBOC = hex.EncodeToString(tx.Body.ToBOC())
-			}
-			t.logger.Debugw("attempting to broadcast transaction",
-				"txID", txID,
-				"from", tx.From.String(),
-				"to", tx.To.String(),
-				"amount", tx.Amount.Nano().String(),
-				"mode", tx.Mode,
-				"bodyBOC", bodyBOC,
-				"bounceable", tx.Bounceable)
-			err = t.broadcastWithRetry(ctx, tx, msg, txID)
-			if err != nil {
-				logMsg := "failed to broadcast transaction"
-				if errors.Is(err, errOutcomeUnknown) {
-					logMsg = "broadcast outcome unknown, the transaction is not tracked"
-				}
-				t.logger.Errorw(logMsg,
-					"txID", txID,
-					"err", err,
-					"to", tx.To.String(),
-					"from", tx.From.String())
-				continue
-			}
+			t.broadcastTx(ctx, tx)
 		case <-t.stop:
 			t.logger.Debugw("broadcastLoop: stopped")
 			return
 		}
+	}
+}
+
+// broadcastTx signs and sends tx, then tracks it as unconfirmed.
+func (t *Txm) broadcastTx(ctx context.Context, tx *Tx) {
+	var err error
+	defer func() { t.reservations.broadcastEnded(tx, errors.Is(err, errOutcomeUnknown), time.Now()) }()
+
+	t.logger.Debugw("broadcasting transaction", "to", tx.To.String(), "amount", tx.Amount.Nano().String())
+
+	msg, err := newWalletMessage(tx)
+	if err != nil {
+		t.logger.Errorw("failed to build wallet message", "err", err, "to", tx.To.String())
+		return
+	}
+
+	// 3. Sign and send
+	txID := "none"
+	if tx.ID != nil {
+		txID = *tx.ID
+	}
+	bodyBOC := "none"
+	if tx.Body != nil {
+		bodyBOC = hex.EncodeToString(tx.Body.ToBOC())
+	}
+	t.logger.Debugw("attempting to broadcast transaction",
+		"txID", txID,
+		"from", tx.From.String(),
+		"to", tx.To.String(),
+		"amount", tx.Amount.Nano().String(),
+		"mode", tx.Mode,
+		"bodyBOC", bodyBOC,
+		"bounceable", tx.Bounceable)
+	err = t.broadcastWithRetry(ctx, tx, msg, txID)
+	if err != nil {
+		logMsg := "failed to broadcast transaction"
+		if errors.Is(err, errOutcomeUnknown) {
+			logMsg = "broadcast outcome unknown, the transaction is not tracked"
+		}
+		t.logger.Errorw(logMsg,
+			"txID", txID,
+			"err", err,
+			"to", tx.To.String(),
+			"from", tx.From.String())
 	}
 }
 
@@ -348,6 +364,7 @@ func (t *Txm) broadcastWithRetry(ctx context.Context, tx *Tx, msg *wallet.Messag
 	if err != nil {
 		return err
 	}
+	t.reservations.processed(tx, receivedMessage.LamportTime)
 	t.onBroadcastSucceeded(tx, receivedMessage, txID)
 
 	// Record broadcast time and save to unconfirmed store.
@@ -508,6 +525,10 @@ func (t *Txm) checkUnconfirmed(ctx context.Context) {
 				t.logger.Errorw("failed to get trace outcome", "LT", unconfirmedTx.LT, "error", err)
 				continue
 			}
+			if result == tracetracking.ResultSuccess && walletSendSkipped(&receivedMessage, tx.StateInit != nil) {
+				t.logger.Errorw("the wallet transaction sent no message, marking the transaction as failed", "LT", unconfirmedTx.LT)
+				result, exitCode = tracetracking.ResultActionFailed, exitCodeActionSkipped
+			}
 			traceSucceeded := result == tracetracking.ResultSuccess
 
 			if err := txStore.MarkFinalized(unconfirmedTx.LT, traceSucceeded, exitCode); err != nil {
@@ -533,6 +554,37 @@ func (t *Txm) checkUnconfirmed(ctx context.Context) {
 		totalPending += len(unconfirmedTxs)
 	}
 	t.metrics.SetPendingTxs(ctx, totalPending)
+}
+
+// exitCodeActionSkipped marks a transaction whose wallet skipped its send. Like the
+// ExitCodeComputeSkipReason* codes, it is not a real exit code: a skipped action records none.
+const exitCodeActionSkipped tvm.ExitCode = -5
+
+// walletSendSkipped reports whether the wallet failed to send the message of the transaction that
+// root, the wallet's transaction, processed. The wallet sends with IgnoreErrors, so a send it can't
+// pay for is skipped and its transaction still succeeds. A message with a StateInit is dispatched:
+// HighloadV3 sends it from a second transaction, handling a message the wallet sends to itself,
+// which is checked too.
+func walletSendSkipped(root *tracetracking.ReceivedMessage, dispatched bool) bool {
+	if sendSkipped(root) {
+		return true
+	}
+	if !dispatched || root.ExternalMsg == nil {
+		return false
+	}
+	for _, m := range root.OutgoingInternalReceivedMessages {
+		if m.InternalMsg != nil && m.InternalMsg.DstAddr.Equals(root.ExternalMsg.DstAddr) && sendSkipped(m) {
+			return true
+		}
+	}
+	return false
+}
+
+func sendSkipped(m *tracetracking.ReceivedMessage) bool {
+	if m.Description != nil && m.Description.ActionPhase != nil && m.Description.ActionPhase.SkippedActions > 0 {
+		return true
+	}
+	return len(m.OutgoingInternalSentMessages)+len(m.OutgoingInternalReceivedMessages)+len(m.OutgoingInternalSkippedMessages) == 0
 }
 
 // Periodically cleans up finalized and expired transactions from the TxStore.
