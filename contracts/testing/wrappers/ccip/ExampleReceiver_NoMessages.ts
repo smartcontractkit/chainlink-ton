@@ -47,6 +47,23 @@ function loadCellRef<T>(s: c.Slice, loadFn_T: LoadCallback<T>): T {
     return loadFn_T(s_ref);
 }
 
+function dictToMap<K extends c.DictionaryKeyTypes, V>(d: c.Dictionary<K, V>): Map<K, V> {
+    const map = new Map<K, V>();
+    for (const [k, v] of d) {
+        map.set(k, v);
+    }
+    return map;
+}
+
+function mapToDict<K extends c.DictionaryKeyTypes, V>(m: Map<K, V>, keySerializer: c.DictionaryKey<K>, valueSerializer: c.DictionaryValue<V>): c.Dictionary<K, V> {
+    const d = c.Dictionary.empty<K, V>(keySerializer, valueSerializer);
+    for (const [k, v] of m) {
+        d.set(k, v);
+    }
+    return d;
+}
+
+
 function storeTolkNullable<T>(v: T | null, b: c.Builder, storeFn_T: StoreCallback<T>): void {
     if (v === null) {
         b.storeUint(0, 1);
@@ -83,6 +100,19 @@ function loadArrayOf<T>(s: c.Slice, loadFn_T: LoadCallback<T>): array<T> {
         throw new Error(`mismatch array binary data: expected ${len} elements, got ${outArr.length}`);
     }
     return outArr;
+}
+
+function createDictionaryValue<V>(loadFn_V: LoadCallback<V>, storeFn_V: StoreCallback<V>): c.DictionaryValue<V> {
+    return {
+        serialize(self: V, b: c.Builder) {
+            storeFn_V(self, b);
+        },
+        parse(s: c.Slice): V {
+            const value = loadFn_V(s);
+            s.endParse();
+            return value;
+        }
+    }
 }
 
 // ————————————————————————————————————————————
@@ -189,12 +219,185 @@ function invokeCustomUnpackFromSlice<T>(typeName: string, s: c.Slice): T {
 
 type coins = bigint
 
+type int32 = bigint
+
 type uint8 = bigint
 type uint16 = bigint
 type uint32 = bigint
 type uint64 = bigint
 type uint192 = bigint
 type uint256 = bigint
+
+type varuint32 = bigint
+
+/**
+ > type ExtraCurrenciesMap = map<int32, varuint32>
+ */
+export type ExtraCurrenciesMap = Map<int32, varuint32>
+
+export const ExtraCurrenciesMap = {
+    fromSlice(s: c.Slice): ExtraCurrenciesMap {
+        return dictToMap(c.Dictionary.load<int32, varuint32>(c.Dictionary.Keys.BigInt(32), createDictionaryValue<varuint32>(
+                    (s) => s.loadVarUintBig(5),
+                    (v,b) => b.storeVarUint(v, 5)
+                ), s));
+    },
+    store(self: ExtraCurrenciesMap, b: c.Builder): void {
+        b.storeDict<int32, varuint32>(mapToDict(self, c.Dictionary.Keys.BigInt(32), createDictionaryValue<varuint32>(
+                        (s) => s.loadVarUintBig(5),
+                        (v,b) => b.storeVarUint(v, 5)
+                    )), c.Dictionary.Keys.BigInt(32), createDictionaryValue<varuint32>(
+            (s) => s.loadVarUintBig(5),
+            (v,b) => b.storeVarUint(v, 5)
+        ));
+    },
+    toCell(self: ExtraCurrenciesMap): c.Cell {
+        return makeCellFrom<ExtraCurrenciesMap>(self, ExtraCurrenciesMap.store);
+    }
+}
+
+/**
+ > struct (0xfffffffe) RichBounceBody {
+ >     originalBody: cell
+ >     originalInfo: Cell<RichBounceOriginalMsgInfo>
+ >     bouncedByPhase: uint8
+ >     exitCode: int32
+ >     computePhase: RichBounceComputePhaseInfo?
+ > }
+ */
+export interface RichBounceBody {
+    readonly $: 'RichBounceBody'
+    originalBody: c.Cell
+    originalInfo: RichBounceOriginalMsgInfo
+    bouncedByPhase: uint8
+    exitCode: int32
+    computePhase: RichBounceComputePhaseInfo | null
+}
+
+export const RichBounceBody = {
+    PREFIX: 0xfffffffe,
+
+    create(args: {
+        originalBody: c.Cell
+        originalInfo: RichBounceOriginalMsgInfo
+        bouncedByPhase: uint8
+        exitCode: int32
+        computePhase: RichBounceComputePhaseInfo | null
+    }): RichBounceBody {
+        return {
+            $: 'RichBounceBody',
+            ...args
+        }
+    },
+    fromSlice(s: c.Slice): RichBounceBody {
+        loadAndCheckPrefix32(s, 0xfffffffe, 'RichBounceBody');
+        return {
+            $: 'RichBounceBody',
+            originalBody: s.loadRef(),
+            originalInfo: loadCellRef<RichBounceOriginalMsgInfo>(s, RichBounceOriginalMsgInfo.fromSlice),
+            bouncedByPhase: s.loadUintBig(8),
+            exitCode: s.loadIntBig(32),
+            computePhase: s.loadBoolean() ? RichBounceComputePhaseInfo.fromSlice(s) : null,
+        }
+    },
+    store(self: RichBounceBody, b: c.Builder): void {
+        b.storeUint(0xfffffffe, 32);
+        b.storeRef(self.originalBody);
+        storeCellRef<RichBounceOriginalMsgInfo>(self.originalInfo, b, RichBounceOriginalMsgInfo.store);
+        b.storeUint(self.bouncedByPhase, 8);
+        b.storeInt(self.exitCode, 32);
+        storeTolkNullable<RichBounceComputePhaseInfo>(self.computePhase, b, RichBounceComputePhaseInfo.store);
+    },
+    toCell(self: RichBounceBody): c.Cell {
+        return makeCellFrom<RichBounceBody>(self, RichBounceBody.store);
+    }
+}
+
+/**
+ > struct RichBounceComputePhaseInfo {
+ >     gasUsed: uint32
+ >     vmSteps: uint32
+ > }
+ */
+export interface RichBounceComputePhaseInfo {
+    readonly $: 'RichBounceComputePhaseInfo'
+    gasUsed: uint32
+    vmSteps: uint32
+}
+
+export const RichBounceComputePhaseInfo = {
+    create(args: {
+        gasUsed: uint32
+        vmSteps: uint32
+    }): RichBounceComputePhaseInfo {
+        return {
+            $: 'RichBounceComputePhaseInfo',
+            ...args
+        }
+    },
+    fromSlice(s: c.Slice): RichBounceComputePhaseInfo {
+        return {
+            $: 'RichBounceComputePhaseInfo',
+            gasUsed: s.loadUintBig(32),
+            vmSteps: s.loadUintBig(32),
+        }
+    },
+    store(self: RichBounceComputePhaseInfo, b: c.Builder): void {
+        b.storeUint(self.gasUsed, 32);
+        b.storeUint(self.vmSteps, 32);
+    },
+    toCell(self: RichBounceComputePhaseInfo): c.Cell {
+        return makeCellFrom<RichBounceComputePhaseInfo>(self, RichBounceComputePhaseInfo.store);
+    }
+}
+
+/**
+ > struct RichBounceOriginalMsgInfo {
+ >     valueCoins: coins
+ >     valueExtra: ExtraCurrenciesMap
+ >     createdLt: uint64
+ >     createdAt: uint32
+ > }
+ */
+export interface RichBounceOriginalMsgInfo {
+    readonly $: 'RichBounceOriginalMsgInfo'
+    valueCoins: coins
+    valueExtra: ExtraCurrenciesMap
+    createdLt: uint64
+    createdAt: uint32
+}
+
+export const RichBounceOriginalMsgInfo = {
+    create(args: {
+        valueCoins: coins
+        valueExtra: ExtraCurrenciesMap
+        createdLt: uint64
+        createdAt: uint32
+    }): RichBounceOriginalMsgInfo {
+        return {
+            $: 'RichBounceOriginalMsgInfo',
+            ...args
+        }
+    },
+    fromSlice(s: c.Slice): RichBounceOriginalMsgInfo {
+        return {
+            $: 'RichBounceOriginalMsgInfo',
+            valueCoins: s.loadCoins(),
+            valueExtra: ExtraCurrenciesMap.fromSlice(s),
+            createdLt: s.loadUintBig(64),
+            createdAt: s.loadUintBig(32),
+        }
+    },
+    store(self: RichBounceOriginalMsgInfo, b: c.Builder): void {
+        b.storeCoins(self.valueCoins);
+        ExtraCurrenciesMap.store(self.valueExtra, b);
+        b.storeUint(self.createdLt, 64);
+        b.storeUint(self.createdAt, 32);
+    },
+    toCell(self: RichBounceOriginalMsgInfo): c.Cell {
+        return makeCellFrom<RichBounceOriginalMsgInfo>(self, RichBounceOriginalMsgInfo.store);
+    }
+}
 
 /**
  > type SnakedCell<T> = cell
@@ -624,6 +827,7 @@ export class ExampleReceiverNoMessages implements c.Contract {
     static Errors = {
         'Receiver_Error.Unauthorized': 5400,
         'Receiver_Error.LowValue': 5401,
+        'Receiver_Error.InvalidSendMode': 5402,
     }
 
     readonly address: c.Address

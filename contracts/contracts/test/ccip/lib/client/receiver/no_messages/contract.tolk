@@ -33,7 +33,6 @@ fun onInternalMessage(in: InMessage) {
             valueExtra: in.valueExtra,
             body: in.body,
         },
-        confirmationMsg: Receiver_ConfirmOpts.forwardRemainingValue(),
     });
 
     // 2. Handle the business logic

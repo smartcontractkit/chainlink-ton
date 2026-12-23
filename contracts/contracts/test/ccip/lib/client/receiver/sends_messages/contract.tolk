@@ -33,7 +33,7 @@ fun onInternalMessage(in: InMessage) {
     val st = lazy Storage.load();
 
     // 1. Validate the incoming CCIP message and prepare the confirmation message
-    val confirmation = ccipReceive.validate(Receiver_ValidateOptions {
+    val confirmation = ccipReceive.validateAndPrepareConfirm(Receiver_ValidateOptions {
         router: st.router,
         inMsg: Receiver_InMessagePartial {
             senderAddress: in.senderAddress,
@@ -41,20 +41,16 @@ fun onInternalMessage(in: InMessage) {
             valueExtra: in.valueExtra,
             body: in.body,
         },
-        confirmationMsg: Receiver_ConfirmOpts { value: 0, sendMode: SEND_MODE_CARRY_ALL_BALANCE },
     });
 
-    // 2. Simulate business logic that involves sending some message
-    // Receivers with differed send must track the total value sent out before sending the confirmation, so that the confirmation can verify it still carries the required response budget.
+    // 2. Simulate business logic that involves sending some message.
+    // Receivers with deferred sends must track the total value sent out before sending the
+    // confirmation, so that the confirmation can verify it still carries the response budget.
     val sentValue = businessLogicAndSendMsg(st);
 
-    // 3. Confirmation is prepared to be sent with SEND_MODE_CARRY_ALL_BALANCE, so we need to call reserveGramsOnBalance
-    val reservedValue = contract.getOriginalBalance() - in.valueCoins;
-    reserveGramsOnBalance(0, RESERVE_MODE_INCREASE_BY_ORIGINAL_BALANCE | RESERVE_MODE_BOUNCE_ON_ACTION_FAIL);
-    // 4. Send confirmation message. `sentValue` and `reservedValue` are the amounts the action
-    // phase subtracts from the balance before the confirmation, so `send` can verify that the
-    // confirmation still carries the response budget.
-    confirmation.send(sentValue + reservedValue);
+    // 3. Send the confirmation. It carries whatever is left of the inbound value; the library
+    // reserves the receiver's original balance.
+    confirmation.send(sentValue);
 }
 
 fun businessLogicAndSendMsg(st: Storage): coins {
@@ -67,10 +63,9 @@ fun businessLogicAndSendMsg(st: Storage): coins {
     });
     // All other messages should be sent with SEND_MODE_BOUNCE_ON_ACTION_FAIL. Otherwise, if the action fails, the confirmation can be lost without bouncing.
     val sendMode = SEND_MODE_PAY_FEES_SEPARATELY | SEND_MODE_BOUNCE_ON_ACTION_FAIL;
-    // Total debit: attached value + forwarding fee paid separately.
-    val cost = st.outMsgValue + outMessage.estimateFeeWithoutSending(sendMode);
-    outMessage.send(sendMode);
-    return cost;
+    var sends = Receiver_OutBox.new();
+    sends.send(outMessage, st.outMsgValue, sendMode);
+    return sends.total;
 }
 
 const ExampleReceiver_OutgoingValue_FACILITY_NAME = "link.chain.ton.ccip.test.Receiver.OutgoingValue.";

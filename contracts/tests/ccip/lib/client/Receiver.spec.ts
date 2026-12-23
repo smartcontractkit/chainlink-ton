@@ -225,7 +225,7 @@ describe('Receiver library', () => {
         value: gasLimit,
         success: true,
       })
-      // `forwardRemainingValue()` sends everything left of the inbound value to the Router.
+      // `validateAndConfirm` sends everything left of the inbound value to the Router.
       expect(result.transactions).toHaveTransaction({
         from: receiver.address,
         to: router.address,
