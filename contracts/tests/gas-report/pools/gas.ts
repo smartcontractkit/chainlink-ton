@@ -23,6 +23,9 @@ import * as CrossChainAddressCodec from '../../../testing/helpers/ccip/CrossChai
 import { CctHarnessContract } from '../harness'
 import { vmGasUsed } from '../token/gas'
 import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
+import { deriveSenderAccountAddress } from '../../../testing/helpers/ccip/SenderAccount'
+import { contractCode } from '../../../testing/helpers/common/codeLoader'
+import * as depositAccount from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
 
 export type SendResult = { transactions: Array<any> }
 export type FlowKind = 'lock' | 'release'
@@ -150,7 +153,33 @@ async function lockOrBurn(
   const deployerWallet = blockchain.openContract(
     JettonWallet.createFromAddress(await handle.getWalletAddress(deployer.address)),
   )
-  const custody = await deployerWallet.sendTransfer(deployer.getSender(), {
+
+  // Custody must come from the pool's configured Router (the deployer here) via the derived
+  // sender account: the pool authenticates both the transfer initiator and the withdrawal
+  // initiator, so a plain wallet transfer only exercises the rejection path.
+  const account = deriveSenderAccountAddress({
+    router: deployer.address,
+    user: deployer.address,
+    token: handle.localToken,
+    deployableCode: await contractCode.ccip.local('Deployable'),
+  })
+  await deployerWallet.sendTransfer(deployer.getSender(), {
+    value: WALLET_SEND_BUFFER,
+    message: {
+      queryId: Number(queryId),
+      jettonAmount,
+      destination: account,
+      responseDestination: deployer.address,
+      customPayload: null,
+      forwardTonAmount: 0n,
+      forwardPayload: null,
+    },
+  })
+
+  const accountWallet = blockchain.openContract(
+    JettonWallet.createFromAddress(await handle.getWalletAddress(account)),
+  )
+  const custody = await accountWallet.sendTransfer(blockchain.sender(account), {
     // Fund the exact custody forward plus the wallet's own transfer cost. The wallet returns the
     // unused remainder to the sender.
     value: withdraw.forwardTonAmount + WALLET_SEND_BUFFER,
@@ -161,7 +190,13 @@ async function lockOrBurn(
       responseDestination: deployer.address,
       customPayload: null,
       forwardTonAmount: withdraw.forwardTonAmount,
-      forwardPayload: TokenPool_LockOrBurnForwardPayload.toCell(withdraw.forwardPayload),
+      forwardPayload: depositAccount.Jetton_ForwardPayloadWrap.toCell(
+        depositAccount.Jetton_ForwardPayloadWrap.create({
+          initiator: deployer.address, // the pool's Router
+          context: null,
+          forwardPayload: TokenPool_LockOrBurnForwardPayload.toCell(withdraw.forwardPayload),
+        }),
+      ),
     },
   })
 
@@ -421,7 +456,10 @@ export function runTokenPoolGasCalibration(fixture: TokenPoolGasFixture) {
       ])
 
       expect(totalFee * BUDGET_MARGIN).toBeLessThanOrEqual(budget.lockOrBurn.admission)
-      expect(custodyFee * BUDGET_MARGIN).toBeLessThanOrEqual(budget.lockOrBurn.safety)
+      // The custody cascade is funded by the value the pool forwards to the notification
+      // (`2S + F`), so that is the envelope it must fit inside.
+      const custodyValue = budget.lockOrBurn.safety * 2n + FINALIZATION_VALUE
+      expect(custodyFee * BUDGET_MARGIN).toBeLessThanOrEqual(custodyValue)
       expectPreservedBalances(before, await balancesOf(blockchain, handle.trackedAccounts))
       await handle.assertTokenBudget('lock', custody)
     })

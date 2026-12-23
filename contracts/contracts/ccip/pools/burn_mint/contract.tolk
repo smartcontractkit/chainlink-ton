@@ -189,7 +189,7 @@ fun onLockOrBurnTransferContinue(
         },
     };
 
-    val sendMode = SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE;
+    val sendMode = SEND_MODE_CARRY_ALL_BALANCE;
     val fwdFee = createMessage(burnOpts).estimateFeeWithoutSending(sendMode);
 
     // Check safety budget min size as reference burn/transfer plus LVL3_HIGH finalization costs.

@@ -149,7 +149,7 @@ fun onBouncedMessage(in: InMessageBounced) {
         }
         OnRamp_ExecutorRequestsWithdraw => {
             val this = CCIPSendExecutor<CCIPSendExecutor_State_TokenPool_Withdraw>.load();
-            this.onWithdrawRequestBounced(rich.exitCode, msg.withdrawRequest);
+            this.onWithdrawRequestBounced(rich.exitCode);
         }
     }
 }
@@ -453,10 +453,9 @@ fun CCIPSendExecutor<CCIPSendExecutor_State_TokenPool_LockOrBurn>.onLockOrBurnRe
 }
 
 /// OnRamp rejected the withdraw request (e.g. its action phase failed), so the withdrawal never
-/// reached the Router or the pool. Forward OnRamp's exit code, refund the reserved fee and hand
-/// the withdraw request back so the OnRamp has the pool refund its outbound rate limit.
-fun CCIPSendExecutor<CCIPSendExecutor_State_TokenPool_Withdraw>.onWithdrawRequestBounced(self, errorCode: int32, withdrawRequest: Cell<Router_WithdrawRequest>) {
-    self.exitWithError(errorCode, self.state.load().chargedFee.feeTokenAmount, withdrawRequest);
+/// reached the Router or the pool. Forward OnRamp's exit code and refund the reserved fee.
+fun CCIPSendExecutor<CCIPSendExecutor_State_TokenPool_Withdraw>.onWithdrawRequestBounced(self, errorCode: int32) {
+    self.exitWithError(errorCode, self.state.load().chargedFee.feeTokenAmount);
 }
 
 /// The token registry has no pool for the token. Refund the reserved fee.
@@ -480,7 +479,7 @@ fun CCIPSendExecutor<CCIPSendExecutor_State_TokenPool_Withdraw>.onLockOrBurnWith
     self.exitWithError(msg.errorCode, self.state.load().chargedFee.feeTokenAmount);
 }
 
-fun CCIPSendExecutor<T>.exitWithError(self, errorCode: int32, chargedFee: coins?, failedWithdraw: Cell<Router_WithdrawRequest>? = null) {
+fun CCIPSendExecutor<T>.exitWithError(self, errorCode: int32, chargedFee: coins?) {
     val newState = CCIPSendExecutor<CCIPSendExecutor_State_Finalized> {
         id: self.id,
         onrampSend: self.onrampSend,
@@ -502,7 +501,6 @@ fun CCIPSendExecutor<T>.exitWithError(self, errorCode: int32, chargedFee: coins?
             sender: self.onrampSend.metadata.sender,
             errorCode,
             refund: chargedFee.toOptCell(),
-            failedWithdraw,
         }
     });
     // SAFETY: This is an ephemeral contract. It is an *acceptor* finite-state automaton which has reached its final state. It can be safely destroyed after sending the message.

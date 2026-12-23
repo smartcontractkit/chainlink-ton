@@ -181,16 +181,6 @@ describe('Router.withdrawToTokenPool', () => {
       }),
     })
 
-  const expectPoolWithdrawFailed = (
-    result: Awaited<ReturnType<typeof router.sendRouterWithdrawToTokenPool>>,
-    tokenPool: Address,
-  ) =>
-    expect(result.transactions).toHaveTransaction({
-      from: router.address,
-      to: tokenPool,
-      op: rt.TokenPool_LockOrBurnWithdrawFailed.PREFIX,
-    })
-
   const expectExecutorFailed = (
     result: Awaited<ReturnType<typeof router.sendRouterWithdrawToTokenPool>>,
     tokenPool: Address,
@@ -309,7 +299,6 @@ describe('Router.withdrawToTokenPool', () => {
       success: true,
     })
 
-    expectPoolWithdrawFailed(result, tokenPool.address)
     expectExecutorFailed(result, tokenPool.address, 'Router_Error.SenderAccountWithdrawFailed')
   })
 
@@ -334,7 +323,6 @@ describe('Router.withdrawToTokenPool', () => {
       op: deposit.DepositAccount_WithdrawFailed.PREFIX,
       success: true,
     })
-    expectPoolWithdrawFailed(result, tokenPool.address)
     expectExecutorFailed(result, tokenPool.address, 'Router_Error.SenderAccountWithdrawFailed')
   })
 
@@ -352,36 +340,13 @@ describe('Router.withdrawToTokenPool', () => {
         tokenPool: tokenPool.address,
       }),
     })
-    expectPoolWithdrawFailed(result, tokenPool.address)
     expectExecutorFailed(result, tokenPool.address)
   })
 
-  it('settles the executor even when the pool refund notification fails', async () => {
-    // The Router rejects the refund notification (unknown opcode), so its action fails. The
-    // executor failure must still go out: settlement cannot depend on third-party pool behaviour.
-    const result = await router.sendRouterWithdrawToTokenPool(onRamp.getSender(), withdrawValue, {
-      destChainSelector,
-      executor: executor.address,
-      withdrawRequest: buildWithdrawRequest({
-        user: sender.address,
-        amount: toNano('5'),
-        tokenPool: router.address,
-      }),
-    })
-
-    expect(result.transactions).toHaveTransaction({
-      from: router.address,
-      to: router.address,
-      op: rt.TokenPool_LockOrBurnWithdrawFailed.PREFIX,
-      success: false,
-    })
-    expectExecutorFailed(result, router.address)
-  })
-
-  it('settles the executor and refunds the pool with a short failure callback', async () => {
+  it('settles the executor with a short failure callback', async () => {
     const tokenPool = await blockchain.treasury('tokenPool')
-    // No sender account: the withdraw bounces at the Router. The callback carries just enough
-    // for the refund and the executor settlement.
+    // No sender account: the withdraw bounces at the Router. A short callback still settles the
+    // executor.
     const result = await router.sendRouterWithdrawToTokenPool(onRamp.getSender(), toNano('0.03'), {
       destChainSelector,
       executor: executor.address,
@@ -391,7 +356,6 @@ describe('Router.withdrawToTokenPool', () => {
         tokenPool: tokenPool.address,
       }),
     })
-    expectPoolWithdrawFailed(result, tokenPool.address)
     expectExecutorFailed(result, tokenPool.address)
   })
 
@@ -414,7 +378,6 @@ describe('Router.withdrawToTokenPool', () => {
       to: accountAddress,
       op: deposit.DepositAccount_Withdraw.PREFIX,
     })
-    expectPoolWithdrawFailed(result, tokenPool.address)
     expectExecutorFailed(result, tokenPool.address, 'Router_Error.WithdrawExecutorMismatch')
   })
 
@@ -439,7 +402,6 @@ describe('Router.withdrawToTokenPool', () => {
       to: accountAddress,
       op: deposit.DepositAccount_Withdraw.PREFIX,
     })
-    expectPoolWithdrawFailed(result, tokenPool.address)
     expectExecutorFailed(result, tokenPool.address, 'Router_Error.SubjectCursed')
   })
 
@@ -493,73 +455,6 @@ describe('Router.withdrawToTokenPool', () => {
       to: router.address,
       success: false,
       exitCode: rt.Router.Errors['Router_Error.SenderIsNotSenderAccount'],
-    })
-  })
-
-  it('forwards an OnRamp pool refund request to the pool', async () => {
-    const tokenPool = await blockchain.treasury('tokenPool')
-
-    const result = await router.sendRouterLockOrBurnWithdrawFailedForwardTP(
-      onRamp.getSender(),
-      toNano('0.1'),
-      {
-        queryId: 1n,
-        destChainSelector,
-        tokenPool: tokenPool.address,
-        forwardPayload: buildLockOrBurnForwardPayload(),
-      },
-    )
-
-    expect(result.transactions).toHaveTransaction({
-      from: router.address,
-      to: tokenPool.address,
-      op: rt.TokenPool_LockOrBurnWithdrawFailed.PREFIX,
-    })
-  })
-
-  it('does not spend Router balance on the refund relay', async () => {
-    const tokenPool = await blockchain.treasury('tokenPool')
-    const before = (await blockchain.getContract(router.address)).balance
-
-    const result = await router.sendRouterLockOrBurnWithdrawFailedForwardTP(
-      onRamp.getSender(),
-      toNano('0.0075'),
-      {
-        queryId: 1n,
-        destChainSelector,
-        tokenPool: tokenPool.address,
-        forwardPayload: buildLockOrBurnForwardPayload(),
-      },
-    )
-
-    expect(result.transactions).toHaveTransaction({
-      from: router.address,
-      to: tokenPool.address,
-      op: rt.TokenPool_LockOrBurnWithdrawFailed.PREFIX,
-    })
-    const after = (await blockchain.getContract(router.address)).balance
-    expect(after).toBeGreaterThanOrEqual(before)
-  })
-
-  it('rejects a refund-only withdraw failure from a non-OnRamp', async () => {
-    const tokenPool = await blockchain.treasury('tokenPool')
-
-    const result = await router.sendRouterLockOrBurnWithdrawFailedForwardTP(
-      sender.getSender(),
-      toNano('0.1'),
-      {
-        queryId: 1n,
-        destChainSelector,
-        tokenPool: tokenPool.address,
-        forwardPayload: buildLockOrBurnForwardPayload(),
-      },
-    )
-
-    expect(result.transactions).toHaveTransaction({
-      from: sender.address,
-      to: router.address,
-      success: false,
-      exitCode: rt.Router.Errors['Router_Error.NotOnRamp'],
     })
   })
 
