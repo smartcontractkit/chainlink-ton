@@ -468,7 +468,6 @@ export const ReceiveExecutionID = {
  > struct Storage {
  >     id: uint32
  >     router: address
- >     minAcceptanceValue: coins
  >     outMsgValue: coins
  > }
  */
@@ -476,7 +475,6 @@ export interface Storage {
     readonly $: 'Storage'
     id: uint32
     router: c.Address
-    minAcceptanceValue: coins
     outMsgValue: coins
 }
 
@@ -484,7 +482,6 @@ export const Storage = {
     create(args: {
         id: uint32
         router: c.Address
-        minAcceptanceValue: coins
         outMsgValue: coins
     }): Storage {
         return {
@@ -497,14 +494,12 @@ export const Storage = {
             $: 'Storage',
             id: s.loadUintBig(32),
             router: s.loadAddress(),
-            minAcceptanceValue: s.loadCoins(),
             outMsgValue: s.loadCoins(),
         }
     },
     store(self: Storage, b: c.Builder): void {
         b.storeUint(self.id, 32);
         b.storeAddress(self.router);
-        b.storeCoins(self.minAcceptanceValue);
         b.storeCoins(self.outMsgValue);
     },
     toCell(self: Storage): c.Cell {
@@ -637,7 +632,6 @@ export class ExampleReceiverOutgoingValue implements c.Contract {
     static fromStorage(emptyStorage: {
         id: uint32
         router: c.Address
-        minAcceptanceValue: coins
         outMsgValue: coins
     }, deployedOptions?: DeployedAddrOptions) {
         if (!deployedOptions?.overrideContractCode) {

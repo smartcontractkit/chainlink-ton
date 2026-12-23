@@ -27,10 +27,6 @@ struct Receiver_InMessagePartial { // Tolk compiler doesn't allow passing builti
 struct Receiver_ValidateOptions {
     // Router address
     router: address;
-    // Minimum value the receiver itself consumes: its compute gas and the forward and action fees
-    // of the messages it sends besides the confirmation. The message must carry this on top of the
-    // response cost, or `validateAndConfirm` rejects it with LowValue.
-    minAcceptanceValue: coins;
     // Original incoming message
     inMsg: Receiver_InMessagePartial;
     // How the confirmation message is sent; see `Receiver_ConfirmOpts`
@@ -138,8 +134,10 @@ fun buildConfirmationAndCalculateRequiredValue(
     // message root and spills the body into a ref; root bits are paid by the lump price.
     val confirmationFwdFee = receiveConfirm.estimateFeeWithoutSending(sendMode);
     val bouncedMsgFwdFee = opts.inMsg.estimateRichBounceFwdFee();
-    val requiredValue =
-        opts.minAcceptanceValue + max(bouncedMsgFwdFee, confirmationFwdFee) + responseValue;
+    // The receiver's own costs are enforced when the confirmation is sent: a carry-all mode must
+    // still leave `responseValue`, or `send` bounces. Here we only guarantee that the response
+    // itself can be delivered either way.
+    val requiredValue = max(bouncedMsgFwdFee, confirmationFwdFee) + responseValue;
 
     return (
         Receiver_Confirmation {

@@ -3,7 +3,6 @@
 struct Storage {
     id: uint32;
     router: address;
-    minAcceptanceValue: coins;
     outMsgValue: coins;
 }
 

@@ -27,7 +27,6 @@ fun onInternalMessage(in: InMessage) {
     // 1. Validate the incoming CCIP message and enqueue the confirmation
     ccipReceive.validateAndConfirm(Receiver_ValidateOptions {
         router: st.router,
-        minAcceptanceValue: 0, // Relies on setGasLimit
         inMsg: Receiver_InMessagePartial {
             senderAddress: in.senderAddress,
             valueCoins: in.valueCoins,
