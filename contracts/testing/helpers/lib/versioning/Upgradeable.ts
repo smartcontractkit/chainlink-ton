@@ -26,7 +26,8 @@ export enum Error {
 }
 
 export const eventTopics = {
-  Upgraded: 0x6cf83c03, // crc32("Upgradeable_UpgradedEvent")
+  // Must match UPGRADEABLE_UPGRADED_EVENT in upgradeable.tolk, which is not the crc32 of the event name.
+  Upgraded: 0xa33b498e,
 }
 
 export type Upgrade = {

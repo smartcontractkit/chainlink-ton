@@ -58,7 +58,7 @@ struct Upgradeable_UpgradedEvent {
 }
 ```
 
-Event topic: `0xa33b498e` (crc32("Upgradeable_UpgradedEvent"))
+Event topic: `0xa33b498e`. This is not `crc32("Upgradeable_UpgradedEvent")`; the value is kept because deployed contracts emit it.
 
 ### Error Codes
 
