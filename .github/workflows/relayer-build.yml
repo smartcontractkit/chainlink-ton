@@ -83,6 +83,18 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v5
 
+      # Avoid local replaces for published modules used downstream (core plugin,
+      # chainlink-ccip smoke tests): replaces are ignored by consumers and hide
+      # the real pin from go-mod-validator.
+      - name: Ensure consumed modules have no local replaces
+        run: |
+          set -euo pipefail
+          modules=(go.mod cciplib/go.mod deployment/go.mod devenv/go.mod)
+          if grep -nE '=>[[:space:]]+[^[:space:]]+[[:space:]]*(//.*)?$' "${modules[@]}"; then
+            echo "::error::Filesystem replace directives are not allowed in consumed modules (${modules[*]})."
+            exit 1
+          fi
+
       - name: Setup CI
         uses: ./.github/actions/setup-ci
         with:
