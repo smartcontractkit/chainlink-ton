@@ -72,8 +72,8 @@ type Config struct {
 var DefaultConfigSet = Config{
 	PollPeriod:                config.MustNewDuration(5 * time.Second),
 	PageSize:                  100,
-	LogPollerStartingLookback: config.MustNewDuration(24 * time.Hour),          // Look back 24 hours on startup
-	BlockTime:                 config.MustNewDuration(2500 * time.Millisecond), // TON block time is approximately 2.5 seconds
+	LogPollerStartingLookback: config.MustNewDuration(24 * time.Hour),         // Look back 24 hours on startup
+	BlockTime:                 config.MustNewDuration(400 * time.Millisecond), // TON block time is approximately 400 ms
 
 	// memory estimation per log:
 	// - in-memory models.Log: ~342 bytes + Data field (BOC cell) ≈ 1842 bytes
