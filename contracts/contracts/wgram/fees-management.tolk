@@ -43,6 +43,10 @@ const MESSAGE_SIZE_BurnNotification_cells = 1     // body always in ref
 const MESSAGE_SIZE_ReturnExcesses_bits    = 96    // body = 32+64
 const MESSAGE_SIZE_ReturnExcesses_cells   = 1     // body fits in a single cell
 
+// StateInit attached to the mint deploy message: the full wallet code, not a library cell, plus its data.
+const MESSAGE_SIZE_MintStateInit_bits     = 7642
+const MESSAGE_SIZE_MintStateInit_cells    = 18
+
 const MIN_STORAGE_DURATION = 5 * 365 * 24 * 3600  // 5 years
 
 
@@ -50,16 +54,17 @@ const MIN_STORAGE_DURATION = 5 * 365 * 24 * 3600  // 5 years
 // these constants are used to estimate gas fee (how much we should remain on balance for a swap to succeed);
 // they must stay exactly equal to the calibrated measured gas values for the covered live paths;
 // if those measured values drift, tests fail.
-// actual consumed gas is measured by tests/gas-report/wgram/wgram.spec.ts via yarn gas-report-wgram
+// actual consumed gas is measured by tests/gas-report/token/wgram.spec.ts via yarn gas-report-wgram
 // GAS_CONSUMPTION_JettonTransfer is calibrated against the max sender-side path that reuses
 // checkAmountIsEnoughToTransfer (wallet transfer sender vs mint sender candidate).
 // GAS_CONSUMPTION_JettonReceive is calibrated against the max live receive branch with both
 // recipient notification and excess handling enabled.
 
-const GAS_CONSUMPTION_JettonTransfer    = 7306
+const GAS_CONSUMPTION_JettonTransfer    = 7530
 const GAS_CONSUMPTION_JettonReceive     = 7535
 const GAS_CONSUMPTION_BurnRequest       = 5613
 const GAS_CONSUMPTION_BurnNotification  = 4558
+const GAS_CONSUMPTION_MintNew           = 7530
 
 
 fun calculateJettonWalletMinStorageFee(): coins {
@@ -91,12 +96,13 @@ fun checkAmountIsEnoughToTransfer(msgValue: int, forwardTonAmount: int, fwdFee: 
 
 fun checkAmountIsEnoughToMint(msgValue: int, jettonAmount: int, tonAmount: int, fwdFee: int) {
     // Mint sends InternalTransferStep with PAY_FEES_SEPARATELY, so the caller must fund
-    // both the hosted TON/backing value and the minter's own outbound auto-deploy fee.
+    // the hosted TON/backing value, the minter's own outbound auto-deploy fee, and the handler's gas.
     assert (msgValue >
         jettonAmount +
         tonAmount +
         fwdFee +
-        forwardInitStateOverhead() // additional fwd fees related to initstate in internal_transfer
+        calculateForwardFeeWithoutLumpPrice(MY_WORKCHAIN, MESSAGE_SIZE_MintStateInit_bits, MESSAGE_SIZE_MintStateInit_cells) +
+        calculateGasFee(MY_WORKCHAIN, GAS_CONSUMPTION_MintNew)
     ) throw (Jetton_Error.NotEnoughGas);
 }
 

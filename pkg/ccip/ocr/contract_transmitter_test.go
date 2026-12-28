@@ -13,6 +13,7 @@ import (
 	"github.com/smartcontractkit/chainlink-ton/cciplib/ccip/bindings/common"
 	"github.com/smartcontractkit/chainlink-ton/cciplib/ccip/bindings/ocr"
 	"github.com/smartcontractkit/chainlink-ton/cciplib/ton/tlbe"
+	"github.com/smartcontractkit/chainlink-ton/cciplib/ton/tvm"
 )
 
 func TestGetReportTxInfo(t *testing.T) {
@@ -617,4 +618,41 @@ func TestGetReportTxInfoPreservesNanoTONCosts(t *testing.T) {
 	require.NoError(t, err)
 	// 0.085000001 + 1 + 0.0545007 + 0.2
 	assert.Equal(t, tlb.MustFromTON("1.339500701").Nano(), cost.Nano())
+}
+
+func TestParseOfframpAddress(t *testing.T) {
+	t.Run("user-friendly address", func(t *testing.T) {
+		const addrStr = "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c"
+		addr, err := parseOfframpAddress(addrStr)
+		require.NoError(t, err)
+		assert.True(t, addr.Equals(address.MustParseAddr(addrStr)))
+	})
+
+	t.Run("raw zero address", func(t *testing.T) {
+		addr, err := parseOfframpAddress(tvm.ZeroAddressStr)
+		require.NoError(t, err)
+		assert.True(t, addr.Equals(tvm.ZeroAddress))
+	})
+
+	t.Run("raw address", func(t *testing.T) {
+		const addrStr = "0:1111111111111111111111111111111111111111111111111111111111111111"
+		addr, err := parseOfframpAddress(addrStr)
+		require.NoError(t, err)
+		assert.True(t, addr.Equals(address.MustParseRawAddr(addrStr)))
+	})
+
+	t.Run("invalid raw address", func(t *testing.T) {
+		_, err := parseOfframpAddress("0:not-hex")
+		require.Error(t, err)
+	})
+
+	t.Run("invalid address", func(t *testing.T) {
+		_, err := parseOfframpAddress("not-an-address")
+		require.Error(t, err)
+	})
+
+	t.Run("empty address", func(t *testing.T) {
+		_, err := parseOfframpAddress("")
+		require.Error(t, err)
+	})
 }

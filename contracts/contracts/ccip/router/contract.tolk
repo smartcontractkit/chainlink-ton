@@ -282,7 +282,7 @@ fun onInternalMessage(in: InMessage) {
         // Permissionless
         Router_GetSenderAccount => {
             // Check that the amount sent by the user is enough to cover deployment trace costs.
-            assert (in.valueCoins >= Router_Costs.GetSenderAccount()) throw (Router_Error.InsufficientFee);
+            assert (in.valueCoins >= Router_Costs.GetSenderAccount(msg.context)) throw (Router_Error.InsufficientFee);
             onGetSenderAccount(msg, in.senderAddress);
         }
         // Permissionless, read-only

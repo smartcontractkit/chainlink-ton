@@ -209,5 +209,37 @@ export const Costs = (() => {
   }
 })()
 
+const ceilShift16 = (x: bigint) => (x + 0xffffn) >> 16n
+
+/** Mirrors Router_Costs.GetSenderAccount(context) at the basechain prices of config params 21 and 25. */
+export function getSenderAccountCost(context: Cell | null = null): bigint {
+  if (context === null) return Costs.getSenderAccount
+  const GAS_PRICE = 4369067n
+  const BIT_PRICE = 4369067n
+  const CELL_PRICE = 436906667n
+  const CELL_LOAD_GAS = 100n
+  const { cells, bits } = cellTreeSize(context)
+  return (
+    Costs.getSenderAccount +
+    3n * ceilShift16(cells * CELL_LOAD_GAS * GAS_PRICE) +
+    2n * 3n * ceilShift16(bits * BIT_PRICE + cells * CELL_PRICE)
+  )
+}
+
+/** Distinct cells of a tree and their data bits, as counted by CDATASIZE and by forward fees. */
+function cellTreeSize(root: Cell): { cells: bigint; bits: bigint } {
+  const seen = new Set<string>()
+  let bits = 0n
+  const visit = (cell: Cell) => {
+    const hash = cell.hash().toString('hex')
+    if (seen.has(hash)) return
+    seen.add(hash)
+    bits += BigInt(cell.bits.length)
+    cell.refs.forEach(visit)
+  }
+  visit(root)
+  return { cells: BigInt(seen.size), bits }
+}
+
 /** Min value of a CCIPSend without tokens, on top of the validated fee. */
 export const ccipSendCost = Costs.ccipSend

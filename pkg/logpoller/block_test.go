@@ -126,13 +126,17 @@ func TestBlockCount(t *testing.T) {
 		{"one nanosecond is one block", 1, 1},
 		{"exact multiple", 50 * time.Second, 20},
 		{"rounds up", 51 * time.Second, 21},
-		{"default 24h", 24 * time.Hour, 34560},
+		{"24h", 24 * time.Hour, 34560},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			require.Equal(t, tc.want, blockCount(tc.d, bt))
 		})
 	}
+
+	t.Run("24h with default block time", func(t *testing.T) {
+		require.Equal(t, uint32(216_000), blockCount(24*time.Hour, DefaultConfigSet.BlockTime.Duration()))
+	})
 
 	t.Run("zero duration is one block for any block time", func(t *testing.T) {
 		for _, blockTime := range []time.Duration{time.Nanosecond, 2 * time.Nanosecond, bt, time.Hour} {
@@ -201,14 +205,14 @@ func TestComputeLookbackWindow(t *testing.T) {
 
 	t.Run("with default config", func(t *testing.T) {
 		t.Parallel()
-		currentSeqNo := uint32(50000)
+		currentSeqNo := uint32(250_000)
 		lookbackDuration := DefaultConfigSet.LogPollerStartingLookback.Duration() // 24 hours
-		blockTime := DefaultConfigSet.BlockTime.Duration()                        // 2.5 seconds
+		blockTime := DefaultConfigSet.BlockTime.Duration()                        // 400 ms
 
 		result := computeLookbackWindow(currentSeqNo, lookbackDuration, blockTime)
 
-		// ceil(24h / 2.5s) = ceil(86400s / 2.5s) = ceil(34560) = 34560 blocks back, so 50000 - 34560 = 15440
-		expected := uint32(15440)
+		// 24h / 400ms = 216000 blocks back, so 250000 - 216000 = 34000
+		expected := uint32(34_000)
 		require.Equal(t, expected, result)
 	})
 
