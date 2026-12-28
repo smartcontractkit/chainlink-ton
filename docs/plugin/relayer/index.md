@@ -11,4 +11,5 @@ This section documents relayer-specific behavior for the TON plugin.
 
 ## Topics
 
+- [Node Operator Requirements](./node-operators.md)
 - [Log Poller](./logpoller/index.md)
