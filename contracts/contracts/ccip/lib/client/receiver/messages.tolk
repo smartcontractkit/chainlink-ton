@@ -31,23 +31,6 @@ struct Receiver_ValidateOptions {
     inMsg: Receiver_InMessagePartial;
 };
 
-/// Advanced options for the confirmation message.
-///
-/// Prefer `validateAndConfirm`, `validateAndPrepareConfirm` and
-/// `validateAndPrepareConfirmWithFixedValue`, which select the safe modes for you. Here the caller
-/// owns the mode and, for carry-all modes, the reserve.
-///
-/// `SEND_MODE_BOUNCE_ON_ACTION_FAIL` is always added and `SEND_MODE_IGNORE_ERRORS` is rejected, so a
-/// failed action always bounces.
-struct Receiver_ConfirmOpts {
-    // Value to attach to the confirmation message, defaults to the message's `responseValue`.
-    // It must be at least `responseValue`, unless `sendMode` carries all the balance or all the
-    // remaining message value.
-    value: coins? = null;
-    // Send mode for the confirmation message
-    sendMode: uint8 = SEND_MODE_PAY_FEES_SEPARATELY;
-}
-
 /// Validates an incoming `Receiver_CCIPReceiveV2` and enqueues `Router_CCIPReceiveConfirm`.
 ///
 /// Use it when the confirmation is the only message the receiver sends: the Router receives
@@ -101,10 +84,23 @@ struct Receiver_ConfirmFixedValue {
     value: coins;
 }
 
-/// Confirmation strategy: caller-provided value and send mode. The caller owns the reserve for
-/// carry-all modes.
+/// Confirmation strategy: caller-provided value and send mode.
+///
+/// Prefer `validateAndConfirm`, `validateAndPrepareConfirm` and
+/// `validateAndPrepareConfirmWithFixedValue`, which select the safe modes for you. Here the caller
+/// owns the mode and, for `SEND_MODE_CARRY_ALL_BALANCE`, the reserve.
+///
+/// `SEND_MODE_BOUNCE_ON_ACTION_FAIL` is always added and `SEND_MODE_IGNORE_ERRORS` is rejected, so a
+/// failed action always bounces.
 struct Receiver_ConfirmRaw {
+    /// Value attached to the confirmation. Its meaning depends on `sendMode`:
+    /// - `SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE`: added on top of the inbound value and paid
+    ///   from the receiver's balance. Use 0 to forward only the inbound value.
+    /// - `SEND_MODE_CARRY_ALL_BALANCE`: ignored, the balance supplies the value. Use 0.
+    /// - Otherwise: the value attached. It must leave at least `responseValue` after the forward fee,
+    ///   which is deducted from it unless `SEND_MODE_PAY_FEES_SEPARATELY` is set.
     value: coins;
+    /// Send mode for the confirmation message.
     sendMode: int;
 }
 
@@ -145,7 +141,7 @@ fun Receiver_ConfirmFixedValue.responseCost(self, responseValue: coins): coins {
     return self.value;
 }
 
-/// The explicit value resolved from `Receiver_ConfirmOpts.value`.
+/// The caller-provided value.
 fun Receiver_ConfirmRaw.attachValue(self): coins {
     return self.value;
 }
@@ -189,17 +185,15 @@ fun Receiver_CCIPReceiveV2.validateAndPrepareConfirmWithFixedValue(
 /// Validates an incoming `Receiver_CCIPReceiveV2` and builds the confirmation from raw options.
 ///
 /// Advanced: unlike `validateAndPrepareConfirm` and `validateAndPrepareConfirmWithFixedValue`, the
-/// caller owns the send mode and, for carry-all modes, the reservation of the original balance.
+/// caller owns the value, the send mode and, for `SEND_MODE_CARRY_ALL_BALANCE`, the reservation of the
+/// original balance.
 /// The response-budget checks still run in `Receiver_Confirmation.send`.
 fun Receiver_CCIPReceiveV2.validateAndPrepareConfirmWithRawOpts(
     self,
     opts: Receiver_ValidateOptions,
-    raw: Receiver_ConfirmOpts,
+    raw: Receiver_ConfirmRaw,
 ): Receiver_Confirmation<Receiver_ConfirmRaw> {
-    return validateAndPrepareConfirmWithSpec(self, opts, Receiver_ConfirmRaw {
-        value: raw.value ?? self.responseValue,
-        sendMode: raw.sendMode as int,
-    });
+    return validateAndPrepareConfirmWithSpec(self, opts, raw);
 }
 
 /// Internal helper behind the `validateAndPrepareConfirm*` entry points.
@@ -333,7 +327,16 @@ fun Receiver_Confirmation<Receiver_ConfirmFixedValue>.send(self) {
 /// Sends the confirmation prepared by `validateAndPrepareConfirmWithRawOpts`.
 ///
 /// `sentValue` is the total amount that the action phase subtracts from the balance before this
-/// message. For carry-all modes, include any amount already reserved by the caller.
+/// message, including any amount already reserved by the caller. It is used only with
+/// `SEND_MODE_CARRY_ALL_BALANCE`, where earlier sends reduce what the confirmation carries. In the
+/// other modes the confirmation's value is independent of them:
+/// - `SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE` forwards the whole inbound value, so the
+///   receiver's balance pays for every other message, and also for gas and the forward fee when
+///   combined with `SEND_MODE_PAY_FEES_SEPARATELY`.
+/// - Explicit-value modes attach exactly `value`; sends beyond what is left of the inbound value are
+///   paid from the receiver's balance.
+///
+/// To fund other messages from the inbound value, use `validateAndPrepareConfirm`.
 ///
 /// For carry-all modes the gas limit is lowered like the carry-remaining `send`, against the value
 /// the mode carries.
