@@ -72,7 +72,7 @@ fun forwardRemainingValue() {
         bounce: BounceMode.NoBounce,
         value: 0,
         dest: ZERO_ADDRESS,
-        body: beginCell().endCell(),
+        body: createEmptyCell(),
     });
     // SAFETY: the receiver's original balance is reserved above, so mode 128 attaches only the
     // inbound value that the confirmation did not use, never the receiver's own funds.
@@ -86,7 +86,7 @@ fun overspendAfterConfirmation(st: Storage) {
         bounce: BounceMode.NoBounce,
         value: st.overspendValue,
         dest: ZERO_ADDRESS,
-        body: beginCell().endCell(),
+        body: createEmptyCell(),
     });
     spend.send(SEND_MODE_PAY_FEES_SEPARATELY | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
