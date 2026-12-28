@@ -19,6 +19,20 @@ export function createMaxPayload(): Cell {
   return createPayload(HARD_MAX_DATA_BYTES)
 }
 
+// Largest Router_GetSenderAccount context: MAX_DATA_CELLS full cells, all different so that forward
+// fees count every one.
+export function createMaxContext(): Cell {
+  let context: Cell | null = null
+  for (let i = 0; i < 256; i++) {
+    context = beginCell()
+      .storeUint(i, 32)
+      .storeBuffer(Buffer.alloc(123, 0xff))
+      .storeMaybeRef(context)
+      .endCell()
+  }
+  return context!
+}
+
 // Snake of 127-byte cells filled with 0xff.
 export function createPayload(size: number): Cell {
   const data = Buffer.alloc(size, 0xff)
