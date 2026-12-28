@@ -1,6 +1,7 @@
 package logpoller
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -138,7 +139,7 @@ func TestConfig_ValidateConfig(t *testing.T) {
 	}{
 		{"PageSize is zero", func(c *Config) { c.PageSize = 0 }},
 		{"BatchInsertSize is zero", func(c *Config) { c.BatchInsertSize = 0 }},
-		{"BatchInsertSize exceeds PostgreSQL limit", func(c *Config) { c.BatchInsertSize = 4000 }},
+		{"BatchInsertSize exceeds PostgreSQL limit", func(c *Config) { c.BatchInsertSize = MaxBatchInsertSize() + 1 }},
 		{"MinBatchSize is zero", func(c *Config) { c.MinBatchSize = 0 }},
 		{"SaveThreshold is zero", func(c *Config) { c.SaveThreshold = 0 }},
 		{"MinBatchSize > BatchInsertSize", func(c *Config) { c.BatchInsertSize, c.MinBatchSize = 500, 1000 }},
@@ -165,6 +166,57 @@ func TestConfig_ValidateConfig(t *testing.T) {
 			cfg := validConfig()
 			tc.modify(cfg)
 			require.Error(t, cfg.ValidateConfig())
+		})
+	}
+}
+
+func TestConfig_ValidateConfig_BatchInsertSize(t *testing.T) {
+	t.Run("accepts the largest batch the insert can bind", func(t *testing.T) {
+		cfg := validConfig()
+		cfg.BatchInsertSize = MaxBatchInsertSize()
+
+		require.NoError(t, cfg.ValidateConfig())
+	})
+
+	t.Run("rejects one row over the largest batch the insert can bind", func(t *testing.T) {
+		cfg := validConfig()
+		cfg.BatchInsertSize = MaxBatchInsertSize() + 1
+
+		require.ErrorContains(t, cfg.ValidateConfig(),
+			fmt.Sprintf("batch_insert_size (%d) exceeds postgresql parameter limit (max %d rows)",
+				cfg.BatchInsertSize, MaxBatchInsertSize()))
+	})
+
+	t.Run("default is within the limit", func(t *testing.T) {
+		require.Less(t, DefaultConfigSet.BatchInsertSize, MaxBatchInsertSize())
+	})
+}
+
+func TestMaxBatchInsertSize(t *testing.T) {
+	// The insert binds every column except created_at, which the database sets with NOW().
+	require.Equal(t, uint32(18), countBindParams(InsertLogsQuery))
+	// 65,535 parameters / 18 per row = 3,640 whole rows.
+	require.Equal(t, uint32(3640), MaxBatchInsertSize())
+}
+
+func TestCountBindParams(t *testing.T) {
+	tests := []struct {
+		name  string
+		query string
+		want  uint32
+	}{
+		{"no parameters", "SELECT NOW() FROM t", 0},
+		{"single parameter", "SELECT * FROM t WHERE a = :a", 1},
+		{"repeated parameter counts once", "SELECT :a, :a FROM t", 1},
+		{"cast is not a parameter", "SELECT :a::text FROM t", 1},
+		{"parameter inside a string literal is ignored", "SELECT ':a', :b FROM t", 1},
+		{"parameter inside a quoted identifier is ignored", `INSERT INTO "t:a" VALUES (:b)`, 1},
+		{"parameters across a values tuple", "INSERT INTO t (a, b) VALUES (:a, NOW(), :b)", 2},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, countBindParams(tc.query))
 		})
 	}
 }
