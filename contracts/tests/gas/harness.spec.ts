@@ -89,10 +89,13 @@ describe('gas calibration harness', () => {
       gasConsumptionJettonReceive: await wgram.getGasConsumptionJettonReceive(),
       gasConsumptionBurnRequest: await wgram.getGasConsumptionBurnRequest(),
       gasConsumptionBurnNotification: await wgram.getGasConsumptionBurnNotification(),
+      gasConsumptionMintNew: await wgram.getGasConsumptionMintNew(),
       messageSizeBurnNotificationBits: await wgram.getMessageSizeBurnNotificationBits(),
       messageSizeBurnNotificationCells: await wgram.getMessageSizeBurnNotificationCells(),
       messageSizeReturnExcessesBits: await wgram.getMessageSizeReturnExcessesBits(),
       messageSizeReturnExcessesCells: await wgram.getMessageSizeReturnExcessesCells(),
+      messageSizeMintStateInitBits: await wgram.getMessageSizeMintStateInitBits(),
+      messageSizeMintStateInitCells: await wgram.getMessageSizeMintStateInitCells(),
       forwardInitStateOverhead: await wgram.getForwardInitStateOverhead(),
       jettonWalletMinStorageFee: await wgram.getJettonWalletMinStorageFee(),
     }
