@@ -1,18 +1,27 @@
 package chainaccessor
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"math/big"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"github.com/xssnick/tonutils-go/address"
+	"github.com/xssnick/tonutils-go/ton"
+	"github.com/xssnick/tonutils-go/tvm/cell"
 
 	"github.com/smartcontractkit/chainlink-common/pkg/logger"
+	"github.com/smartcontractkit/chainlink-common/pkg/types/ccip/consts"
 	"github.com/smartcontractkit/chainlink-common/pkg/types/ccipocr3"
 
+	"github.com/smartcontractkit/chainlink-ton/cciplib/ccip/bindings/feequoter"
 	"github.com/smartcontractkit/chainlink-ton/cciplib/ccip/bindings/ocr"
+	"github.com/smartcontractkit/chainlink-ton/cciplib/ccip/codec"
 	"github.com/smartcontractkit/chainlink-ton/cciplib/ton/tlbe"
+	"github.com/smartcontractkit/chainlink-ton/cciplib/ton/tvm"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/offramp"
 	"github.com/smartcontractkit/chainlink-ton/pkg/logpoller/models"
 )
@@ -46,4 +55,106 @@ func TestProcessCommitReports_KeepsMerkleRootWhenPricesFail(t *testing.T) {
 	require.Equal(t, []ccipocr3.MerkleRootChain{a.processMerkleRoot(root)}, reports[0].Report.UnblessedMerkleRoots)
 	require.Empty(t, reports[0].Report.PriceUpdates.GasPriceUpdates)
 	require.Empty(t, reports[0].Report.PriceUpdates.TokenPriceUpdates)
+}
+
+// tokenPriceResult is what the fake FeeQuoter answers for a single tokenPrice getter call.
+// A missing entry means the token was never priced, i.e. the getter exits with ErrorTokenNotSupported.
+type tokenPriceResult struct {
+	price     *big.Int
+	timestamp uint32
+}
+
+// fakeFeeQuoterClient replies to tokenPrice getter calls from a script keyed by the token's 32 byte address data.
+// It embeds the interface so every method CallGetter doesn't reach stays unimplemented.
+type fakeFeeQuoterClient struct {
+	ton.APIClientWrapped
+	results map[string]tokenPriceResult
+	called  []string
+}
+
+func (c *fakeFeeQuoterClient) CurrentMasterchainInfo(context.Context) (*ton.BlockIDExt, error) {
+	return &ton.BlockIDExt{Workchain: address.MasterchainID, Shard: 1, SeqNo: 42}, nil
+}
+
+func (c *fakeFeeQuoterClient) WaitForBlock(uint32) ton.APIClientWrapped { return c }
+
+func (c *fakeFeeQuoterClient) RunGetMethod(
+	_ context.Context, _ *ton.BlockIDExt, _ *address.Address, method string, params ...any,
+) (*ton.ExecutionResult, error) {
+	if method != feequoter.GetTokenPrice.Name {
+		return nil, errors.New("unexpected getter called: " + method)
+	}
+	if len(params) != 1 {
+		return nil, ton.ContractExecError{Code: int32(feequoter.ErrorTokenNotSupported)}
+	}
+	addrSlice, ok := params[0].(*cell.Slice)
+	if !ok {
+		return nil, ton.ContractExecError{Code: int32(feequoter.ErrorTokenNotSupported)}
+	}
+
+	key := string(addrSlice.MustLoadAddr().Data())
+	c.called = append(c.called, key)
+
+	res, ok := c.results[key]
+	if !ok {
+		return nil, ton.ContractExecError{Code: int32(feequoter.ErrorTokenNotSupported)}
+	}
+	return ton.NewExecutionResult([]any{res.price, new(big.Int).SetUint64(uint64(res.timestamp))}), nil
+}
+
+// tonToken builds a raw TON address (4 byte workchain + 32 byte data) whose data is 32 copies of b.
+func tonToken(b byte) ccipocr3.UnknownAddress {
+	token := make([]byte, tvm.AddressLength) // workchain 0, since the first 4 bytes stay zero
+	copy(token[4:], bytes.Repeat([]byte{b}, tvm.AddressDataLength))
+	return token
+}
+
+func tokenKey(b byte) string { return string(bytes.Repeat([]byte{b}, 32)) }
+
+func TestGetFeeQuoterTokenUpdates_SkipsUnpricedAndEmptyPrices(t *testing.T) {
+	const (
+		pricedToken  = 0x11
+		unpriced     = 0x22 // getter throws ErrorTokenNotSupported
+		zeroValue    = 0x33
+		zeroTime     = 0x44
+		expectedTime = uint32(1_700_000_000)
+		expectedVal  = 5_000_000
+	)
+
+	client := &fakeFeeQuoterClient{results: map[string]tokenPriceResult{
+		tokenKey(pricedToken): {price: big.NewInt(expectedVal), timestamp: expectedTime},
+		tokenKey(zeroValue):   {price: big.NewInt(0), timestamp: expectedTime},
+		tokenKey(zeroTime):    {price: big.NewInt(1), timestamp: 0},
+	}}
+
+	a := &TONAccessor{
+		lggr:           logger.Test(t),
+		clientProvider: func(context.Context) (ton.APIClientWrapped, error) { return client, nil },
+		bindings: map[string]*address.Address{
+			consts.ContractNameFeeQuoter: address.MustParseAddr("EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c"),
+		},
+		addrCodec: codec.NewAddressCodec(),
+	}
+
+	prices, err := a.GetFeeQuoterTokenUpdates(context.Background(), []ccipocr3.UnknownAddress{
+		tonToken(pricedToken),
+		tonToken(unpriced),
+		tonToken(zeroValue),
+		tonToken(zeroTime),
+	})
+	require.NoError(t, err)
+
+	// The unpriced token, the zero price and the zero timestamp update are all left out,
+	// matching DefaultAccessor.GetFeeQuoterTokenUpdates on EVM.
+	require.Len(t, prices, 1)
+
+	encodedPriced, err := a.addrCodec.AddressBytesToString(tonToken(pricedToken))
+	require.NoError(t, err)
+	price, ok := prices[ccipocr3.UnknownEncodedAddress(encodedPriced)]
+	require.True(t, ok, "priced token must be present, got %v", prices)
+	require.Equal(t, expectedTime, price.Timestamp)
+	require.Equal(t, big.NewInt(expectedVal), price.Value)
+
+	// Every token was still queried, so the unpriced one never short circuits the loop.
+	require.Len(t, client.called, 4)
 }
