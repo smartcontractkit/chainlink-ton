@@ -552,12 +552,24 @@ func (a *TONAccessor) CommitReportsGTETimestamp(
 		return nil, fmt.Errorf("failed to query offramp logs: %w", err)
 	}
 
-	typedLogs, err := query.DecodedLogs[offramp.CommitReportAccepted](logs)
-	if err != nil {
-		return nil, fmt.Errorf("failed to decode CommitReportAccepted events: %w", err)
+	// Decode each log on its own so that an undecodable one doesn't hide the other reports.
+	typedLogs := make([]lptypes.TypedLog[offramp.CommitReportAccepted], 0, len(logs))
+	for _, log := range logs {
+		decoded, decodeErr := query.DecodedLogs[offramp.CommitReportAccepted]([]lptypes.Log{log})
+		if decodeErr != nil {
+			lggr.Errorw("skipping undecodable CommitReportAccepted log",
+				"err", decodeErr,
+				"txHash", hex.EncodeToString(log.TxHash[:]),
+				"txLT", log.TxLT,
+				"block", log.Block,
+				"mcBlockSeqno", log.MCBlockSeqno,
+			)
+			continue
+		}
+		typedLogs = append(typedLogs, decoded...)
 	}
 
-	lggr.Debugw("queried commit reports", "numReports", len(typedLogs),
+	lggr.Debugw("queried commit reports", "numLogs", len(logs), "numReports", len(typedLogs),
 		"ts", ts,
 		"limit", limit,
 	)
