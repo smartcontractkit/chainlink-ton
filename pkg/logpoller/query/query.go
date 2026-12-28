@@ -187,6 +187,25 @@ func ParseCursor(cursor string) (addr *address.Address, msgLT uint64, err error)
 	return addr, msgLT, nil
 }
 
+// DecodedLog decodes a single raw log into a typed event using TLB.
+func DecodedLog[T any](log models.Log) (models.TypedLog[T], error) {
+	var event T
+	// Always skip magic (opcode in msg) when parsing log cells, we only store message body
+	const skipMagic = true
+	s, err := log.Data.BeginParse()
+	if err != nil {
+		return models.TypedLog[T]{}, fmt.Errorf("failed to begin parse log at tx %s: %w", hex.EncodeToString(log.TxHash[:]), err)
+	}
+	if parseErr := tlb.LoadFromCell(&event, s, skipMagic); parseErr != nil {
+		return models.TypedLog[T]{}, fmt.Errorf("failed to decode log at tx %s: %w", hex.EncodeToString(log.TxHash[:]), parseErr)
+	}
+
+	return models.TypedLog[T]{
+		Log:       log,
+		TypedData: event,
+	}, nil
+}
+
 // DecodedLogs is a package-level helper that decodes raw logs into typed events using TLB.
 // This is a convenience function for clients that want TLB parsing without coupling the logpoller to business logic.
 //
@@ -197,22 +216,12 @@ func DecodedLogs[T any](logs []models.Log) ([]models.TypedLog[T], error) {
 	typedLogs := make([]models.TypedLog[T], 0, len(logs))
 
 	for _, log := range logs {
-		var event T
-		// Always skip magic (opcode in msg) when parsing log cells, we only store message body
-		const skipMagic = true
-		s, err := log.Data.BeginParse()
+		typedLog, err := DecodedLog[T](log)
 		if err != nil {
-			return nil, fmt.Errorf("failed to begin parse log at tx %s: %w", hex.EncodeToString(log.TxHash[:]), err)
-		}
-		if parseErr := tlb.LoadFromCell(&event, s, skipMagic); parseErr != nil {
 			// Return error when parsing fails - clients can decide how to handle
-			return nil, fmt.Errorf("failed to decode log at tx %s: %w", hex.EncodeToString(log.TxHash[:]), parseErr)
+			return nil, err
 		}
-
-		typedLogs = append(typedLogs, models.TypedLog[T]{
-			Log:       log,
-			TypedData: event,
-		})
+		typedLogs = append(typedLogs, typedLog)
 	}
 
 	return typedLogs, nil

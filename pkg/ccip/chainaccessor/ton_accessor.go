@@ -555,7 +555,7 @@ func (a *TONAccessor) CommitReportsGTETimestamp(
 	// Decode each log on its own so that an undecodable one doesn't hide the other reports.
 	typedLogs := make([]lptypes.TypedLog[offramp.CommitReportAccepted], 0, len(logs))
 	for _, log := range logs {
-		decoded, decodeErr := query.DecodedLogs[offramp.CommitReportAccepted]([]lptypes.Log{log})
+		typedLog, decodeErr := query.DecodedLog[offramp.CommitReportAccepted](log)
 		if decodeErr != nil {
 			lggr.Errorw("skipping undecodable CommitReportAccepted log",
 				"err", decodeErr,
@@ -566,7 +566,7 @@ func (a *TONAccessor) CommitReportsGTETimestamp(
 			)
 			continue
 		}
-		typedLogs = append(typedLogs, decoded...)
+		typedLogs = append(typedLogs, typedLog)
 	}
 
 	lggr.Debugw("queried commit reports", "numLogs", len(logs), "numReports", len(typedLogs),
