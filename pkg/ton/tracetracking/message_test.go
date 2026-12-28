@@ -52,6 +52,16 @@ func buildPingPong(t *testing.T, chain *tracetest.Chain, hops int) *tracetrackin
 	return mapRoot(t, rootTx)
 }
 
+func TestMapToReceivedMessage_NoInboundMessage(t *testing.T) {
+	// tick-tock, split and merge transactions have no inbound message; mapping must not panic
+	tx := &tlb.Transaction{Description: tlb.TransactionDescriptionTickTock{}}
+	_, err := tracetracking.MapToReceivedMessage(tx)
+	require.ErrorContains(t, err, "no inbound message")
+
+	_, err = tracetracking.MapToReceivedMessage(nil)
+	require.ErrorContains(t, err, "nil transaction")
+}
+
 func TestWaitForTrace_FollowsWholeTrace(t *testing.T) {
 	chain := tracetest.NewChain(t)
 	in := chain.Send(wallet, contract, tracetest.Body(1))
