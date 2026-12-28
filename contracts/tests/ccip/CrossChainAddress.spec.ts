@@ -37,7 +37,7 @@ const filled = (length: number): Buffer => Buffer.alloc(length, 0xab)
 describe('CrossChainAddress built into the generated bindings', () => {
   it('covers every binding that uses it', () => {
     // 11 published bindings and the 4 test-only ones; update when a contract starts or stops using it
-    expect(bindings.map((b) => b.name)).toHaveLength(15)
+    expect(bindings.map((b) => b.name)).toHaveLength(16)
   })
 
   describe.each(bindings)('$name', ({ crossChainAddress }) => {
