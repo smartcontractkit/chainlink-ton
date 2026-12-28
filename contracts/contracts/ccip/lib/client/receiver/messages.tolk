@@ -373,6 +373,9 @@ fun Receiver_OutBox.new(): Receiver_OutBox {
 fun Receiver_OutBox.send<TBody>(mutate self, options: CreateMessageOptions<TBody>, sendMode: int) {
     val carriesAll = (sendMode & (SEND_MODE_CARRY_ALL_BALANCE | SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE)) != 0;
     assert (!carriesAll) throw (Receiver_Error.InvalidSendMode);
+    val hasExplicitActionFailureBehaviour = (sendMode & (SEND_MODE_IGNORE_ERRORS | SEND_MODE_BOUNCE_ON_ACTION_FAIL)) != 0;
+    // otherwise, if the action fails, the TX reverts (reverting the confirmation too) but no bounce occurs.
+    assert (hasExplicitActionFailureBehaviour) throw (Receiver_Error.InvalidSendMode);
 
     val preparedMsg = createMessage(options);
     self.total += match (options.value) {
