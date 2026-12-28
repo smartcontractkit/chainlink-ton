@@ -46,7 +46,7 @@ type service struct {
 	pollPeriod              time.Duration // How often to poll for new blocks
 	lastProcessedBlockSeqNo uint32        // Last processed masterchain sequence number
 	startingLookback        time.Duration // How far back to look when starting up
-	blockTime               time.Duration // Expected block time for calculations(approximately 2.5 seconds)
+	blockTime               time.Duration // Expected block time for calculations (approximately 400 ms)
 
 	// configuration for transaction loading and log storage
 	pageSize        uint32 // Number of transactions to fetch per API call
