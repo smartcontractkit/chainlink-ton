@@ -571,7 +571,7 @@ func (t *Txm) cleanup() {
 		return
 	}
 	currentTimeMs := uint64(now.UnixMilli()) // exact, validated above
-	retentionMs := uint64(t.config.FinalizedTxRetention.Duration().Milliseconds())
+	retentionMs := durationToMillis(t.config.FinalizedTxRetention.Duration())
 	finalizedLTs, expiredLTs := t.accountStore.CleanupAll(currentTimeMs, retentionMs)
 
 	if len(finalizedLTs) > 0 || len(expiredLTs) > 0 {

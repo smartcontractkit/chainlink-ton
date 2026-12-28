@@ -133,3 +133,12 @@ func validatePositiveDuration(name string, d *config.Duration) error {
 	}
 	return nil
 }
+
+// durationToMillis converts d to milliseconds for the tx store. Non-positive durations map to 0,
+// and the largest representable duration is far below the uint64 milliseconds limit.
+func durationToMillis(d time.Duration) uint64 {
+	if d <= 0 {
+		return 0
+	}
+	return uint64(d.Milliseconds()) //nolint:gosec // G115: d is positive and well inside the uint64 milliseconds range
+}

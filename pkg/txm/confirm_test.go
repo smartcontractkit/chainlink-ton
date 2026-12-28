@@ -70,7 +70,7 @@ func TestCheckUnconfirmed_FinalizesOnlyCompleteTraces(t *testing.T) {
 	// would look far older than the retention, so this cleanup would drop the status right away.
 	finalizedLTs, _ := txm.accountStore.CleanupAll(
 		uint64(time.Now().UnixMilli()),
-		uint64(cfg.FinalizedTxRetention.Duration().Milliseconds()),
+		durationToMillis(cfg.FinalizedTxRetention.Duration()),
 	)
 	require.Empty(t, finalizedLTs)
 	requireStatus(tracetracking.Finalized)
