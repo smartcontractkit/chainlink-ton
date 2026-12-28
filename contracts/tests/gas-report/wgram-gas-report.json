@@ -1,7 +1,7 @@
 [
   {
     "label": "current",
-    "createdAt": "2026-11-20T15:27:42.458Z",
+    "createdAt": "2026-12-28T12:34:16.004Z",
     "result": {
       "JettonMinter": {
         "sendTopUpTons": {
@@ -11,11 +11,11 @@
           },
           "cells": {
             "kind": "init",
-            "value": "33"
+            "value": "34"
           },
           "bits": {
             "kind": "init",
-            "value": "13822"
+            "value": "13891"
           }
         },
         "0xd372158c": {
@@ -25,11 +25,67 @@
           },
           "cells": {
             "kind": "init",
-            "value": "33"
+            "value": "34"
           },
           "bits": {
             "kind": "init",
-            "value": "13822"
+            "value": "13891"
+          }
+        },
+        "sendMint": {
+          "gasUsed": {
+            "kind": "init",
+            "value": "1937"
+          },
+          "cells": {
+            "kind": "init",
+            "value": "34"
+          },
+          "bits": {
+            "kind": "init",
+            "value": "13891"
+          }
+        },
+        "0x15": {
+          "gasUsed": {
+            "kind": "init",
+            "value": "7530"
+          },
+          "cells": {
+            "kind": "init",
+            "value": "34"
+          },
+          "bits": {
+            "kind": "init",
+            "value": "13891"
+          }
+        },
+        "0x178d4519": {
+          "gasUsed": {
+            "kind": "init",
+            "value": "4617"
+          },
+          "cells": {
+            "kind": "init",
+            "value": "34"
+          },
+          "bits": {
+            "kind": "init",
+            "value": "13891"
+          }
+        },
+        "0xd53276db": {
+          "gasUsed": {
+            "kind": "init",
+            "value": "309"
+          },
+          "cells": {
+            "kind": "init",
+            "value": "34"
+          },
+          "bits": {
+            "kind": "init",
+            "value": "13891"
           }
         }
       },

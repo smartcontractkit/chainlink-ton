@@ -202,6 +202,11 @@ export class WgramCostHarness implements c.Contract {
         return r.readBigInt();
     }
 
+    async getGasConsumptionMintNew(provider: ContractProvider): Promise<bigint> {
+        const r = StackReader.fromGetMethod(1, await provider.get('get_gasConsumptionMintNew', []));
+        return r.readBigInt();
+    }
+
     async getMessageSizeBurnNotificationBits(provider: ContractProvider): Promise<bigint> {
         const r = StackReader.fromGetMethod(1, await provider.get('get_messageSizeBurnNotificationBits', []));
         return r.readBigInt();
@@ -219,6 +224,16 @@ export class WgramCostHarness implements c.Contract {
 
     async getMessageSizeReturnExcessesCells(provider: ContractProvider): Promise<bigint> {
         const r = StackReader.fromGetMethod(1, await provider.get('get_messageSizeReturnExcessesCells', []));
+        return r.readBigInt();
+    }
+
+    async getMessageSizeMintStateInitBits(provider: ContractProvider): Promise<bigint> {
+        const r = StackReader.fromGetMethod(1, await provider.get('get_messageSizeMintStateInitBits', []));
+        return r.readBigInt();
+    }
+
+    async getMessageSizeMintStateInitCells(provider: ContractProvider): Promise<bigint> {
+        const r = StackReader.fromGetMethod(1, await provider.get('get_messageSizeMintStateInitCells', []));
         return r.readBigInt();
     }
 
