@@ -23,6 +23,7 @@ func TestConfig_ApplyDefaults(t *testing.T) {
 		assert.Equal(t, DefaultConfigSet.MaxSendRetryDelay, cfg.MaxSendRetryDelay)
 		assert.Equal(t, DefaultConfigSet.TxExpiration, cfg.TxExpiration)
 		assert.Equal(t, DefaultConfigSet.CleanupInterval, cfg.CleanupInterval)
+		assert.Equal(t, DefaultConfigSet.FinalizedTxRetention, cfg.FinalizedTxRetention)
 	})
 
 	t.Run("preserves custom values and applies defaults to missing fields", func(t *testing.T) {
@@ -45,6 +46,7 @@ func TestConfig_ApplyDefaults(t *testing.T) {
 		assert.Equal(t, customRetryDelay, cfg.MaxSendRetryDelay)
 		assert.Equal(t, DefaultConfigSet.TxExpiration, cfg.TxExpiration)
 		assert.Equal(t, DefaultConfigSet.CleanupInterval, cfg.CleanupInterval)
+		assert.Equal(t, DefaultConfigSet.FinalizedTxRetention, cfg.FinalizedTxRetention)
 		assert.NoError(t, cfg.ValidateConfig())
 	})
 
@@ -57,6 +59,7 @@ func TestConfig_ApplyDefaults(t *testing.T) {
 			MaxSendRetryDelay:    config.MustNewDuration(1 * time.Minute),
 			TxExpiration:         config.MustNewDuration(10 * time.Minute),
 			CleanupInterval:      config.MustNewDuration(120 * time.Minute),
+			FinalizedTxRetention: config.MustNewDuration(3 * time.Hour),
 		}
 
 		original := customConfig
@@ -69,6 +72,7 @@ func TestConfig_ApplyDefaults(t *testing.T) {
 		assert.Equal(t, original.MaxSendRetryAttempts, customConfig.MaxSendRetryAttempts)
 		assert.Equal(t, original.TxExpiration, customConfig.TxExpiration)
 		assert.Equal(t, original.CleanupInterval, customConfig.CleanupInterval)
+		assert.Equal(t, original.FinalizedTxRetention, customConfig.FinalizedTxRetention)
 	})
 }
 
@@ -107,6 +111,7 @@ func TestConfig_ValidateConfig(t *testing.T) {
 		{"MaxSendRetryDelay", func(c *Config, d *config.Duration) { c.MaxSendRetryDelay = d }},
 		{"TxExpiration", func(c *Config, d *config.Duration) { c.TxExpiration = d }},
 		{"CleanupInterval", func(c *Config, d *config.Duration) { c.CleanupInterval = d }},
+		{"FinalizedTxRetention", func(c *Config, d *config.Duration) { c.FinalizedTxRetention = d }},
 		{"SendTimeout", func(c *Config, d *config.Duration) { c.SendTimeout = d }},
 		{"TraceTimeout", func(c *Config, d *config.Duration) { c.TraceTimeout = d }},
 	}

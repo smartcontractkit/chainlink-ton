@@ -28,11 +28,12 @@ type Config struct {
 	MaxSendRetryDelay    *config.Duration // Maximum delay between attempts
 	MaxSendRetryAttempts uint             // Max attempts, the first one included, before giving up broadcasting
 
-	TxExpiration       *config.Duration // Time a transaction has to be broadcast, from when it is enqueued, and to be finalized, from when it is broadcast
-	CleanupInterval    *config.Duration // Interval to clean up finalized and expired transactions
-	SendTimeout        *config.Duration // Timeout for each SendWaitTransaction call to prevent hanging
-	TraceTimeout       *config.Duration // Timeout for each WaitForTrace call to prevent hanging
-	EnableTraceLogging *bool            // Whether to gather and log full transaction traces for debugging
+	TxExpiration         *config.Duration // Time a transaction has to be broadcast, from when it is enqueued, and to be finalized, from when it is broadcast
+	CleanupInterval      *config.Duration // Interval to clean up finalized and expired transactions
+	FinalizedTxRetention *config.Duration // How long a finalized transaction status is kept before it is cleaned up
+	SendTimeout          *config.Duration // Timeout for each SendWaitTransaction call to prevent hanging
+	TraceTimeout         *config.Duration // Timeout for each WaitForTrace call to prevent hanging
+	EnableTraceLogging   *bool            // Whether to gather and log full transaction traces for debugging
 }
 
 var DefaultConfigSet = Config{
@@ -45,11 +46,12 @@ var DefaultConfigSet = Config{
 	MaxSendRetryAttempts: 5,
 	MaxSendRetryDelay:    config.MustNewDuration(10 * time.Second),
 
-	TxExpiration:       config.MustNewDuration(5 * time.Minute),
-	CleanupInterval:    config.MustNewDuration(60 * time.Minute),
-	SendTimeout:        config.MustNewDuration(30 * time.Second),
-	TraceTimeout:       config.MustNewDuration(60 * time.Second),
-	EnableTraceLogging: new(true),
+	TxExpiration:         config.MustNewDuration(5 * time.Minute),
+	CleanupInterval:      config.MustNewDuration(60 * time.Minute),
+	FinalizedTxRetention: config.MustNewDuration(60 * time.Minute),
+	SendTimeout:          config.MustNewDuration(30 * time.Second),
+	TraceTimeout:         config.MustNewDuration(60 * time.Second),
+	EnableTraceLogging:   new(true),
 }
 
 func (c *Config) ApplyDefaults() {
@@ -77,6 +79,9 @@ func (c *Config) ApplyDefaults() {
 	}
 	if c.CleanupInterval == nil {
 		c.CleanupInterval = DefaultConfigSet.CleanupInterval
+	}
+	if c.FinalizedTxRetention == nil {
+		c.FinalizedTxRetention = DefaultConfigSet.FinalizedTxRetention
 	}
 	if c.SendTimeout == nil {
 		c.SendTimeout = DefaultConfigSet.SendTimeout
@@ -109,6 +114,7 @@ func (c *Config) ValidateConfig() (err error) {
 
 	err = errors.Join(err, validatePositiveDuration("TxExpiration", c.TxExpiration))
 	err = errors.Join(err, validatePositiveDuration("CleanupInterval", c.CleanupInterval))
+	err = errors.Join(err, validatePositiveDuration("FinalizedTxRetention", c.FinalizedTxRetention))
 	err = errors.Join(err, validatePositiveDuration("SendTimeout", c.SendTimeout))
 	err = errors.Join(err, validatePositiveDuration("TraceTimeout", c.TraceTimeout))
 

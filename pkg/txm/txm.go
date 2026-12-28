@@ -515,7 +515,7 @@ func (t *Txm) checkUnconfirmed(ctx context.Context) {
 			}
 			traceSucceeded := result == tracetracking.ResultSuccess
 
-			if err := txStore.MarkFinalized(unconfirmedTx.LT, traceSucceeded, exitCode); err != nil {
+			if err := txStore.MarkFinalized(unconfirmedTx.LT, traceSucceeded, exitCode, uint64(tx.FinalizedAt.UnixMilli())); err != nil {
 				t.logger.Errorw("failed to mark tx as finalized in TxStore", "LT", unconfirmedTx.LT, "error", err)
 				continue
 			}
@@ -540,7 +540,7 @@ func (t *Txm) checkUnconfirmed(ctx context.Context) {
 	t.metrics.SetPendingTxs(ctx, totalPending)
 }
 
-// Periodically cleans up finalized and expired transactions from the TxStore.
+// Periodically cleans up expired transactions and finalized transactions past their retention.
 func (t *Txm) cleanupLoop() {
 	defer t.done.Done()
 
@@ -571,7 +571,8 @@ func (t *Txm) cleanup() {
 		return
 	}
 	currentTimeMs := uint64(now.UnixMilli()) // exact, validated above
-	finalizedLTs, expiredLTs := t.accountStore.CleanupAll(currentTimeMs)
+	retentionMs := uint64(t.config.FinalizedTxRetention.Duration().Milliseconds())
+	finalizedLTs, expiredLTs := t.accountStore.CleanupAll(currentTimeMs, retentionMs)
 
 	if len(finalizedLTs) > 0 || len(expiredLTs) > 0 {
 		t.logger.Infow("cleaned up transactions",
@@ -579,6 +580,7 @@ func (t *Txm) cleanup() {
 			"finalizedLTs", finalizedLTs,
 			"expired", len(expiredLTs),
 			"expiredLTs", expiredLTs,
+			"finalizedRetention", t.config.FinalizedTxRetention.Duration(),
 			"currentTimeMs", currentTimeMs)
 	} else {
 		t.logger.Debugw("cleanup completed, no transactions removed")

@@ -656,7 +656,7 @@ func TestBroadcastWithRetry_ExternalMessageReuse(t *testing.T) {
 		require.Len(t, unconfirmed, 1)
 		trackedUntil := tx.BroadcastAt.Add(txm.config.TxExpiration.Duration())
 		require.Equal(t, uint64(trackedUntil.UnixMilli()), unconfirmed[0].ExpirationMs)
-		_, expired := txm.accountStore.CleanupAll(uint64(time.Now().UnixMilli()))
+		_, expired := txm.accountStore.CleanupAll(uint64(time.Now().UnixMilli()), uint64(txm.config.FinalizedTxRetention.Duration().Milliseconds()))
 		require.Empty(t, expired)
 		require.Len(t, txStore.GetUnconfirmed(), 1)
 	})
