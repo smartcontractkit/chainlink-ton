@@ -12,6 +12,7 @@ import { crc32 } from 'zlib'
 import * as coverage from '../../coverage/coverage'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { errorCode, facilityId } from '../../../testing/helpers/common/wrapperUtils'
+import { TVMError } from '../../utils/tvmErrors'
 import EVM_ADDRESS from '../../utils/evmAddress'
 import { FeeTokens } from '@chainlink/ton-ccip-contracts'
 
@@ -91,6 +92,7 @@ describe('SendExecutor - Unit tests', () => {
 
   beforeAll(async () => {
     blockchain = await Blockchain.create()
+    blockchain.now = 1 // Freze time
 
     if (process.env['COVERAGE'] === 'true') {
       blockchain.enableCoverage()
@@ -264,7 +266,7 @@ describe('SendExecutor - Unit tests', () => {
           : [],
         chainFamilySelector: ChainFamilySelectors.evm,
         msg: send.msg,
-        context: beginCell().endCell(),
+        context: Cell.EMPTY,
       }),
     )
 
@@ -861,7 +863,7 @@ describe('SendExecutor - Unit tests', () => {
         ],
         chainFamilySelector: ChainFamilySelectors.evm,
         msg: tokenOnrampSend.msg,
-        context: beginCell().endCell(),
+        context: Cell.EMPTY,
       }),
     )
 
@@ -905,7 +907,7 @@ describe('SendExecutor - Unit tests', () => {
         ],
         chainFamilySelector: ChainFamilySelectors.evm,
         msg: tokenOnrampSend.msg,
-        context: beginCell().endCell(),
+        context: Cell.EMPTY,
       }),
     )
 
@@ -939,7 +941,7 @@ describe('SendExecutor - Unit tests', () => {
         ],
         chainFamilySelector: ChainFamilySelectors.evm,
         msg: tokenOnrampSend.msg,
-        context: beginCell().endCell(),
+        context: Cell.EMPTY,
       }),
     )
 
@@ -1023,7 +1025,7 @@ describe('SendExecutor - Unit tests', () => {
         ],
         chainFamilySelector: ChainFamilySelectors.evm,
         msg: tokenOnrampSend.msg,
-        context: beginCell().endCell(),
+        context: Cell.EMPTY,
       }),
     )
 
@@ -1584,6 +1586,162 @@ describe('SendExecutor - Unit tests', () => {
       to: sendExecutor.address,
       success: false,
       exitCode: 63, // Tries to load different message
+    })
+  })
+
+  // The dispatcher raises the gas limit only after the sender is authenticated: before that the
+  // reply's own value pays for the compute. An unauthenticated message must be rejected without
+  // the executor covering the failed compute from its balance, or anyone could drain it.
+  describe('unauthenticated callbacks', () => {
+    // Covers the authentication path at the reference gas price, so the callback reaches the
+    // sender check and is rejected with Unauthorized.
+    const callbackValue = toNano('0.05')
+    // Does not even cover the authentication path: with the gas limit raised before the sender
+    // check, the executor would have to pay the shortfall from its own balance.
+    const starvingValue = toNano('0.0001')
+
+    async function expectRejectedWithoutBalanceLoss(
+      sendExecutor: SandboxContract<sx.CCIPSendExecutor>,
+      send: (value: bigint) => Promise<SendMessageResult & { result: void }>,
+    ) {
+      const before = (await blockchain.getContract(sendExecutor.address)).balance
+
+      // The callback is rejected as unauthorized; its value is bounced back.
+      const rejected = await send(callbackValue)
+      expect(rejected.transactions).toHaveTransaction({
+        to: sendExecutor.address,
+        success: false,
+        exitCode: sx.CCIPSendExecutor.Errors['CCIPSendExecutor_Error.Unauthorized'],
+      })
+
+      // A message that cannot pay for the authentication path fails on its own value alone.
+      const starved = await send(starvingValue)
+      expect(starved.transactions).toHaveTransaction({
+        to: sendExecutor.address,
+        success: false,
+        exitCode: TVMError.ComputePhaseOutOfGas,
+      })
+
+      const after = (await blockchain.getContract(sendExecutor.address)).balance
+      expect(after).toBeGreaterThanOrEqual(before)
+    }
+
+    // Executor in OnGoingFeeReservation, waiting for the OnRamp's confirmation.
+    async function inFeeReservation() {
+      const { sendExecutor } = await afterExecute({
+        send: tokenOnrampSend,
+        tokenRegistry: tokenRegistryMock.address,
+      })
+      await sendExecutor.sendFeeQuoterMessageValidated(
+        feeQuoterMock.getSender(),
+        toNano('0.3'),
+        sx.FeeQuoter_MessageValidated.create({
+          fee: sx.Fee.create({ feeTokenAmount: FeeTokenAmount, feeValueJuels: toNano('0.1') }),
+          destOverheads: [
+            sx.FeeQuoter_DestOverhead.create({ destGasOverhead: 90_000n, destBytesOverhead: 0n }),
+          ],
+          chainFamilySelector: ChainFamilySelectors.evm,
+          msg: tokenOnrampSend.msg,
+          context: Cell.EMPTY,
+        }),
+      )
+      return sendExecutor
+    }
+
+    it('rejects OnRamp_ExecutorFeeReserved from a non-OnRamp sender', async () => {
+      const sendExecutor = await inFeeReservation()
+      await expectRejectedWithoutBalanceLoss(sendExecutor, (value) =>
+        sendExecutor.sendOnRampExecutorFeeReserved(deployer.getSender(), value, {
+          executorId: 0n,
+        }),
+      )
+    })
+
+    // The registry callbacks arrive in TokenRegistryAccess, after the fee was reserved.
+    async function inTokenRegistryAccess() {
+      const { sendExecutor } = await afterFeeReserved({
+        send: tokenOnrampSend,
+        tokenRegistry: tokenRegistryMock.address,
+      })
+      return sendExecutor
+    }
+
+    it('rejects TokenAdminRegistry_TokenInfo from a non-registry sender', async () => {
+      const sendExecutor = await inTokenRegistryAccess()
+      await expectRejectedWithoutBalanceLoss(sendExecutor, (value) =>
+        sendExecutor.sendTokenAdminRegistryTokenInfo(deployer.getSender(), value, {
+          queryId: 0n,
+          token: FeeTokens.native,
+          version: 0n,
+          poolInfo: null,
+        }),
+      )
+    })
+
+    it('rejects TokenAdminRegistry_GetTokenInfoFailed from a non-registry sender', async () => {
+      const sendExecutor = await inTokenRegistryAccess()
+      await expectRejectedWithoutBalanceLoss(sendExecutor, (value) =>
+        sendExecutor.sendTokenAdminRegistryGetTokenInfoFailed(deployer.getSender(), value, {
+          queryId: 0n,
+          token: FeeTokens.native,
+        }),
+      )
+    })
+
+    it('rejects TokenPool_LockOrBurnFailure from a non-pool sender in the lock-or-burn state', async () => {
+      const { sendExecutor } = await afterLockOrBurnRequested()
+      await expectRejectedWithoutBalanceLoss(sendExecutor, (value) =>
+        sendExecutor.sendTokenPoolLockOrBurnFailure(deployer.getSender(), value, {
+          queryId: 1n,
+          errorCode: -14n,
+        }),
+      )
+    })
+
+    it('rejects TokenPool_LockOrBurnFailure from a non-pool sender in the withdraw state', async () => {
+      const { sendExecutor } = await afterWithdrawRequested()
+      await expectRejectedWithoutBalanceLoss(sendExecutor, (value) =>
+        sendExecutor.sendTokenPoolLockOrBurnFailure(deployer.getSender(), value, {
+          queryId: 1n,
+          errorCode: -14n,
+        }),
+      )
+    })
+
+    it('rejects Router_LockOrBurnFailed from a non-Router sender', async () => {
+      const { sendExecutor, tokenPool } = await afterLockOrBurnRequested()
+      await expectRejectedWithoutBalanceLoss(sendExecutor, (value) =>
+        sendExecutor.sendRouterLockOrBurnFailed(deployer.getSender(), value, {
+          queryId: 1n,
+          tokenPool,
+          errorCode: -14n,
+        }),
+      )
+    })
+
+    it('rejects Router_LockOrBurnWithdrawFailed from a non-Router sender', async () => {
+      const { sendExecutor, tokenPool } = await afterWithdrawRequested()
+      await expectRejectedWithoutBalanceLoss(sendExecutor, (value) =>
+        sendExecutor.sendRouterLockOrBurnWithdrawFailed(deployer.getSender(), value, {
+          queryId: 1n,
+          tokenPool,
+          errorCode: -14n,
+        }),
+      )
+    })
+
+    it('rejects TokenPool_LockOrBurnFinished from a non-pool sender', async () => {
+      const { sendExecutor } = await afterWithdrawRequested()
+      await expectRejectedWithoutBalanceLoss(sendExecutor, (value) =>
+        sendExecutor.sendTokenPoolLockOrBurnFinished(deployer.getSender(), value, {
+          queryId: 1n,
+          out: tp.TokenPool_LockOrBurnOutV1.create({
+            destTokenAddress: EVM_ADDRESS,
+            destPoolData: Cell.EMPTY,
+          }),
+          destTokenAmount: AmountOfTokens,
+        }),
+      )
     })
   })
 

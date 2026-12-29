@@ -16,6 +16,12 @@ Rules the tuning phase applies:
 - Reserves are taken where control leaves CCIP (executors before a pool call, Router before
   `ccipReceive`) so finalization is funded when control comes back, instead of relying on what the
   pool or receiver forwards.
+- A callback that arrives with a fixed value raises its gas limit (`setGasLimitToMaximum`) only
+  *after* it authenticates the sender, so the rest of the handler is paid from the executor's
+  balance and a gas price rise cannot fail the compute phase silently (a non-bounceable reply would
+  leave the fee reservation stranded). The carried value only has to cover the state load and the
+  sender checks; the auth path of every executor callback is measured in
+  `tests/gas-report/ccip` against the value it carries.
 
 ## Send
 
@@ -26,9 +32,9 @@ Rules the tuning phase applies:
 | `Deployable.InitializeAndSend`        | owner only                                  | self message `m1`                                                                                         | the rest of the inbound value stays on the executor and funds the token path            |
 | `SendExecutor.Execute`                | `SendExecutor_Costs.Execute()` 0.192        | `FeeQuoter_GetValidatedFee` `m64`                                                                         | the rest of the value stays on the balance as `Reserve(hasTokens)`                      |
 | `FeeQuoter.GetValidatedFee`           | `FeeQuoter_Costs.GetValidatedFee()` 0.147   | `MessageValidated` / `MessageValidationFailed` `m64`                                                      | the reply echoes the message                                                            |
-| `SendExecutor.MessageValidated`       | `fee + CCIPSend() <= value` else error exit | `OnRamp_ExecutorReserveFee` fixed `fee + 0.0025` `m1`                                                     |                                                                                         |
-| `OnRamp.ExecutorReserveFee`           | none                                        | reserve `fee`, `ExecutorFeeReserved` `m128`                                                               |                                                                                         |
-| `SendExecutor.FeeReserved`            | none                                        | no tokens: exit; tokens: `TokenAdminRegistry_GetTokenInfo` fixed `cost()` 0.008 `m1`                      |                                                                                         |
+| `SendExecutor.MessageValidated`       | `fee + CCIPSend() <= value` else error exit | `OnRamp_ExecutorReserveFee` fixed `fee + 0.0015` `m1`                                                      |                                                                                         |
+| `OnRamp.ExecutorReserveFee`           | none                                        | reserve `fee`, `ExecutorFeeReserved` `m128`                                                               | the reply covers the executor's auth path (gas report)                                   |
+| `SendExecutor.FeeReserved`            | auth path only                              | no tokens: exit; tokens: `TokenAdminRegistry_GetTokenInfo` fixed `cost()` 0.008 `m1`                      | raises the gas limit after the sender check; the balance pays the rest                   |
 | `TokenAdminRegistry.GetTokenInfo`     | `cost()` 0.008                              | forward to entry `m64`, reply `m64`                                                                       | budgeted by the registry work                                                           |
 | `SendExecutor.TokenInfo`              | none                                        | `OnRamp_ExecutorRequestsLockOrBurn` fixed `cost(admission)` 0.0235 + 0.02 + admission `m1`                | admission (0.105 default) comes from the registry's `poolInfo`                          |
 | `OnRamp.ExecutorRequestsLockOrBurn`   | none                                        | `Router_LockOrBurn` `m64`                                                                                 |                                                                                         |
