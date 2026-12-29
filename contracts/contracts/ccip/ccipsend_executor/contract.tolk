@@ -61,6 +61,7 @@ fun onInternalMessage(in: InMessage) {
         OnRamp_ExecutorFeeReserved => {
             var this = CCIPSendExecutor<CCIPSendExecutor_State_OnGoingFeeReservation>.load();
             assert (this.addresses.load().onramp == in.senderAddress) throw (CCIPSendExecutor_Error.Unauthorized);
+            setGasLimitToMaximum();
             this.onFeeReserved(msg);
         }
         // Sender must be the TokenAdminRegistry
@@ -68,6 +69,7 @@ fun onInternalMessage(in: InMessage) {
             var this = CCIPSendExecutor<CCIPSendExecutor_State_TokenRegistryAccess>.load();
             assert (this.addresses.load().tokenRegistry!.load() == in.senderAddress) throw (CCIPSendExecutor_Error.Unauthorized);
             assert (msg.token == this.state.load().token) throw (CCIPSendExecutor_Error.Unauthorized);
+            setGasLimitToMaximum();
             this.onTokenInfoReceived(msg);
         }
         // Sender must be the TokenAdminRegistry
@@ -75,6 +77,7 @@ fun onInternalMessage(in: InMessage) {
             val this = CCIPSendExecutor<CCIPSendExecutor_State_TokenRegistryAccess>.load();
             assert (this.addresses.load().tokenRegistry!.load() == in.senderAddress) throw (CCIPSendExecutor_Error.Unauthorized);
             assert (msg.token == this.state.load().token) throw (CCIPSendExecutor_Error.Unauthorized);
+            setGasLimitToMaximum();
             this.onTokenInfoFailed(msg);
         }
         // Sender must be the TokenPool
@@ -86,6 +89,7 @@ fun onInternalMessage(in: InMessage) {
         TokenPool_LockOrBurnFinished => {
             var this = CCIPSendExecutor<CCIPSendExecutor_State_TokenPool_Withdraw>.load();
             assert (this.state.load().tokenPool == in.senderAddress) throw (CCIPSendExecutor_Error.Unauthorized);
+            setGasLimitToMaximum();
             this.onConfirmWithdraw(msg);
         }
         // Structured pool failures can arrive either before custody withdrawal
@@ -95,10 +99,12 @@ fun onInternalMessage(in: InMessage) {
             if (st.state is Cell<CCIPSendExecutor_State_TokenPool_LockOrBurn>) {
                 val this = CCIPSendExecutor<CCIPSendExecutor_State_TokenPool_LockOrBurn>.load();
                 assert (this.state.load().tokenPool == in.senderAddress) throw (CCIPSendExecutor_Error.Unauthorized);
+                setGasLimitToMaximum();
                 this.onLockOrBurnFailure(msg);
             } else {
                 val this = CCIPSendExecutor<CCIPSendExecutor_State_TokenPool_Withdraw>.load();
                 assert (this.state.load().tokenPool == in.senderAddress) throw (CCIPSendExecutor_Error.Unauthorized);
+                setGasLimitToMaximum();
                 this.onLockOrBurnFailure(msg);
             }
         }
@@ -109,6 +115,7 @@ fun onInternalMessage(in: InMessage) {
             val addresses = lazy this.addresses.load();
             assert (addresses.router == in.senderAddress || addresses.onramp == in.senderAddress) throw (CCIPSendExecutor_Error.Unauthorized);
             assert (state.tokenPool == msg.tokenPool) throw (CCIPSendExecutor_Error.Unauthorized);
+            setGasLimitToMaximum();
             this.onLockOrBurnFailed(msg);
         }
         // The Router or OnRamp reports a pre-custody withdraw failure.
@@ -118,6 +125,7 @@ fun onInternalMessage(in: InMessage) {
             val addresses = lazy this.addresses.load();
             assert (addresses.router == in.senderAddress || addresses.onramp == in.senderAddress) throw (CCIPSendExecutor_Error.Unauthorized);
             assert (state.tokenPool == msg.tokenPool) throw (CCIPSendExecutor_Error.Unauthorized);
+            setGasLimitToMaximum();
             this.onLockOrBurnWithdrawFailed(msg);
         }
         else => {
@@ -248,7 +256,6 @@ fun CCIPSendExecutor<CCIPSendExecutor_State_OnGoingFeeReservation>.onFeeReserved
     val tokenAmounts = message.tokenAmounts;
     // If token amounts is empty finalize the message.
     if (tokenAmounts.empty()) {
-        setGasLimitToMaximum();
         // No token transfer, so there are no pool-supplied details to report.
         self.exitSuccessfully(chargedFee, null);
         return;
@@ -385,7 +392,6 @@ fun CCIPSendExecutor<CCIPSendExecutor_State_TokenPool_LockOrBurn>.onConfirmLockO
 }
 
 fun CCIPSendExecutor<CCIPSendExecutor_State_TokenPool_Withdraw>.onConfirmWithdraw(mutate self, _msg: TokenPool_LockOrBurnFinished) {
-    setGasLimitToMaximum();
     // Emit from our pre-custody snapshot, not the pool's reply, so a misbehaving pool
     // cannot alter lockOrBurnOut/destTokenAmount after the tokens were locked/burned.
     val state = self.state.load();

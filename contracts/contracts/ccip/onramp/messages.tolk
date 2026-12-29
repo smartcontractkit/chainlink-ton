@@ -225,9 +225,14 @@ fun OnRamp_Costs.ExecutorFinishedSuccessfully(): int {
 
 // Minimum value for the executor's fee reservation request. The fee itself is
 // attached separately and is kept on the OnRamp by reserveGramsOnBalance.
+//
+// What is left of this value after the OnRamp's own fees is all the executor gets to
+// authenticate the non-bounceable ExecutorFeeReserved reply (state load and sender
+// checks) before it raises its gas limit and starts paying from its own balance. The
+// gas report measures that path against this reply (tests/gas-report/ccip).
 @inline
 fun OnRamp_Costs.ExecutorReserveFee(): int {
-    return grams("0.0015"); // computeFee + ExecutorFeeReserved fwdFee
+    return grams("0.0015"); // OnRamp computeFee + ExecutorFeeReserved fwdFee + the executor's auth path
 }
 
 // Minimum value for calling OnRamp_ExecutorFinishedWithError. Sized like the success path, which
