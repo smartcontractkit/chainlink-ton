@@ -14,8 +14,10 @@ contract CCIPReceiver {
 
     storage: MockCCIPReceiver_Storage
     incomingMessages: CCIPReceiver_InMessage
+    outgoingMessages: CCIPReceiver_OutMessage
 }
 
 struct MockCCIPReceiver_Storage {}
 
 type CCIPReceiver_InMessage = Receiver_CCIPReceiveV2
+type CCIPReceiver_OutMessage = Router_CCIPReceiveConfirm
