@@ -468,9 +468,8 @@ fun sendLockOrBurnFailed(executor: address, tokenPool: address, queryId: uint64,
     failed.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 }
 
-/// Settles a pre-custody withdraw failure with an executor failure. The outbound rate limit is
-/// consumed only when custody arrives, so no pool refund is needed here. A single message leaves,
-/// so the inbound value can be carried directly.
+/// Settles a pre-custody withdraw failure with an executor failure. A single message leaves, so the
+/// inbound value can be carried directly.
 fun settleWithdrawFailure(
     executor: address,
     queryId: uint64,
