@@ -1,6 +1,7 @@
 package txm
 
 import (
+	"errors"
 	"fmt"
 	"math/big"
 	"sort"
@@ -24,24 +25,79 @@ type FinalizedTx struct {
 	TotalActionFees *big.Int
 	ExitCode        tvm.ExitCode
 	TraceSucceeded  bool
+	MaxDebit        tlb.Coins
+	CarriesAll      bool
 }
 
-// TxStore tracks broadcast & unconfirmed txs per account address per chain id
+// TxStore tracks queued, broadcast & unconfirmed txs per account address per chain id
 type TxStore struct {
 	lock sync.RWMutex
 
+	queuedTxs      map[*Tx]struct{}          // transactions reserving balance until their broadcast ends
 	unconfirmedTxs map[uint64]*UnconfirmedTx // broadcasted transactions awaiting trace finalization
 	finalizedTxs   map[uint64]*FinalizedTx   // finalized and errored transactions held onto for status
 }
 
 func NewTxStore() *TxStore {
 	return &TxStore{
+		queuedTxs:      map[*Tx]struct{}{},
 		unconfirmedTxs: map[uint64]*UnconfirmedTx{},
 		finalizedTxs:   map[uint64]*FinalizedTx{},
 	}
 }
 
-// AddUnconfirmed adds a new unconfirmed transaction by lamport time.
+// Reserve queues tx if balance, less the debits it doesn't reflect yet, covers it. balance and
+// lastTxLT must come from the same account snapshot. A carry-all tx drains whatever the wallet
+// has when it executes, so it is only admitted alone.
+func (s *TxStore) Reserve(tx *Tx, balance *big.Int, lastTxLT uint64) error {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+
+	reserved := new(big.Int)
+	outstanding, carryAllOutstanding := 0, false
+	count := func(maxDebit tlb.Coins, carriesAll bool) {
+		reserved.Add(reserved, maxDebit.Nano())
+		outstanding++
+		carryAllOutstanding = carryAllOutstanding || carriesAll
+	}
+	for queued := range s.queuedTxs {
+		count(queued.MaxDebit, queued.carriesAllBalance())
+	}
+	for lt, unconfirmed := range s.unconfirmedTxs {
+		if lt > lastTxLT {
+			count(unconfirmed.Tx.MaxDebit, unconfirmed.Tx.carriesAllBalance())
+		}
+	}
+	for lt, finalized := range s.finalizedTxs {
+		if lt > lastTxLT {
+			count(finalized.MaxDebit, finalized.CarriesAll)
+		}
+	}
+
+	if carryAllOutstanding {
+		return errors.New("a queued transaction carries the whole remaining balance")
+	}
+	if tx.carriesAllBalance() && outstanding > 0 {
+		return fmt.Errorf("cannot carry the whole remaining balance while %d queued transactions reserve part of it", outstanding)
+	}
+	available := new(big.Int).Sub(balance, reserved)
+	if available.Cmp(tx.MaxDebit.Nano()) < 0 {
+		return fmt.Errorf("insufficient balance for transmission: have %s, of which %s reserved by queued transactions, need %s",
+			tlb.FromNanoTON(balance), tlb.FromNanoTON(reserved), tx.MaxDebit)
+	}
+
+	s.queuedTxs[tx] = struct{}{}
+	return nil
+}
+
+// Release drops tx's reservation. It is a no-op once tx is unconfirmed.
+func (s *TxStore) Release(tx *Tx) {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	delete(s.queuedTxs, tx)
+}
+
+// AddUnconfirmed moves a transaction from queued to unconfirmed, by lamport time.
 func (s *TxStore) AddUnconfirmed(lt uint64, expirationMs uint64, tx *Tx) error {
 	s.lock.Lock()
 	defer s.lock.Unlock()
@@ -58,6 +114,7 @@ func (s *TxStore) AddUnconfirmed(lt uint64, expirationMs uint64, tx *Tx) error {
 		ExpirationMs: expirationMs,
 		Tx:           tx,
 	}
+	delete(s.queuedTxs, tx)
 
 	return nil
 }
@@ -82,6 +139,8 @@ func (s *TxStore) MarkFinalized(lt uint64, success bool, exitCode tvm.ExitCode) 
 		TotalActionFees: unconfirmedTx.Tx.ReceivedMessage.TotalActionFees,
 		ExitCode:        exitCode,
 		TraceSucceeded:  success,
+		MaxDebit:        unconfirmedTx.Tx.MaxDebit,
+		CarriesAll:      unconfirmedTx.Tx.carriesAllBalance(),
 	}
 
 	return nil

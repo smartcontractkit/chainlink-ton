@@ -205,7 +205,7 @@ func TestEnqueueReservesBalanceOfQueuedTransactions(t *testing.T) {
 	require.Len(t, tm.broadcastChan, 2)
 
 	// A failed broadcast releases its reservation.
-	tm.reservations.broadcastEnded(<-tm.broadcastChan, false, time.Time{})
+	tm.accountStore.GetTxStore(w.Address().String()).Release(<-tm.broadcastChan)
 	require.NoError(t, tm.Enqueue(request))
 	require.Len(t, tm.broadcastChan, 2)
 }
@@ -216,7 +216,7 @@ func TestEnqueueReleasesReservationWhenNotQueued(t *testing.T) {
 	request := Request{FromWallet: *w, ContractAddress: *w.WalletAddress(), Amount: tlb.MustFromTON("60")}
 
 	require.ErrorContains(t, tm.Enqueue(request), "broadcast channel full")
-	require.Empty(t, tm.reservations.byTx)
+	require.Empty(t, tm.accountStore.GetTxStore(w.Address().String()).queuedTxs)
 }
 
 func TestEnqueueCarryAllRemainingBalanceIsAdmittedAlone(t *testing.T) {

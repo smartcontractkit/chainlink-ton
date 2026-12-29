@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"math/big"
 	"sync"
 	"time"
 
@@ -61,7 +60,6 @@ type Txm struct {
 	messageClockSkew time.Duration
 	broadcastChan    chan *Tx
 	accountStore     *AccountStore
-	reservations     *balanceReservations
 	starter          services.StateMachine
 	done             sync.WaitGroup
 	stop             services.StopChan
@@ -107,7 +105,6 @@ func New(
 		messageClockSkew: broadcastClockSkew,
 		broadcastChan:    make(chan *Tx, config.BroadcastChanSize),
 		accountStore:     NewAccountStore(),
-		reservations:     newBalanceReservations(config.TxExpiration.Duration()),
 		stop:             make(chan struct{}),
 	}
 	for _, opt := range opts {
@@ -196,7 +193,7 @@ func (t *Txm) Enqueue(request Request) error {
 	defer cancel()
 
 	var account *tlb.Account
-	var maxAmount *big.Int
+	var maxDebit tlb.Coins
 	{
 		client, err := t.clientProvider(context.TODO())
 		if err != nil {
@@ -215,19 +212,20 @@ func (t *Txm) Enqueue(request Request) error {
 		if !transmitterAccount.IsActive || transmitterAccount.State == nil {
 			return fmt.Errorf("failed to get account status: account.IsActive: %v, account.State == nil: %v", transmitterAccount.IsActive, transmitterAccount.State == nil)
 		}
-		withGas, err := request.Amount.Add(*walletGas(request))
+		amountWithGas, err := request.Amount.Add(*walletGas(request))
 		if err != nil {
 			return fmt.Errorf("failed to add wallet gas: %w", err)
 		}
-		account, maxAmount = transmitterAccount, withGas.Nano()
+		account, maxDebit = transmitterAccount, amountWithGas
 	}
 
 	tx, err := newTx(request, time.Now(), t.config.TxExpiration.Duration())
 	if err != nil {
 		return err
 	}
-	carryAll := request.Mode&wallet.CarryAllRemainingBalance != 0
-	if err := t.reservations.reserve(tx, account.State.Balance.Nano(), account.LastTxLT, maxAmount, carryAll, time.Now()); err != nil {
+	tx.MaxDebit = maxDebit
+	txStore := t.accountStore.GetTxStore(tx.From.String())
+	if err := txStore.Reserve(tx, account.State.Balance.Nano(), account.LastTxLT); err != nil {
 		return err
 	}
 
@@ -244,7 +242,7 @@ func (t *Txm) Enqueue(request Request) error {
 		enqueueErr = errors.New("txm stopped, could not enqueue transaction")
 	}
 	if enqueueErr != nil {
-		t.reservations.release(tx)
+		txStore.Release(tx)
 	}
 	return enqueueErr
 }
@@ -271,8 +269,7 @@ func (t *Txm) broadcastLoop() {
 
 // broadcastTx signs and sends tx, then tracks it as unconfirmed.
 func (t *Txm) broadcastTx(ctx context.Context, tx *Tx) {
-	var err error
-	defer func() { t.reservations.broadcastEnded(tx, errors.Is(err, errOutcomeUnknown), time.Now()) }()
+	defer t.accountStore.GetTxStore(tx.From.String()).Release(tx)
 
 	t.logger.Debugw("broadcasting transaction", "to", tx.To.String(), "amount", tx.Amount.Nano().String())
 
@@ -364,7 +361,6 @@ func (t *Txm) broadcastWithRetry(ctx context.Context, tx *Tx, msg *wallet.Messag
 	if err != nil {
 		return err
 	}
-	t.reservations.processed(tx, receivedMessage.LamportTime)
 	t.onBroadcastSucceeded(tx, receivedMessage, txID)
 
 	// Record broadcast time and save to unconfirmed store.

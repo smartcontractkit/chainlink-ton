@@ -9,6 +9,7 @@ import (
 
 	"github.com/xssnick/tonutils-go/address"
 	"github.com/xssnick/tonutils-go/tlb"
+	"github.com/xssnick/tonutils-go/ton/wallet"
 	"github.com/xssnick/tonutils-go/tvm/cell"
 )
 
@@ -17,6 +18,7 @@ type Tx struct {
 	From            address.Address               // wallet used to send the message
 	To              address.Address               // destination address
 	Amount          tlb.Coins                     // amount to send
+	MaxDebit        tlb.Coins                     // balance the wallet needs to send the tx: Amount plus wallet gas
 	Body            *cell.Cell                    // optional body to attach
 	StateInit       *cell.Cell                    // optional, for deploying new contracts
 	Bounceable      bool                          // whether the destination is bounceable
@@ -52,6 +54,11 @@ func newTx(request Request, createdAt time.Time, ttl time.Duration) (*Tx, error)
 		Expiration: expiration,
 		ID:         request.ID,
 	}, nil
+}
+
+// carriesAllBalance reports whether the wallet sends its whole remaining balance with tx.
+func (tx *Tx) carriesAllBalance() bool {
+	return tx.Mode&wallet.CarryAllRemainingBalance != 0
 }
 
 // validateUnixSeconds32 errors unless t's unix seconds fit in a uint32, the type of a message's
