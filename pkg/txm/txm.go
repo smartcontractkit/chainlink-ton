@@ -177,6 +177,10 @@ func (t *Txm) Enqueue(request Request) error {
 		return fmt.Errorf("txm not ready: %w", err)
 	}
 
+	if _, err := parseStateInit(request.StateInit); err != nil {
+		return err
+	}
+
 	// NOTE: this will fail because the wallet is initialized with a signer and has no private key
 	// we should be validating this in chain.go/API client, not per enqueue since it's wasted signatures
 	// Ensure we can sign with the requested address
@@ -268,6 +272,7 @@ func (t *Txm) broadcastTx(ctx context.Context, tx *Tx) {
 	msg, err := newWalletMessage(tx)
 	if err != nil {
 		t.logger.Errorw("failed to build wallet message", "err", err, "to", tx.To.String())
+		t.metrics.IncrementFailedToBroadcastTxs(ctx)
 		return
 	}
 
@@ -304,12 +309,9 @@ func (t *Txm) broadcastTx(ctx context.Context, tx *Tx) {
 
 // newWalletMessage builds the wallet message for tx, attaching a StateInit only when tx has one.
 func newWalletMessage(tx *Tx) (*wallet.Message, error) {
-	var stateInit *tlb.StateInit
-	if tx.StateInit != nil {
-		stateInit = &tlb.StateInit{}
-		if err := tlb.Parse(stateInit, tx.StateInit); err != nil {
-			return nil, fmt.Errorf("failed to parse StateInit: %w", err)
-		}
+	stateInit, err := parseStateInit(tx.StateInit)
+	if err != nil {
+		return nil, err
 	}
 	return &wallet.Message{
 		Mode: tx.Mode,
@@ -325,6 +327,18 @@ func newWalletMessage(tx *Tx) (*wallet.Message, error) {
 			CreatedAt:   uint32(tx.CreatedAt.Unix()), //nolint:gosec // G115: fits in a uint32, see Tx.CreatedAt
 		},
 	}, nil
+}
+
+// parseStateInit parses an optional StateInit cell, returning nil if c is nil.
+func parseStateInit(c *cell.Cell) (*tlb.StateInit, error) {
+	if c == nil {
+		return nil, nil
+	}
+	stateInit := &tlb.StateInit{}
+	if err := tlb.Parse(stateInit, c); err != nil {
+		return nil, fmt.Errorf("failed to parse StateInit: %w", err)
+	}
+	return stateInit, nil
 }
 
 // broadcastWithRetry Attempts to broadcast a transaction with retries on failure. We only retry if there was a
