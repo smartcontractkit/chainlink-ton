@@ -16,9 +16,10 @@ import (
 // Status flow:
 //
 //	┌─────────────────────────────────────────┐
-//	↓                                         │ (validation fail)
+//	↓                                         │ (block pruned)
 //	NoRequest → Requested → Pending ──────────┘
-//	                           │
+//	                ↑          │
+//	                └──────────┤ (other lookup error)
 //	                           ↓ (success)
 //	                       Complete
 //
@@ -27,7 +28,8 @@ import (
 //  2. checkForReplayRequest() returns (prevBlock, fromBlock) → Pending
 //  3. applyReplayOverride() sets blockRange.Prev for (prev, to] processing
 //  4. On success: replayComplete() → Complete
-//     On failure: clearReplayRequest() → NoRequest
+//     On a pruned block: clearReplayRequest() → NoRequest
+//     On any other lookup error: retryReplayRequest() → Requested
 type replayInfo struct {
 	mut       sync.RWMutex
 	fromBlock uint32          // block to replay from (0 = no request)
@@ -142,8 +144,13 @@ func (lp *service) applyReplayOverride(ctx context.Context, blockRange *models.B
 	}
 	_, err := lp.lookupRequestedReplayBlock(ctx, blockToValidate, currentMasterchainBlock)
 	if err != nil {
-		lp.lggr.Warnw("replay rejected", "error", err, "fromBlock", fromBlock)
-		lp.clearReplayRequest()
+		if errors.Is(err, ton.ErrBlockNotFound) {
+			lp.lggr.Warnw("replay rejected", "error", err, "fromBlock", fromBlock)
+			lp.clearReplayRequest(fromBlock)
+		} else {
+			lp.lggr.Warnw("failed to validate replay block, will retry next tick", "error", err, "fromBlock", fromBlock)
+			lp.retryReplayRequest()
+		}
 		return blockRange, 0
 	}
 
@@ -208,12 +215,26 @@ func (lp *service) replayComplete(completedFromBlock, toBlock uint32) {
 	lp.replay.prevBlock = nil
 }
 
-// clearReplayRequest resets the replay state after rejection (e.g., block pruned, validation failed)
-func (lp *service) clearReplayRequest() {
+// clearReplayRequest resets the replay state after the replay from rejectedFromBlock was rejected.
+// A request for an earlier block that arrived in the meantime is kept, to process on the next tick.
+func (lp *service) clearReplayRequest(rejectedFromBlock uint32) {
 	lp.replay.mut.Lock()
 	defer lp.replay.mut.Unlock()
+
+	if lp.replay.fromBlock != rejectedFromBlock {
+		lp.replay.status = models.ReplayStatusRequested
+		return
+	}
 
 	lp.replay.status = models.ReplayStatusNoRequest
 	lp.replay.fromBlock = 0
 	lp.replay.prevBlock = nil
+}
+
+// retryReplayRequest moves the current request back to Requested, to process on the next tick.
+func (lp *service) retryReplayRequest() {
+	lp.replay.mut.Lock()
+	defer lp.replay.mut.Unlock()
+
+	lp.replay.status = models.ReplayStatusRequested
 }

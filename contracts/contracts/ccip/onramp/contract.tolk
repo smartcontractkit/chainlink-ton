@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
+import "@stdlib/exotic-cells"
 import "../../lib/access/ownable_2step";
 import "../../lib/utils";
 import "../../lib/versioning/upgradeable"
@@ -530,6 +531,10 @@ fun processPoolReturnData(msg: OnRamp_ExecutorRequestsWithdraw) {
     val (destPoolDataLen, snakeErr) = out.destPoolData.canonicalByteSnakeSafe();
     assert (snakeErr == 0) throw (OnRamp_Error.InvalidSourceTokenData);
     assert (destPoolDataLen <= msg.destBytesOverhead) throw (OnRamp_Error.SourceTokenDataTooLarge);
+    // `beginParseSpecial` does not resolve library cells; plain parsing would resolve a published
+    // library reference to its contents, letting an exotic cell masquerade as a valid address.
+    val (_, isExotic) = (out.destTokenAddress as cell).beginParseSpecial();
+    assert (!isExotic) throw (OnRamp_Error.InvalidDestTokenAddress);
     try {
         validateDestFamilyAddress(msg.chainFamilySelector, out.destTokenAddress.load(), false);
     } catch {

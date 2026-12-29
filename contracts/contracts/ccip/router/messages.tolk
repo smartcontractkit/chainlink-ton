@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
+import "@stdlib/gas-payments"
 import "../../lib/utils"
 import "../../lib/funding/withdrawable";
 import "../../lib/funding/jetton_withdrawable"
@@ -130,6 +131,7 @@ struct (0x6cafd96f) Router_GetSenderAccount {
     /// Jetton master the account will escrow. One account per (sender, token).
     token: address;
     /// Opaque caller data, echoed back in Router_UseSenderAccount / Router_SenderAccountFailed.
+    /// At most MAX_DATA_CELLS cells; its size adds to the minimum value (Router_Costs.GetSenderAccount).
     context: cell? = null;
 }
 
@@ -417,12 +419,12 @@ fun Router_Costs.MessageValidationFailed(): int {
 // (OffRamp_ReturnExcessToExecutor and its forward to the executor).
 fun Router_Costs.routeMessage(): int {
     val baseFee = grams("0.007");
-    return baseFee + Router_Costs.receiveConfirm();
+    return baseFee + Router_Costs.receiveConfirmOrBounce();
 }
 
-// Minimum value for calling Router_CCIPReceiveConfirm
-fun Router_Costs.receiveConfirm(): int {
-    val baseFee = ROUTER_RECEIVE_CONFIRM_FEE;
+// Minimum value for calling Router_CCIPReceiveConfirm or handling the bounce of Receiver_CCIPReceiveV2
+fun Router_Costs.receiveConfirmOrBounce(): int {
+    val baseFee = ROUTER_RECEIVE_CONFIRM_OR_BOUNCE_FEE;
     return baseFee + OffRamp_Costs.receiveConfirmOrDeny();
 }
 
@@ -436,14 +438,29 @@ fun Router_Costs.tokenPoolRefund(): int {
 // Minimum value for calling Router_GetSenderAccount: the Router's own compute and the two
 // deployment messages, the account's storage reserve, its init (including the TEP-89 wallet
 // query) and the DepositAccount_Initialized -> Router_UseSenderAccount round trip.
-fun Router_Costs.GetSenderAccount(): int {
+fun Router_Costs.GetSenderAccount(context: cell?): int {
     return
         + grams("0.0055") // computeFee + Deployable_Initialize and DepositAccount_Init fwdFees
         + DepositAccount_MIN_GRAM_TO_RESERVE
         + DepositAccount_MIN_GRAM_TO_INIT
         + DepositAccount_WALLET_QUERY_VALUE
+        + (context == null ? 0 : Router_Costs.senderAccountContext(context))
         ;
 }
+
+// Cost of measuring the caller's context and carrying it in three messages: DepositAccount_Init,
+// the account's reply (or the bounced init) and the Router's answer to the user.
+// Throws a cell overflow if the context has more than MAX_DATA_CELLS cells.
+fun Router_Costs.senderAccountContext(context: cell): int {
+    val (cells, bits, _) = context.calculateSizeStrict(MAX_DATA_CELLS);
+    return
+        + 3 * calculateGasFeeWithoutFlatPrice(BASECHAIN, cells * CELL_LOAD_GAS)
+        + 2 * 3 * calculateForwardFeeWithoutLumpPrice(BASECHAIN, bits, cells)
+        ;
+}
+
+/// Gas calculateSizeStrict pays for each distinct cell.
+const CELL_LOAD_GAS = 100;
 
 // Minimum value for calling Router_RMNRemoteCurse, Router_RMNRemoteUncurse and
 // Router_RMNRemoteSyncOffRamps, which forward the cursed subjects to every OffRamp.
@@ -456,5 +473,5 @@ fun Router_Costs.forwardCursedSubjects(): int {
     return grams("0.05");
 }
 
-const ROUTER_RECEIVE_CONFIRM_FEE = grams("0.0015");
+const ROUTER_RECEIVE_CONFIRM_OR_BOUNCE_FEE = grams("0.0015");
 

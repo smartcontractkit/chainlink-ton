@@ -14,88 +14,116 @@ Cost of the entrypoint transaction and everything downstream of it, taken from t
 
 | Contract | Entrypoint | CCIP | compute | forward | storage | Registry | Token | Total | CCIP gas eq. | Min value basis | Worst flow |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| FeeQuoter | `FeeQuoter_GetValidatedFee` | 0.090353101 | 0.029657883 | 0.060695216 | 0.000000002 | 0.001553942 | 0.010914086 | 0.102862331 | 1355296 | 0.210364087 | tokens-onramp: BurnMint: CCIPSend Token Transfer + Max Payload |
-| MerkleRoot | `MerkleRoot_MarkState` | 0.000685004 | 0.000611669 | 0.000073334 | 0.000000001 | 0 | 0 | 0.000685004 | 10275 | 0.001981678 | tokens-offramp: LockRelease: Execute Token Transfer |
-| MerkleRoot | `MerkleRoot_Validate` | 0.02660892 | 0.01247176 | 0.014137156 | 0.000000004 | 0.001589274 | 0.010220347 | 0.040197544 | 399133 | 0.065689604 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
-| OffRamp | `empty` | 0.000269401 | 0.000269401 | 0 | 0 | 0 | 0 | 0.000269401 | 4041 | 0.000808203 | tokens-offramp: LockRelease: Execute Token Transfer (new receiver account) |
-| OffRamp | `OffRamp_CCIPReceiveConfirm` | 0.002564878 | 0.001896005 | 0.000668871 | 0.000000002 | 0 | 0 | 0.002564878 | 38473 | 0.007025763 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
-| OffRamp | `OffRamp_DispatchValidated` | 0.006629552 | 0.003190942 | 0.003438607 | 0.000000003 | 0 | 0 | 0.008408555 | 99443 | 0.016450049 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
-| OffRamp | `OffRamp_Execute` | 0.031242389 | 0.015432294 | 0.015810091 | 0.000000004 | 0.001589274 | 0.010220347 | 0.044831013 | 468635 | 0.077917076 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
-| OffRamp | `OffRamp_ExecuteValidated` | 0.024500251 | 0.011806892 | 0.012693355 | 0.000000004 | 0.001589274 | 0.010220347 | 0.038088875 | 367503 | 0.060807398 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
-| OffRamp | `OffRamp_NotifyFailure` | 0.000885404 | 0.000719269 | 0.000166135 | 0 | 0 | 0 | 0.000885404 | 13281 | 0.002490077 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload rejected by pool |
-| OffRamp | `OffRamp_NotifySuccess` | 0.002364276 | 0.001813005 | 0.000551271 | 0 | 0 | 0.001064536 | 0.003428812 | 35464 | 0.006541557 | tokens-offramp: LockRelease: Execute Token Transfer (gasLimit 0) |
-| OffRamp | `OffRamp_ReleaseOrMint` | 0.016540775 | 0.008397755 | 0.008143016 | 0.000000004 | 0 | 0.010220347 | 0.028540125 | 248111 | 0.041479309 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
-| OffRamp | `OffRamp_TokenTransferDelivered` | 0.001308406 | 0.000996603 | 0.000311802 | 0.000000001 | 0 | 0.001064536 | 0.002372942 | 19626 | 0.003613416 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
-| OffRamp | `ReturnExcessesBack` | 0.000175535 | 0.000175534 | 0 | 0.000000001 | 0 | 0 | 0.000175535 | 2633 | 0.000526605 | tokens-offramp: BurnMint: Execute Token Transfer + Max Payload |
-| OffRamp | `Router_TokenPoolReleaseOrMintFailed` | 0.00202714 | 0.001643204 | 0.000383936 | 0 | 0 | 0 | 0.00202714 | 30407 | 0.005697484 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload rejected by pool |
-| OnRamp | `OnRamp_ExecutorFinishedSuccessfully` | 0.020945606 | 0.001378535 | 0.019567071 | 0 | 0 | 0 | 0.020966207 | 314184 | 0.043269747 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
-| OnRamp | `OnRamp_ExecutorFinishedWithError` | 0.001092671 | 0.000877002 | 0.000215669 | 0 | 0 | 0 | 0.001113272 | 16390 | 0.003062344 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload rejected by pool |
-| OnRamp | `OnRamp_ExecutorRequestsLockOrBurn` | 0.046573689 | 0.005550076 | 0.041023612 | 0.000000001 | 0 | 0.014253025 | 0.060888517 | 698605 | 0.098697455 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
-| OnRamp | `OnRamp_ExecutorRequestsWithdraw` | 0.043700683 | 0.003526073 | 0.040174609 | 0.000000001 | 0 | 0.010787355 | 0.054549841 | 655510 | 0.09092744 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
-| OnRamp | `OnRamp_ExecutorReserveFee` | 0.048857561 | 0.007483546 | 0.041374014 | 0.000000001 | 0.001589276 | 0.014253025 | 0.064761665 | 732863 | 0.105198669 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
-| OnRamp | `OnRamp_Send` | 0.153700712 | 0.03105382 | 0.122646889 | 0.000000003 | 0.001553942 | 0.010914086 | 0.166209942 | 2305510 | 0.338455247 | tokens-onramp: BurnMint: CCIPSend Token Transfer + Max Payload |
-| OnRampAccount | `Deployable.initialize` | 0.000089468 | 0.000089468 | 0 | 0 | 0 | 0 | 0.000089468 | 1342 | 0.000268404 | tokens-onramp: LockRelease: Get OnRamp Account |
-| OnRampAccount | `DepositAccount_Init` | 0.001552405 | 0.001228402 | 0.000324003 | 0 | 0 | 0.000317469 | 0.001890475 | 23286 | 0.004333212 | tokens-onramp: LockRelease: Get OnRamp Account |
-| OnRampAccount | `DepositAccount_Withdraw` | 0.041810279 | 0.002410937 | 0.039399341 | 0.000000001 | 0 | 0.010787355 | 0.052659437 | 627154 | 0.086031496 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
-| OnRampAccount | `ResponseWalletAddress` | 0.00109807 | 0.000871668 | 0.000226402 | 0 | 0 | 0 | 0.001118671 | 16471 | 0.003067808 | tokens-onramp: LockRelease: Get OnRamp Account |
-| ReceiveExecutor | `Deployable.initialize` | 0.000089468 | 0.000089468 | 0 | 0 | 0 | 0 | 0.000089468 | 1342 | 0.000268404 | tokens-offramp: LockRelease: Execute Token Transfer (new receiver account) |
-| ReceiveExecutor | `DepositAccount_ForwardNotification` | 0.010533294 | 0.005210546 | 0.005322744 | 0.000000004 | 0 | 0.001064536 | 0.013376833 | 157999 | 0.026277138 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
-| ReceiveExecutor | `ReceiveExecutor_CCIPReceiveConfirm` | 0.001886075 | 0.001495404 | 0.00039067 | 0.000000001 | 0 | 0 | 0.001886075 | 28291 | 0.005267555 | tokens-offramp: LockRelease: Execute Token Transfer |
-| ReceiveExecutor | `ReceiveExecutor_InitExecute` | 0.018285512 | 0.00981169 | 0.008473818 | 0.000000004 | 0.001589274 | 0.010220347 | 0.031874136 | 274282 | 0.046382718 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
-| ReceiveExecutor | `ReceiveExecutor_ReleaseOrMintFailed` | 0.001615539 | 0.00129827 | 0.000317269 | 0 | 0 | 0 | 0.001615539 | 24233 | 0.004529348 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload rejected by pool |
-| ReceiveExecutor | `TokenAdminRegistry_TokenInfo` | 0.017614044 | 0.009237756 | 0.008376284 | 0.000000004 | 0 | 0.010220347 | 0.029613394 | 264210 | 0.044465848 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
-| ReceiveExecutor | `TokenPool_ReleaseOrMintFinalized` | 0.000096602 | 0.000096601 | 0 | 0.000000001 | 0 | 0 | 0.000096602 | 1449 | 0.000289806 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
-| ReceiverAccount | `Deployable.initialize` | 0.000250003 | 0.000250002 | 0 | 0.000000001 | 0 | 0 | 0.000250003 | 3750 | 0.000750009 | tokens-offramp: LockRelease: Execute Token Transfer |
-| ReceiverAccount | `DepositAccount_Init` | 0.013073035 | 0.006696484 | 0.006376547 | 0.000000004 | 0 | 0.010220347 | 0.025072385 | 196095 | 0.032842558 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
-| ReceiverAccount | `ResponseWalletAddress` | 0.009681565 | 0.006805017 | 0.002876548 | 0 | 0 | 0.010220347 | 0.020514249 | 145223 | 0.026168147 | tokens-offramp: LockRelease: Execute Token Transfer (new receiver account) |
-| ReceiverAccount | `TransferNotificationForRecipient` | 0.011483763 | 0.005654014 | 0.005829745 | 0.000000004 | 0 | 0.001064536 | 0.014327302 | 172256 | 0.028621544 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
-| Router | `DepositAccount_Initialized` | 0.012539633 | 0.006421016 | 0.006118613 | 0.000000004 | 0 | 0.010220347 | 0.024538983 | 188094 | 0.031500286 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
-| Router | `DepositAccount_WithdrawFailed` | 0.00285521 | 0.002283738 | 0.000571472 | 0 | 0 | 0 | 0.002875812 | 42828 | 0.007994158 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload withdraw failed |
-| Router | `Router_CCIPReceiveConfirm` | 0.002995881 | 0.002216673 | 0.000779205 | 0.000000003 | 0 | 0 | 0.002995881 | 44938 | 0.008208438 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
-| Router | `Router_CCIPSend` | 0.173457183 | 0.031562088 | 0.141895091 | 0.000000004 | 0.001553942 | 0.010914086 | 0.185966413 | 2601857 | 0.378476458 | tokens-onramp: BurnMint: CCIPSend Token Transfer + Max Payload |
-| Router | `Router_GetOnRampAccount` | 0.003870876 | 0.002153671 | 0.001717205 | 0 | 0 | 0.000317469 | 0.004208946 | 58063 | 0.009895423 | tokens-onramp: LockRelease: Get OnRamp Account |
-| Router | `Router_LockOrBurn` | 0.045879087 | 0.005070675 | 0.040808411 | 0.000000001 | 0 | 0.014253025 | 0.060193915 | 688186 | 0.09682885 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
-| Router | `Router_MessageRejected` | 0.000441269 | 0.000344468 | 0.000096801 | 0 | 0 | 0 | 0.00046187 | 6619 | 0.001227006 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload rejected by pool |
-| Router | `Router_MessageSent` | 0.000430935 | 0.000334134 | 0.000096801 | 0 | 0 | 0 | 0.000451536 | 6464 | 0.001196004 | tokens-onramp: LockRelease: CCIPSend Token Transfer |
-| Router | `Router_RelayReleaseOrMint` | 0.015757573 | 0.007872487 | 0.007885082 | 0.000000004 | 0 | 0.010220347 | 0.027756923 | 236363 | 0.039387637 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
-| Router | `Router_RouteMessage` | 0.00466115 | 0.002575274 | 0.002085873 | 0.000000003 | 0 | 0 | 0.006440153 | 69917 | 0.011897577 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
-| Router | `Router_TokenTransferDelivered` | 0.000656737 | 0.000509735 | 0.000147001 | 0.000000001 | 0 | 0.001064536 | 0.001721273 | 9851 | 0.00182321 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
-| Router | `Router_WithdrawToTokenPool` | 0.042675081 | 0.002899205 | 0.039775875 | 0.000000001 | 0 | 0.010787355 | 0.053524239 | 640126 | 0.088249368 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
-| SendExecutor | `CCIPSendExecutor_Execute` | 0.110039038 | 0.030115751 | 0.079923285 | 0.000000002 | 0.001553942 | 0.010914086 | 0.122548268 | 1650585 | 0.250193829 | tokens-onramp: BurnMint: CCIPSend Token Transfer + Max Payload |
-| SendExecutor | `Deployable.initializeAndSend` | 0.129532708 | 0.030299019 | 0.099233687 | 0.000000002 | 0.001553942 | 0.010914086 | 0.142041938 | 1942990 | 0.289364437 | tokens-onramp: BurnMint: CCIPSend Token Transfer + Max Payload |
-| SendExecutor | `FeeQuoter_MessageValidated` | 0.049642296 | 0.008201614 | 0.041440681 | 0.000000001 | 0.001589276 | 0.014253025 | 0.0655464 | 744634 | 0.107486207 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
-| SendExecutor | `OnRamp_ExecutorFeeReserved` | 0.048415093 | 0.007107745 | 0.041307347 | 0.000000001 | 0.001589276 | 0.014253025 | 0.064319197 | 726226 | 0.103937932 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
-| SendExecutor | `Router_TokenPoolLockOrBurnFailed` | 0.00189154 | 0.00153507 | 0.00035647 | 0 | 0 | 0 | 0.001912142 | 28373 | 0.00531815 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload withdraw failed |
-| SendExecutor | `TokenAdminRegistry_TokenInfo` | 0.047601358 | 0.006391544 | 0.041209813 | 0.000000001 | 0 | 0.014253025 | 0.061916186 | 714020 | 0.101594261 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
-| SendExecutor | `TokenPool_LockOrBurnFinished` | 0.040892543 | 0.001950603 | 0.03894194 | 0 | 0 | 0 | 0.040913144 | 613388 | 0.083735689 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
-| SendExecutor | `TokenPool_LockOrBurnWithdraw` | 0.045018618 | 0.004443874 | 0.040574743 | 0.000000001 | 0 | 0.010787355 | 0.055867776 | 675279 | 0.094481111 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
+| FeeQuoter | `FeeQuoter_GetValidatedFee` | 0.089634299 | 0.028992283 | 0.060642016 | 0 | 0.001349874 | 0.010217616 | 0.101242991 | 1344514 | 0.208260881 | tokens-onramp: BurnMint: CCIPSend Token Transfer + Max Payload |
+| FeeQuoter | `FeeQuoter_UpdatePrices` | 0.005198541 | 0.004175868 | 0.001022673 | 0 | 0 | 0 | 0.005219142 | 77978 | 0.01457295 | messaging-offramp: OffRamp Commit + root + price updates |
+| MerkleRoot | `Deployable.initialize` | 0.000089468 | 0.000089468 | 0 | 0 | 0 | 0 | 0.000089468 | 1342 | 0.000268404 | messaging-offramp: OffRamp Commit (1 merkle root) |
+| MerkleRoot | `MerkleRoot_MarkState` | 0.001713874 | 0.00133127 | 0.000382604 | 0 | 0 | 0 | 0.001734475 | 25708 | 0.004759018 | messaging-offramp: OffRamp Execute + Max Payload |
+| MerkleRoot | `MerkleRoot_Validate` | 0.029290057 | 0.013625829 | 0.015664228 | 0 | 0.001385208 | 0.009636148 | 0.042166017 | 439350 | 0.072205943 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
+| OffRamp | `empty` | 0.000269934 | 0.000269934 | 0 | 0 | 0 | 0 | 0.000269934 | 4049 | 0.000809802 | messaging-offramp: OffRamp Execute + Max Payload |
+| OffRamp | `MerkleRoot_ExecutionStateChanged` | 0.00066787 | 0.000495068 | 0.000172802 | 0 | 0 | 0 | 0.000688471 | 10018 | 0.001830808 | messaging-offramp: OffRamp Execute + Max Payload |
+| OffRamp | `OffRamp_CCIPReceiveBounced` | 0.003118146 | 0.002248539 | 0.000869607 | 0 | 0 | 0 | 0.003138747 | 46772 | 0.008484831 | messaging-offramp: OffRamp Execute + Max Payload rejected by receiver |
+| OffRamp | `OffRamp_CCIPReceiveConfirm` | 0.003523547 | 0.00257694 | 0.000946607 | 0 | 0 | 0 | 0.003544148 | 52853 | 0.009624034 | messaging-offramp: OffRamp Execute + Max Payload |
+| OffRamp | `OffRamp_Commit` | 0.009327481 | 0.00637847 | 0.002949011 | 0 | 0 | 0 | 0.009368683 | 139912 | 0.025033432 | messaging-offramp: OffRamp Commit + root + price updates |
+| OffRamp | `OffRamp_DispatchValidated` | 0.00888649 | 0.004803079 | 0.004083411 | 0 | 0 | 0 | 0.010741094 | 133297 | 0.022576059 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
+| OffRamp | `OffRamp_Execute` | 0.034031526 | 0.01666963 | 0.017361896 | 0 | 0.001385208 | 0.009636148 | 0.046907486 | 510472 | 0.084732682 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
+| OffRamp | `OffRamp_ExecuteValidated` | 0.027241855 | 0.013045628 | 0.014196227 | 0 | 0.001385208 | 0.009636148 | 0.040117815 | 408627 | 0.067529338 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
+| OffRamp | `OffRamp_NotifyFailure` | 0.001820208 | 0.00139147 | 0.000428738 | 0 | 0 | 0 | 0.001840809 | 27303 | 0.005031886 | messaging-offramp: OffRamp Execute + Max Payload rejected by receiver |
+| OffRamp | `OffRamp_NotifySuccess` | 0.003853949 | 0.002966741 | 0.000887208 | 0 | 0 | 0.001131803 | 0.005006353 | 57809 | 0.010674639 | tokens-offramp: LockRelease: Execute Token Transfer (gasLimit 0) |
+| OffRamp | `OffRamp_ReleaseOrMint` | 0.018971779 | 0.010178957 | 0.008792822 | 0 | 0 | 0.009636148 | 0.030462531 | 284576 | 0.048122515 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
+| OffRamp | `OffRamp_ReturnExcessToExecutor` | 0.00081927 | 0.000572269 | 0.000247001 | 0 | 0 | 0 | 0.00081927 | 12289 | 0.002210809 | messaging-offramp: OffRamp Execute + Max Payload |
+| OffRamp | `OffRamp_TokenTransferDelivered` | 0.001810473 | 0.001425337 | 0.000385136 | 0 | 0 | 0.001131803 | 0.002942276 | 27157 | 0.005046283 | tokens-offramp: LockRelease: Execute Token Transfer (new receiver account) |
+| OffRamp | `ReturnExcessesBack` | 0.000145134 | 0.000145134 | 0 | 0 | 0 | 0 | 0.000145134 | 2177 | 0.000435402 | tokens-offramp: LockRelease: Execute Token Transfer (new receiver account) |
+| OffRamp | `Router_TokenPoolReleaseOrMintFailed` | 0.002921345 | 0.002263339 | 0.000658006 | 0 | 0 | 0 | 0.002941946 | 43820 | 0.008106029 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload rejected by pool |
+| OnRamp | `FeeQuoter_MessageValidated` | 0.039057007 | 0.000608669 | 0.038448338 | 0 | 0 | 0 | 0.039077608 | 585855 | 0.078722683 | messaging-feequoter: Fee Validation + Max Payload |
+| OnRamp | `OnRamp_ExecutorFinishedSuccessfully` | 0.02096714 | 0.001400069 | 0.019567071 | 0 | 0 | 0 | 0.020987741 | 314507 | 0.043334349 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
+| OnRamp | `OnRamp_ExecutorFinishedWithError` | 0.001025203 | 0.000854602 | 0.000170601 | 0 | 0 | 0 | 0.001045804 | 15378 | 0.002905008 | messaging-onramp: CCIPSend + Max Payload rejected by FeeQuoter |
+| OnRamp | `OnRamp_ExecutorRequestsLockOrBurn` | 0.046597088 | 0.005626676 | 0.040970412 | 0 | 0 | 0.013744221 | 0.060403112 | 698956 | 0.098820852 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
+| OnRamp | `OnRamp_ExecutorRequestsWithdraw` | 0.043863549 | 0.003715473 | 0.040148076 | 0 | 0 | 0.011048018 | 0.05497337 | 657953 | 0.091442571 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
+| OnRamp | `OnRamp_ExecutorReserveFee` | 0.048838627 | 0.007517813 | 0.041320814 | 0 | 0.001385208 | 0.013744221 | 0.064029859 | 732579 | 0.105195067 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
+| OnRamp | `OnRamp_GetValidatedFee` | 0.097731548 | 0.020752873 | 0.076978675 | 0 | 0 | 0 | 0.097752149 | 1465973 | 0.216215969 | messaging-feequoter: Fee Validation + Max Payload |
+| OnRamp | `OnRamp_Send` | 0.153143242 | 0.030375486 | 0.122767756 | 0 | 0.001349874 | 0.010217616 | 0.164751934 | 2297148 | 0.33666197 | tokens-onramp: BurnMint: CCIPSend Token Transfer + Max Payload |
+| ReceiveExecutor | `Deployable.initialize` | 0.000089468 | 0.000089468 | 0 | 0 | 0 | 0 | 0.000089468 | 1342 | 0.000268404 | messaging-offramp: OffRamp Execute + Max Payload |
+| ReceiveExecutor | `DepositAccount_ForwardNotification` | 0.013269566 | 0.007228684 | 0.006040882 | 0 | 0 | 0.001131803 | 0.016255973 | 199043 | 0.033767816 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
+| ReceiveExecutor | `empty` | 0.000113201 | 0.000113201 | 0 | 0 | 0 | 0 | 0.000113201 | 1698 | 0.000339603 | messaging-offramp: OffRamp Execute + Max Payload |
+| ReceiveExecutor | `ReceiveExecutor_CCIPReceiveConfirm` | 0.002808012 | 0.002145406 | 0.000662606 | 0 | 0 | 0 | 0.002828613 | 42120 | 0.00776143 | messaging-offramp: OffRamp Execute + Max Payload |
+| ReceiveExecutor | `ReceiveExecutor_CCIPReceiveFailed` | 0.00244901 | 0.001857671 | 0.000591339 | 0 | 0 | 0 | 0.002469611 | 36735 | 0.006755691 | messaging-offramp: OffRamp Execute + Max Payload rejected by receiver |
+| ReceiveExecutor | `ReceiveExecutor_InitExecute` | 0.020606316 | 0.011499759 | 0.009106557 | 0 | 0.001385208 | 0.009636148 | 0.033482276 | 309094 | 0.052712391 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
+| ReceiveExecutor | `ReceiveExecutor_ReleaseOrMintFailed` | 0.00254121 | 0.001949871 | 0.000591339 | 0 | 0 | 0 | 0.002561811 | 38118 | 0.007032291 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload rejected by pool |
+| ReceiveExecutor | `TokenAdminRegistry_TokenInfo` | 0.019940181 | 0.010931158 | 0.009009023 | 0 | 0 | 0.009636148 | 0.031430933 | 299102 | 0.05081152 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
+| ReceiveExecutor | `TokenPool_ReleaseOrMintFinalized` | 0.000612336 | 0.000539002 | 0.000073334 | 0 | 0 | 0 | 0.000612336 | 9185 | 0.001763674 | tokens-offramp: LockRelease: Execute Token Transfer (new receiver account) |
+| ReceiverAccount | `Deployable.initialize` | 0.000089468 | 0.000089468 | 0 | 0 | 0 | 0 | 0.000089468 | 1342 | 0.000268404 | tokens-offramp: LockRelease: Execute Token Transfer (new receiver account) |
+| ReceiverAccount | `DepositAccount_Init` | 0.015784706 | 0.008741154 | 0.007043552 | 0 | 0 | 0.009636148 | 0.027275458 | 236770 | 0.040310566 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
+| ReceiverAccount | `ResponseWalletAddress` | 0.012421973 | 0.00887842 | 0.003543553 | 0 | 0 | 0.009636148 | 0.022746058 | 186329 | 0.033722366 | tokens-offramp: LockRelease: Execute Token Transfer (new receiver account) |
+| ReceiverAccount | `TransferNotificationForRecipient` | 0.014200501 | 0.007669618 | 0.006530883 | 0 | 0 | 0.001131803 | 0.017186908 | 213007 | 0.03607062 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
+| Router | `DepositAccount_Initialized` | 0.019699537 | 0.000520668 | 0.019178869 | 0 | 0 | 0 | 0.019720138 | 295493 | 0.039919742 | tokens-onramp: LockRelease: Get Sender Account + Max Context |
+| Router | `DepositAccount_WithdrawFailed` | 0.002858342 | 0.002162071 | 0.000696271 | 0 | 0 | 0.001045736 | 0.003924679 | 42875 | 0.007878755 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload withdraw failed |
+| Router | `OnRamp_MessageValidated` | 0.01955367 | 0.000341801 | 0.019211869 | 0 | 0 | 0 | 0.019574271 | 293305 | 0.039449141 | messaging-feequoter: Fee Validation + Max Payload |
+| Router | `Router_CCIPReceiveConfirm` | 0.003945082 | 0.002888141 | 0.001056941 | 0 | 0 | 0 | 0.003965683 | 59176 | 0.010778305 | messaging-offramp: OffRamp Execute + Max Payload |
+| Router | `Router_CCIPSend` | 0.172894645 | 0.030878687 | 0.142015958 | 0 | 0.001349874 | 0.010217616 | 0.184503337 | 2593419 | 0.376667977 | tokens-onramp: BurnMint: CCIPSend Token Transfer + Max Payload |
+| Router | `Router_GetSenderAccount` | 0.062844747 | 0.003919939 | 0.058924808 | 0 | 0 | 0.000317469 | 0.063182817 | 942671 | 0.129609433 | tokens-onramp: LockRelease: Get Sender Account + Max Context |
+| Router | `Router_GetValidatedFee` | 0.117420951 | 0.021201807 | 0.096219144 | 0 | 0 | 0 | 0.117441552 | 1761314 | 0.256043709 | messaging-feequoter: Fee Validation + Max Payload |
+| Router | `Router_LockOrBurn` | 0.04591642 | 0.005144142 | 0.040772278 | 0 | 0 | 0.013744221 | 0.059722444 | 688746 | 0.096976982 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
+| Router | `Router_LockOrBurnWithdrawFailedForwardTP` | 0.000541269 | 0.000248668 | 0.000292601 | 0 | 0 | 0.001045202 | 0.001586471 | 8119 | 0.001331206 | tokens-onramp: LockRelease: CCIPSend Token Transfer rejected by OnRamp validation |
+| Router | `Router_MessageRejected` | 0.000421801 | 0.000355134 | 0.000066667 | 0 | 0 | 0 | 0.000442402 | 6327 | 0.001198736 | messaging-onramp: CCIPSend + Max Payload rejected by FeeQuoter |
+| Router | `Router_MessageSent` | 0.000448269 | 0.000351468 | 0.000096801 | 0 | 0 | 0 | 0.00046887 | 6724 | 0.001248006 | messaging-onramp: CCIPSend + Max Payload |
+| Router | `Router_RelayReleaseOrMint` | 0.018273977 | 0.009722023 | 0.008551954 | 0 | 0 | 0.009636148 | 0.029764729 | 274109 | 0.046269977 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
+| Router | `Router_RouteMessage` | 0.006951688 | 0.004221011 | 0.002730677 | 0 | 0 | 0 | 0.008806292 | 104275 | 0.018124387 | tokens-offramp: LockRelease: Execute Token Transfer + Max Payload |
+| Router | `Router_TokenTransferDelivered` | 0.001185738 | 0.000965403 | 0.000220335 | 0 | 0 | 0.001131803 | 0.002317541 | 17786 | 0.003336879 | tokens-offramp: LockRelease: Execute Token Transfer (new receiver account) |
+| Router | `Router_WithdrawToTokenPool` | 0.042773947 | 0.003032072 | 0.039741875 | 0 | 0 | 0.011048018 | 0.053883768 | 641609 | 0.088579966 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
+| SenderAccount | `Deployable.initialize` | 0.000089468 | 0.000089468 | 0 | 0 | 0 | 0 | 0.000089468 | 1342 | 0.000268404 | tokens-onramp: LockRelease: Get Sender Account |
+| SenderAccount | `DepositAccount_Init` | 0.039681475 | 0.001230403 | 0.038451072 | 0 | 0 | 0.000317469 | 0.040019545 | 595222 | 0.080593353 | tokens-onramp: LockRelease: Get Sender Account + Max Context |
+| SenderAccount | `DepositAccount_Withdraw` | 0.041808879 | 0.002426538 | 0.039382341 | 0 | 0 | 0.011048018 | 0.0529187 | 627133 | 0.086044296 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
+| SenderAccount | `ResponseWalletAddress` | 0.039255273 | 0.000901802 | 0.038353471 | 0 | 0 | 0 | 0.039275874 | 588829 | 0.079412348 | tokens-onramp: LockRelease: Get Sender Account + Max Context |
+| SendExecutor | `CCIPSendExecutor_Execute` | 0.109293302 | 0.029423217 | 0.079870085 | 0 | 0.001349874 | 0.010217616 | 0.120901994 | 1639399 | 0.248009821 | tokens-onramp: BurnMint: CCIPSend Token Transfer + Max Payload |
+| SendExecutor | `Deployable.initializeAndSend` | 0.128786972 | 0.029606485 | 0.099180487 | 0 | 0.001349874 | 0.010217616 | 0.140395664 | 1931804 | 0.287180429 | tokens-onramp: BurnMint: CCIPSend Token Transfer + Max Payload |
+| SendExecutor | `FeeQuoter_MessageValidated` | 0.049597295 | 0.008209814 | 0.041387481 | 0 | 0.001385208 | 0.013744221 | 0.064788527 | 743959 | 0.107404404 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
+| SendExecutor | `FeeQuoter_MessageValidationFailed` | 0.001606338 | 0.001309803 | 0.000296535 | 0 | 0 | 0 | 0.001626939 | 24095 | 0.004522479 | messaging-onramp: CCIPSend + Max Payload rejected by FeeQuoter |
+| SendExecutor | `OnRamp_ExecutorFeeReserved` | 0.048392759 | 0.007138612 | 0.041254147 | 0 | 0.001385208 | 0.013744221 | 0.063583991 | 725891 | 0.10392413 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
+| SendExecutor | `Router_LockOrBurnFailed` | 0.001706405 | 0.00140987 | 0.000296535 | 0 | 0 | 0 | 0.001727006 | 25596 | 0.00482268 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload rejected by pool |
+| SendExecutor | `Router_LockOrBurnWithdrawFailed` | 0.001725538 | 0.001429003 | 0.000296535 | 0 | 0 | 0 | 0.001746139 | 25883 | 0.004880079 | tokens-onramp: LockRelease: CCIPSend Token Transfer rejected by OnRamp validation |
+| SendExecutor | `TokenAdminRegistry_TokenInfo` | 0.047639957 | 0.006483344 | 0.041156613 | 0 | 0 | 0.013744221 | 0.061445981 | 714599 | 0.101763258 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
+| SendExecutor | `TokenPool_LockOrBurnFinished` | 0.04089941 | 0.00195747 | 0.03894194 | 0 | 0 | 0 | 0.040920011 | 613491 | 0.08375629 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
+| SendExecutor | `TokenPool_LockOrBurnWithdraw` | 0.045109018 | 0.004553341 | 0.040555677 | 0 | 0 | 0.011048018 | 0.056218839 | 676635 | 0.094771377 | tokens-onramp: LockRelease: CCIPSend Token Transfer + Max Payload |
 
 ## Cost per flow by owner
 
 | Spec | Flow | Hops | CCIP | Registry | Token | External | Total |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| tokens-offramp | LockRelease: Execute Token Transfer (new receiver account) | 37 | 0.023861387 | 0.001589274 | 0.010537816 | 0.001032672 | 0.037021149 |
-| tokens-offramp | LockRelease: Execute Token Transfer | 36 | 0.023461323 | 0.001589276 | 0.010235684 | 0.001032672 | 0.036318955 |
-| tokens-offramp | LockRelease: Execute Token Transfer (gasLimit 0) | 29 | 0.019832171 | 0.001589274 | 0.010220347 | 0.000418202 | 0.032059994 |
-| tokens-offramp | LockRelease: Execute Token Transfer + Max Payload | 36 | 0.031242389 | 0.001589274 | 0.010220347 | 0.003372671 | 0.046424681 |
-| tokens-offramp | LockRelease: Execute Token Transfer + Max Payload rejected by pool | 22 | 0.022102968 | 0.001589276 | 0.001639534 | 0.001593668 | 0.026925446 |
-| tokens-offramp | BurnMint: Execute Token Transfer (new receiver account) | 36 | 0.023677789 | 0.00155394 | 0.007920146 | 0.001032672 | 0.034184547 |
-| tokens-offramp | BurnMint: Execute Token Transfer | 35 | 0.023277719 | 0.001553942 | 0.007618013 | 0.001032672 | 0.033482346 |
-| tokens-offramp | BurnMint: Execute Token Transfer (gasLimit 0) | 28 | 0.019648571 | 0.00155394 | 0.007602677 | 0.000418202 | 0.02922339 |
-| tokens-offramp | BurnMint: Execute Token Transfer + Max Payload | 35 | 0.031058789 | 0.00155394 | 0.007618013 | 0.003372672 | 0.043603414 |
-| tokens-offramp | BurnMint: Execute Token Transfer + Max Payload rejected by pool | 22 | 0.0220679 | 0.001553942 | 0.001580734 | 0.001593668 | 0.026796244 |
-| tokens-onramp | LockRelease: Get OnRamp Account | 8 | 0.003870876 | 0 | 0.000317469 | 0.00024727 | 0.004435615 |
-| tokens-onramp | LockRelease: Token Deposit | 4 | 0 | 0 | 0.001493804 | 0.000268403 | 0.001762207 |
-| tokens-onramp | LockRelease: CCIPSend Token Transfer | 33 | 0.02240937 | 0.001589274 | 0.014237687 | 0.000370405 | 0.038606736 |
-| tokens-onramp | LockRelease: CCIPSend Token Transfer + Max Payload | 33 | 0.17344885 | 0.001589276 | 0.014253025 | 0.01941014 | 0.208701291 |
-| tokens-onramp | LockRelease: CCIPSend Token Transfer + Max Payload rejected by pool | 21 | 0.130657306 | 0.001589276 | 0.001459268 | 0.019368937 | 0.153074787 |
-| tokens-onramp | LockRelease: CCIPSend Token Transfer + Max Payload withdraw failed | 27 | 0.136149653 | 0.001589276 | 0.00363194 | 0.019369471 | 0.16074034 |
-| tokens-onramp | BurnMint: Get OnRamp Account | 8 | 0.003870876 | 0 | 0.000317469 | 0.000247269 | 0.004435614 |
-| tokens-onramp | BurnMint: Token Deposit | 4 | 0 | 0 | 0.001493804 | 0.000268403 | 0.001762207 |
-| tokens-onramp | BurnMint: CCIPSend Token Transfer | 31 | 0.022417704 | 0.00155394 | 0.010898749 | 0.000349804 | 0.035220197 |
-| tokens-onramp | BurnMint: CCIPSend Token Transfer + Max Payload | 31 | 0.173457183 | 0.001553942 | 0.010914086 | 0.019389539 | 0.20531475 |
-| tokens-onramp | BurnMint: CCIPSend Token Transfer + Max Payload rejected by pool | 21 | 0.130665639 | 0.001553942 | 0.001408268 | 0.019368937 | 0.152996786 |
-| tokens-onramp | BurnMint: CCIPSend Token Transfer + Max Payload withdraw failed | 27 | 0.136157986 | 0.001553942 | 0.00351814 | 0.019369471 | 0.160599539 |
+| messaging-feequoter | Fee Validation + Max Payload | 7 | 0.117420951 | 0 | 0 | 0.019348204 | 0.136769155 |
+| messaging-offramp | OffRamp Commit (1 merkle root) | 4 | 0.003150939 | 0 | 0 | 0.000427136 | 0.003578075 |
+| messaging-offramp | OffRamp Execute + Max Payload | 19 | 0.022779502 | 0 | 0 | 0.003329939 | 0.026109441 |
+| messaging-offramp | OffRamp Execute + Max Payload (64-message commit) | 18 | 0.023081967 | 0 | 0 | 0.003445672 | 0.026527639 |
+| messaging-offramp | OffRamp Commit + price updates (8 tokens, 1 gas) | 5 | 0.006888345 | 0 | 0 | 0.000727737 | 0.007616082 |
+| messaging-offramp | OffRamp Commit + root + price updates | 6 | 0.009327481 | 0 | 0 | 0.000768804 | 0.010096285 |
+| messaging-offramp | OffRamp Execute + Max Payload rejected by receiver | 18 | 0.022347235 | 0 | 0 | 0.001688604 | 0.024035839 |
+| messaging-onramp | CCIPSend + Max Payload | 12 | 0.16383043 | 0 | 0 | 0.019348204 | 0.183178634 |
+| messaging-onramp | CCIPSend + Max Payload rejected by FeeQuoter | 10 | 0.122516089 | 0 | 0 | 0.019348204 | 0.141864293 |
+| tokens-offramp | LockRelease: Execute Token Transfer (new receiver account) | 42 | 0.026805796 | 0.001385208 | 0.009953617 | 0.001108272 | 0.039252893 |
+| tokens-offramp | LockRelease: Execute Token Transfer | 40 | 0.026243794 | 0.001385208 | 0.009636148 | 0.001108272 | 0.038373422 |
+| tokens-offramp | LockRelease: Execute Token Transfer (gasLimit 0) | 31 | 0.021318245 | 0.001385208 | 0.009636148 | 0.000438803 | 0.032778404 |
+| tokens-offramp | LockRelease: Execute Token Transfer + Max Payload | 40 | 0.034031526 | 0.001385208 | 0.009636148 | 0.003448272 | 0.048501154 |
+| tokens-offramp | LockRelease: Execute Token Transfer + Max Payload rejected by pool | 23 | 0.023064571 | 0.001385208 | 0.001334001 | 0.001614269 | 0.027398049 |
+| tokens-offramp | BurnMint: Execute Token Transfer (new receiver account) | 41 | 0.026563062 | 0.001349874 | 0.007249613 | 0.001108272 | 0.036270821 |
+| tokens-offramp | BurnMint: Execute Token Transfer | 39 | 0.02600106 | 0.001349874 | 0.006932144 | 0.001108272 | 0.03539135 |
+| tokens-offramp | BurnMint: Execute Token Transfer (gasLimit 0) | 30 | 0.021075511 | 0.001349874 | 0.006932144 | 0.000438803 | 0.029796332 |
+| tokens-offramp | BurnMint: Execute Token Transfer + Max Payload | 39 | 0.033788792 | 0.001349874 | 0.006932144 | 0.003448272 | 0.045519082 |
+| tokens-offramp | BurnMint: Execute Token Transfer + Max Payload rejected by pool | 23 | 0.023029504 | 0.001349874 | 0.001300068 | 0.001614269 | 0.027293715 |
+| tokens-onramp | LockRelease: Get Sender Account | 8 | 0.003928343 | 0 | 0.000317469 | 0.000247336 | 0.004493148 |
+| tokens-onramp | LockRelease: Get Sender Account + Max Context | 8 | 0.062844747 | 0 | 0.000317469 | 0.019310804 | 0.08247302 |
+| tokens-onramp | LockRelease: Token Deposit | 4 | 0 | 0 | 0.001494138 | 0.000268403 | 0.001762541 |
+| tokens-onramp | LockRelease: CCIPSend Token Transfer | 33 | 0.021846836 | 0.001385208 | 0.013744221 | 0.000370405 | 0.03734667 |
+| tokens-onramp | LockRelease: CCIPSend Token Transfer + Max Payload | 33 | 0.172886312 | 0.001385208 | 0.013744221 | 0.019410139 | 0.20742588 |
+| tokens-onramp | LockRelease: CCIPSend Token Transfer + Max Payload rejected by pool | 21 | 0.129795168 | 0.001385208 | 0.001151001 | 0.019368937 | 0.151700314 |
+| tokens-onramp | LockRelease: CCIPSend Token Transfer + Max Payload withdraw failed | 28 | 0.135558313 | 0.001385208 | 0.003908208 | 0.01936947 | 0.160221199 |
+| tokens-onramp | LockRelease: CCIPSend Token Transfer rejected by OnRamp validation | 24 | 0.132544573 | 0.001385208 | 0.003735005 | 0.019368937 | 0.157033723 |
+| tokens-onramp | BurnMint: Get Sender Account | 8 | 0.003928343 | 0 | 0.000317469 | 0.000247336 | 0.004493148 |
+| tokens-onramp | BurnMint: Get Sender Account + Max Context | 8 | 0.062844747 | 0 | 0.000317469 | 0.019310804 | 0.08247302 |
+| tokens-onramp | BurnMint: Token Deposit | 4 | 0 | 0 | 0.001494138 | 0.000268403 | 0.001762541 |
+| tokens-onramp | BurnMint: CCIPSend Token Transfer | 31 | 0.02185517 | 0.001349874 | 0.010217616 | 0.000349804 | 0.033772464 |
+| tokens-onramp | BurnMint: CCIPSend Token Transfer + Max Payload | 31 | 0.172894645 | 0.001349874 | 0.010217616 | 0.019389538 | 0.203851673 |
+| tokens-onramp | BurnMint: CCIPSend Token Transfer + Max Payload rejected by pool | 21 | 0.129803501 | 0.001349874 | 0.001111734 | 0.019368937 | 0.151634046 |
+| tokens-onramp | BurnMint: CCIPSend Token Transfer + Max Payload withdraw failed | 28 | 0.135566646 | 0.001349874 | 0.003764074 | 0.01936947 | 0.160050064 |
+| tokens-onramp | BurnMint: CCIPSend Token Transfer rejected by OnRamp validation | 24 | 0.13256124 | 0.001349874 | 0.003590871 | 0.019368937 | 0.156870922 |
 
 ## Balance changes
 
@@ -103,53 +131,50 @@ Value a contract keeps (positive) or spends from its own balance (negative) duri
 
 | Spec | Flow | Contract | Owner | Change |
 | --- | --- | --- | --- | --- |
-| tokens-offramp | LockRelease: Execute Token Transfer (new receiver account) | OffRamp | ccip | 0.300519957 |
+| messaging-offramp | OffRamp Commit (1 merkle root) | MerkleRoot | ccip | 0.009910532 |
+| messaging-offramp | OffRamp Execute + Max Payload | OffRamp | ccip | 0.009567264 |
+| messaging-offramp | OffRamp Execute + Max Payload | MerkleRoot | ccip | -0.009910532 |
+| messaging-offramp | OffRamp Commit + root + price updates | MerkleRoot | ccip | 0.009910532 |
+| messaging-offramp | OffRamp Execute + Max Payload rejected by receiver | ReceiveExecutor | ccip | 0.01 |
+| tokens-offramp | LockRelease: Execute Token Transfer (new receiver account) | OffRamp | ccip | 0.089875478 |
 | tokens-offramp | LockRelease: Execute Token Transfer (new receiver account) | MerkleRoot | ccip | -0.009910532 |
-| tokens-offramp | LockRelease: Execute Token Transfer (new receiver account) | Router | ccip | 0.013815329 |
 | tokens-offramp | LockRelease: Execute Token Transfer (new receiver account) | ReceiverAccount | ccip | 0.01 |
-| tokens-offramp | LockRelease: Execute Token Transfer (new receiver account) | ReceiverAccountWallet | token | 0.000974433 |
-| tokens-offramp | LockRelease: Execute Token Transfer | OffRamp | ccip | 0.302446591 |
+| tokens-offramp | LockRelease: Execute Token Transfer (new receiver account) | ReceiverAccountWallet | token | 0.006094413 |
+| tokens-offramp | LockRelease: Execute Token Transfer | OffRamp | ccip | 0.106849362 |
 | tokens-offramp | LockRelease: Execute Token Transfer | MerkleRoot | ccip | -0.009910532 |
-| tokens-offramp | LockRelease: Execute Token Transfer | Router | ccip | 0.022496193 |
-| tokens-offramp | LockRelease: Execute Token Transfer (gasLimit 0) | OffRamp | ccip | 0.18009657 |
+| tokens-offramp | LockRelease: Execute Token Transfer (gasLimit 0) | OffRamp | ccip | 0.107474097 |
 | tokens-offramp | LockRelease: Execute Token Transfer (gasLimit 0) | MerkleRoot | ccip | -0.009910532 |
-| tokens-offramp | LockRelease: Execute Token Transfer (gasLimit 0) | ReceiveExecutor | ccip | 0.110422172 |
-| tokens-offramp | LockRelease: Execute Token Transfer (gasLimit 0) | Router | ccip | 0.008680864 |
-| tokens-offramp | LockRelease: Execute Token Transfer + Max Payload | OffRamp | ccip | 0.295847525 |
+| tokens-offramp | LockRelease: Execute Token Transfer + Max Payload | OffRamp | ccip | 0.106849362 |
 | tokens-offramp | LockRelease: Execute Token Transfer + Max Payload | MerkleRoot | ccip | -0.009910532 |
-| tokens-offramp | LockRelease: Execute Token Transfer + Max Payload | Router | ccip | 0.02016286 |
-| tokens-offramp | LockRelease: Execute Token Transfer + Max Payload rejected by pool | OffRamp | ccip | 0.314871826 |
-| tokens-offramp | LockRelease: Execute Token Transfer + Max Payload rejected by pool | MerkleRoot | ccip | 0.001741999 |
-| tokens-offramp | LockRelease: Execute Token Transfer + Max Payload rejected by pool | Router | ccip | 0.008680864 |
-| tokens-offramp | BurnMint: Execute Token Transfer (new receiver account) | OffRamp | ccip | 0.127456083 |
+| tokens-offramp | LockRelease: Execute Token Transfer + Max Payload rejected by pool | ReceiveExecutor | ccip | 0.01 |
+| tokens-offramp | BurnMint: Execute Token Transfer (new receiver account) | OffRamp | ccip | 0.015471322 |
 | tokens-offramp | BurnMint: Execute Token Transfer (new receiver account) | MerkleRoot | ccip | -0.009910532 |
-| tokens-offramp | BurnMint: Execute Token Transfer (new receiver account) | Router | ccip | 0.013815329 |
 | tokens-offramp | BurnMint: Execute Token Transfer (new receiver account) | ReceiverAccount | ccip | 0.01 |
-| tokens-offramp | BurnMint: Execute Token Transfer (new receiver account) | BurnMintPool | token | 0.175900476 |
-| tokens-offramp | BurnMint: Execute Token Transfer (new receiver account) | ReceiverAccountWallet | token | 0.000974433 |
-| tokens-offramp | BurnMint: Execute Token Transfer | OffRamp | ccip | 0.128430518 |
+| tokens-offramp | BurnMint: Execute Token Transfer (new receiver account) | BurnMintPool | token | 0.082108161 |
+| tokens-offramp | BurnMint: Execute Token Transfer (new receiver account) | ReceiverAccountWallet | token | 0.006094413 |
+| tokens-offramp | BurnMint: Execute Token Transfer | OffRamp | ccip | 0.021565735 |
 | tokens-offramp | BurnMint: Execute Token Transfer | MerkleRoot | ccip | -0.009910532 |
-| tokens-offramp | BurnMint: Execute Token Transfer | Router | ccip | 0.022496194 |
-| tokens-offramp | BurnMint: Execute Token Transfer | BurnMintPool | token | 0.176852679 |
-| tokens-offramp | BurnMint: Execute Token Transfer (gasLimit 0) | OffRamp | ccip | 0.010806427 |
+| tokens-offramp | BurnMint: Execute Token Transfer | BurnMintPool | token | 0.092987632 |
+| tokens-offramp | BurnMint: Execute Token Transfer (gasLimit 0) | OffRamp | ccip | 0.02219047 |
 | tokens-offramp | BurnMint: Execute Token Transfer (gasLimit 0) | MerkleRoot | ccip | -0.009910532 |
-| tokens-offramp | BurnMint: Execute Token Transfer (gasLimit 0) | ReceiveExecutor | ccip | 0.105680905 |
-| tokens-offramp | BurnMint: Execute Token Transfer (gasLimit 0) | Router | ccip | 0.008680864 |
-| tokens-offramp | BurnMint: Execute Token Transfer (gasLimit 0) | BurnMintPool | token | 0.176868014 |
-| tokens-offramp | BurnMint: Execute Token Transfer + Max Payload | OffRamp | ccip | 0.121816115 |
+| tokens-offramp | BurnMint: Execute Token Transfer (gasLimit 0) | BurnMintPool | token | 0.092987632 |
+| tokens-offramp | BurnMint: Execute Token Transfer + Max Payload | OffRamp | ccip | 0.021565735 |
 | tokens-offramp | BurnMint: Execute Token Transfer + Max Payload | MerkleRoot | ccip | -0.009910532 |
-| tokens-offramp | BurnMint: Execute Token Transfer + Max Payload | Router | ccip | 0.02016286 |
-| tokens-offramp | BurnMint: Execute Token Transfer + Max Payload | BurnMintPool | token | 0.17685268 |
-| tokens-offramp | BurnMint: Execute Token Transfer + Max Payload rejected by pool | OffRamp | ccip | 0.315001027 |
-| tokens-offramp | BurnMint: Execute Token Transfer + Max Payload rejected by pool | MerkleRoot | ccip | 0.001741999 |
-| tokens-offramp | BurnMint: Execute Token Transfer + Max Payload rejected by pool | Router | ccip | 0.008680864 |
-| tokens-onramp | LockRelease: Get OnRamp Account | OnRampAccount | ccip | 0.01 |
-| tokens-onramp | LockRelease: Token Deposit | OnRampAccountWallet | token | 0.000974433 |
-| tokens-onramp | LockRelease: CCIPSend Token Transfer | PoolWallet | token | 0.000974433 |
-| tokens-onramp | LockRelease: CCIPSend Token Transfer | LockBoxWallet | token | 0.000974433 |
-| tokens-onramp | BurnMint: Get OnRamp Account | OnRampAccount | ccip | 0.01 |
-| tokens-onramp | BurnMint: Token Deposit | OnRampAccountWallet | token | 0.000974433 |
-| tokens-onramp | BurnMint: CCIPSend Token Transfer | PoolWallet | token | 0.000974433 |
+| tokens-offramp | BurnMint: Execute Token Transfer + Max Payload | BurnMintPool | token | 0.092987632 |
+| tokens-offramp | BurnMint: Execute Token Transfer + Max Payload rejected by pool | ReceiveExecutor | ccip | 0.01 |
+| tokens-onramp | LockRelease: Get Sender Account | SenderAccount | ccip | 0.01 |
+| tokens-onramp | LockRelease: Get Sender Account + Max Context | SenderAccount | ccip | 0.01 |
+| tokens-onramp | LockRelease: Token Deposit | SenderAccountWallet | token | 0.006094413 |
+| tokens-onramp | LockRelease: CCIPSend Token Transfer | PoolWallet | token | 0.006094413 |
+| tokens-onramp | LockRelease: CCIPSend Token Transfer | LockBoxWallet | token | 0.006094413 |
+| tokens-onramp | LockRelease: CCIPSend Token Transfer + Max Payload withdraw failed | LockReleasePool | token | 0.003654196 |
+| tokens-onramp | LockRelease: CCIPSend Token Transfer rejected by OnRamp validation | LockReleasePool | token | 0.003085795 |
+| tokens-onramp | BurnMint: Get Sender Account | SenderAccount | ccip | 0.01 |
+| tokens-onramp | BurnMint: Get Sender Account + Max Context | SenderAccount | ccip | 0.01 |
+| tokens-onramp | BurnMint: Token Deposit | SenderAccountWallet | token | 0.006094413 |
+| tokens-onramp | BurnMint: CCIPSend Token Transfer | PoolWallet | token | 0.006094413 |
+| tokens-onramp | BurnMint: CCIPSend Token Transfer + Max Payload withdraw failed | BurnMintPool | token | 0.003704663 |
+| tokens-onramp | BurnMint: CCIPSend Token Transfer rejected by OnRamp validation | BurnMintPool | token | 0.003136262 |
 
 ## Cost by data size
 
@@ -157,6 +182,19 @@ Send-side flows repeated with growing `data`. The FeeQuoter rejects data over 12
 
 | Spec | Flow | Bytes | CCIP | Total |
 | --- | --- | --- | --- | --- |
-| tokens-onramp | LockRelease: CCIPSend Token Transfer + 0 bytes | 0 | 0.022409372 | 0.038606739 |
-| tokens-onramp | BurnMint: CCIPSend Token Transfer + 0 bytes | 0 | 0.022417707 | 0.035220201 |
+| messaging-onramp | CCIPSend + 0 bytes | 0 | 0.012749155 | 0.013050958 |
+| messaging-onramp | CCIPSend + 2000 bytes | 2000 | 0.022014956 | 0.023490092 |
+| messaging-onramp | CCIPSend + 8000 bytes | 8000 | 0.04987949 | 0.054867959 |
+| messaging-onramp | CCIPSend + 16256 bytes | 16256 | 0.088259228 | 0.098084231 |
+| messaging-onramp | CCIPSend + 32512 bytes | 32512 | 0.16383043 | 0.183178634 |
+| tokens-onramp | LockRelease: CCIPSend Token Transfer + 0 bytes | 0 | 0.021846836 | 0.03734667 |
+| tokens-onramp | LockRelease: CCIPSend Token Transfer + 2000 bytes | 2000 | 0.031070835 | 0.047737335 |
+| tokens-onramp | LockRelease: CCIPSend Token Transfer + 8000 bytes | 8000 | 0.058935372 | 0.079115206 |
+| tokens-onramp | LockRelease: CCIPSend Token Transfer + 16256 bytes | 16256 | 0.097315108 | 0.122331476 |
+| tokens-onramp | LockRelease: CCIPSend Token Transfer + 32512 bytes | 32512 | 0.172886312 | 0.20742588 |
+| tokens-onramp | BurnMint: CCIPSend Token Transfer + 0 bytes | 0 | 0.02185517 | 0.033772464 |
+| tokens-onramp | BurnMint: CCIPSend Token Transfer + 2000 bytes | 2000 | 0.031079169 | 0.044163129 |
+| tokens-onramp | BurnMint: CCIPSend Token Transfer + 8000 bytes | 8000 | 0.058943705 | 0.075540999 |
+| tokens-onramp | BurnMint: CCIPSend Token Transfer + 16256 bytes | 16256 | 0.097323441 | 0.118757269 |
+| tokens-onramp | BurnMint: CCIPSend Token Transfer + 32512 bytes | 32512 | 0.172894645 | 0.203851673 |
 

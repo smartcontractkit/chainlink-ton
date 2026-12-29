@@ -27,6 +27,9 @@ type FinalizedTx struct {
 	TraceSucceeded  bool
 	MaxDebit        tlb.Coins
 	CarriesAll      bool
+	// FinalizedAtMs is when the transaction was finalized, as a Unix timestamp in milliseconds.
+	// It ages the entry out of the store once the retention period has elapsed.
+	FinalizedAtMs uint64
 }
 
 // TxStore tracks queued, broadcast & unconfirmed txs per account address per chain id
@@ -119,8 +122,9 @@ func (s *TxStore) AddUnconfirmed(lt uint64, expirationMs uint64, tx *Tx) error {
 	return nil
 }
 
-// Confirm marks a transaction as confirmed and removes it by LT.
-func (s *TxStore) MarkFinalized(lt uint64, success bool, exitCode tvm.ExitCode) error {
+// MarkFinalized moves a transaction from unconfirmed to finalized by LT. finalizedAtMs is when the
+// transaction was finalized, as a Unix timestamp in milliseconds, and is used for cleanup.
+func (s *TxStore) MarkFinalized(lt uint64, success bool, exitCode tvm.ExitCode, finalizedAtMs uint64) error {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 
@@ -141,6 +145,7 @@ func (s *TxStore) MarkFinalized(lt uint64, success bool, exitCode tvm.ExitCode) 
 		TraceSucceeded:  success,
 		MaxDebit:        unconfirmedTx.Tx.MaxDebit,
 		CarriesAll:      unconfirmedTx.Tx.carriesAllBalance(),
+		FinalizedAtMs:   finalizedAtMs,
 	}
 
 	return nil
@@ -193,19 +198,26 @@ func (s *TxStore) GetTxState(lt uint64) (tracetracking.MsgStatus, bool, tvm.Exit
 	return tracetracking.NotFound, false, 0, tlb.ZeroCoins, false
 }
 
-// cleanupFinalized removes all finalized transactions.
-// Returns the LTs of finalized transactions that were removed.
-func (s *TxStore) cleanupFinalized() []uint64 {
+// cleanupFinalized removes finalized transactions that were finalized at least retentionMs ago.
+// Returns the LTs of finalized transactions that were removed. currentTimeMs is a Unix timestamp in
+// milliseconds and retentionMs is a duration in milliseconds.
+func (s *TxStore) cleanupFinalized(currentTimeMs uint64, retentionMs uint64) []uint64 {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 
-	// Remove all finalized transactions
-	// TODO: consider selectively removing txs based on exit codes
-	finalizedLTs := make([]uint64, 0, len(s.finalizedTxs))
-	for lt := range s.finalizedTxs {
+	finalizedLTs := []uint64{}
+	for lt, finalizedTx := range s.finalizedTxs {
+		// Guard the subtraction: a finalization time ahead of the current time (clock skew) is
+		// not old enough to be removed.
+		if currentTimeMs < finalizedTx.FinalizedAtMs {
+			continue
+		}
+		if currentTimeMs-finalizedTx.FinalizedAtMs < retentionMs {
+			continue
+		}
+		delete(s.finalizedTxs, lt)
 		finalizedLTs = append(finalizedLTs, lt)
 	}
-	s.finalizedTxs = map[uint64]*FinalizedTx{}
 
 	return finalizedLTs
 }
@@ -277,16 +289,18 @@ func (c *AccountStore) GetAllUnconfirmed() map[string][]*UnconfirmedTx {
 	return allUnconfirmed
 }
 
-// CleanupAll removes finalized and expired transactions from all TxStores.
+// CleanupAll removes finalized transactions older than finalizedRetentionMs and expired
+// transactions from all TxStores. currentTimeMs is a Unix timestamp in milliseconds and
+// finalizedRetentionMs is a duration in milliseconds.
 // Returns the LTs of finalized and expired transactions that were removed.
-func (c *AccountStore) CleanupAll(currentTimeMs uint64) (finalizedLTs []uint64, expiredLTs []uint64) {
+func (c *AccountStore) CleanupAll(currentTimeMs uint64, finalizedRetentionMs uint64) (finalizedLTs []uint64, expiredLTs []uint64) {
 	c.lock.RLock()
 	defer c.lock.RUnlock()
 
 	allFinalizedLTs := make([]uint64, 0, len(c.store))
 	allExpiredLTs := make([]uint64, 0, len(c.store))
 	for _, txStore := range c.store {
-		allFinalizedLTs = append(allFinalizedLTs, txStore.cleanupFinalized()...)
+		allFinalizedLTs = append(allFinalizedLTs, txStore.cleanupFinalized(currentTimeMs, finalizedRetentionMs)...)
 		allExpiredLTs = append(allExpiredLTs, txStore.cleanupExpired(currentTimeMs)...)
 	}
 	return allFinalizedLTs, allExpiredLTs

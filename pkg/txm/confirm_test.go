@@ -67,6 +67,15 @@ func TestCheckUnconfirmed_FinalizesOnlyCompleteTraces(t *testing.T) {
 	requireStatus(tracetracking.Finalized)
 	_, succeeded, _, _, _ := store.GetTxState(root.LamportTime)
 	require.True(t, succeeded)
+
+	// The finalization timestamp is recorded in Unix milliseconds: a zero or seconds-based value
+	// would look far older than the retention, so this cleanup would drop the status right away.
+	finalizedLTs, _ := txm.accountStore.CleanupAll(
+		uint64(time.Now().UnixMilli()),
+		durationToMillis(cfg.FinalizedTxRetention.Duration()),
+	)
+	require.Empty(t, finalizedLTs)
+	requireStatus(tracetracking.Finalized)
 }
 
 func TestCheckUnconfirmed_WalletSkippedSendFails(t *testing.T) {

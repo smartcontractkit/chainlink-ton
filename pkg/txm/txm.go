@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	runtimedebug "runtime/debug"
 	"sync"
 	"time"
 
@@ -176,6 +177,10 @@ func (t *Txm) Enqueue(request Request) error {
 		return fmt.Errorf("txm not ready: %w", err)
 	}
 
+	if _, err := parseStateInit(request.StateInit); err != nil {
+		return err
+	}
+
 	// NOTE: this will fail because the wallet is initialized with a signer and has no private key
 	// we should be validating this in chain.go/API client, not per enqueue since it's wasted signatures
 	// Ensure we can sign with the requested address
@@ -259,7 +264,7 @@ func (t *Txm) broadcastLoop() {
 	for {
 		select {
 		case tx := <-t.broadcastChan:
-			t.broadcastTx(ctx, tx)
+			t.runIteration(ctx, "broadcast", func() { t.broadcastTx(ctx, tx) })
 		case <-t.stop:
 			t.logger.Debugw("broadcastLoop: stopped")
 			return
@@ -276,6 +281,7 @@ func (t *Txm) broadcastTx(ctx context.Context, tx *Tx) {
 	msg, err := newWalletMessage(tx)
 	if err != nil {
 		t.logger.Errorw("failed to build wallet message", "err", err, "to", tx.To.String())
+		t.metrics.IncrementFailedToBroadcastTxs(ctx)
 		return
 	}
 
@@ -312,12 +318,9 @@ func (t *Txm) broadcastTx(ctx context.Context, tx *Tx) {
 
 // newWalletMessage builds the wallet message for tx, attaching a StateInit only when tx has one.
 func newWalletMessage(tx *Tx) (*wallet.Message, error) {
-	var stateInit *tlb.StateInit
-	if tx.StateInit != nil {
-		stateInit = &tlb.StateInit{}
-		if err := tlb.Parse(stateInit, tx.StateInit); err != nil {
-			return nil, fmt.Errorf("failed to parse StateInit: %w", err)
-		}
+	stateInit, err := parseStateInit(tx.StateInit)
+	if err != nil {
+		return nil, err
 	}
 	return &wallet.Message{
 		Mode: tx.Mode,
@@ -333,6 +336,18 @@ func newWalletMessage(tx *Tx) (*wallet.Message, error) {
 			CreatedAt:   uint32(tx.CreatedAt.Unix()), //nolint:gosec // G115: fits in a uint32, see Tx.CreatedAt
 		},
 	}, nil
+}
+
+// parseStateInit parses an optional StateInit cell, returning nil if c is nil.
+func parseStateInit(c *cell.Cell) (*tlb.StateInit, error) {
+	if c == nil {
+		return nil, nil
+	}
+	stateInit := &tlb.StateInit{}
+	if err := tlb.Parse(stateInit, c); err != nil {
+		return nil, fmt.Errorf("failed to parse StateInit: %w", err)
+	}
+	return stateInit, nil
 }
 
 // broadcastWithRetry Attempts to broadcast a transaction with retries on failure. We only retry if there was a
@@ -436,7 +451,7 @@ func (t *Txm) confirmLoop() {
 		case <-tick:
 			start := time.Now()
 
-			t.checkUnconfirmed(ctx)
+			t.runIteration(ctx, "confirm", func() { t.checkUnconfirmed(ctx) })
 
 			remaining := pollDuration - time.Since(start)
 			if remaining > 0 {
@@ -527,7 +542,7 @@ func (t *Txm) checkUnconfirmed(ctx context.Context) {
 			}
 			traceSucceeded := result == tracetracking.ResultSuccess
 
-			if err := txStore.MarkFinalized(unconfirmedTx.LT, traceSucceeded, exitCode); err != nil {
+			if err := txStore.MarkFinalized(unconfirmedTx.LT, traceSucceeded, exitCode, uint64(tx.FinalizedAt.UnixMilli())); err != nil {
 				t.logger.Errorw("failed to mark tx as finalized in TxStore", "LT", unconfirmedTx.LT, "error", err)
 				continue
 			}
@@ -583,7 +598,7 @@ func sendSkipped(m *tracetracking.ReceivedMessage) bool {
 	return len(m.OutgoingInternalSentMessages)+len(m.OutgoingInternalReceivedMessages)+len(m.OutgoingInternalSkippedMessages) == 0
 }
 
-// Periodically cleans up finalized and expired transactions from the TxStore.
+// Periodically cleans up expired transactions and finalized transactions past their retention.
 func (t *Txm) cleanupLoop() {
 	defer t.done.Done()
 
@@ -591,34 +606,54 @@ func (t *Txm) cleanupLoop() {
 	ticker := time.NewTicker(cleanupInterval)
 	defer ticker.Stop()
 
+	ctx, cancel := t.stop.NewCtx()
+	defer cancel()
+
 	t.logger.Debugw("cleanupLoop: started", "interval", cleanupInterval)
 
 	for {
 		select {
 		case <-ticker.C:
-			now := time.Now()
-			if err := validateUnixMillis(now); err != nil {
-				t.logger.Errorw("cleanup skipped: invalid current time", "err", err)
-				continue
-			}
-			currentTimeMs := uint64(now.UnixMilli()) // exact, validated above
-			finalizedLTs, expiredLTs := t.accountStore.CleanupAll(currentTimeMs)
-
-			if len(finalizedLTs) > 0 || len(expiredLTs) > 0 {
-				t.logger.Infow("cleaned up transactions",
-					"finalized", len(finalizedLTs),
-					"finalizedLTs", finalizedLTs,
-					"expired", len(expiredLTs),
-					"expiredLTs", expiredLTs,
-					"currentTimeMs", currentTimeMs)
-			} else {
-				t.logger.Debugw("cleanup completed, no transactions removed")
-			}
+			t.runIteration(ctx, "cleanup", t.cleanup)
 		case <-t.stop:
 			t.logger.Debugw("cleanupLoop: stopped")
 			return
 		}
 	}
+}
+
+func (t *Txm) cleanup() {
+	now := time.Now()
+	if err := validateUnixMillis(now); err != nil {
+		t.logger.Errorw("cleanup skipped: invalid current time", "err", err)
+		return
+	}
+	currentTimeMs := uint64(now.UnixMilli()) // exact, validated above
+	retentionMs := durationToMillis(t.config.FinalizedTxRetention.Duration())
+	finalizedLTs, expiredLTs := t.accountStore.CleanupAll(currentTimeMs, retentionMs)
+
+	if len(finalizedLTs) > 0 || len(expiredLTs) > 0 {
+		t.logger.Infow("cleaned up transactions",
+			"finalized", len(finalizedLTs),
+			"finalizedLTs", finalizedLTs,
+			"expired", len(expiredLTs),
+			"expiredLTs", expiredLTs,
+			"finalizedRetention", t.config.FinalizedTxRetention.Duration(),
+			"currentTimeMs", currentTimeMs)
+	} else {
+		t.logger.Debugw("cleanup completed, no transactions removed")
+	}
+}
+
+// runIteration recovers from a panic in one loop iteration, so the loop goes on with the next one.
+func (t *Txm) runIteration(ctx context.Context, loop string, iteration func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			t.logger.Errorw("recovered from panic in TXM loop iteration", "loop", loop, "panic", r, "stack", string(runtimedebug.Stack()))
+			t.metrics.IncrementLoopPanics(ctx, loop)
+		}
+	}()
+	iteration()
 }
 
 // GetTransactionStatus translates internal TON transaction state to chainlink common statuses.

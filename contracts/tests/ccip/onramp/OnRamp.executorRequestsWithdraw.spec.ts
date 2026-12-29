@@ -1,5 +1,11 @@
 import { Address, beginCell, Cell, Dictionary, Sender, toNano } from '@ton/core'
-import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
+import {
+  Blockchain,
+  internal,
+  SandboxContract,
+  SendMessageResult,
+  TreasuryContract,
+} from '@ton/sandbox'
 
 import { generateRandomContractId } from '../../../testing/helpers/common/utils'
 
@@ -33,26 +39,7 @@ function buildWithdrawRequest(opts: {
   destPoolData: Cell
   originalSender: Address
 }): rt.Router_WithdrawRequest {
-  const requestMsg = tp.TokenPool_LockOrBurn.create({
-    request: tp.TokenPool_LockOrBurnInV1.create({
-      transfer: {
-        $: 'TokenPool_Transfer',
-        details: {
-          $: 'TokenPool_TransferDetails',
-          receiver: FromBuffer(VALID_EVM_TOKEN_ADDRESS),
-          remoteChainSelector: DEST_CHAIN_SELECTOR,
-          originalSender: opts.originalSender,
-          amount: 1n,
-          localToken: opts.originalSender,
-        },
-      },
-    }),
-    requestedFinalityConfig: 0n,
-    tokenArgs: null,
-    replyTo: opts.originalSender,
-    finalizationValue: toNano('0.01'),
-    onRampNamespaces: new Set([Namespaces.SenderAccount]),
-  })
+  const requestMsg = buildRequestMsg(opts.originalSender)
 
   const prepared = tp.TokenPool_LockOrBurnPrepared.create({
     feeAmount: 0n,
@@ -77,6 +64,80 @@ function buildWithdrawRequest(opts: {
       prepared,
     }),
   })
+}
+
+function buildRequestMsg(originalSender: Address): tp.TokenPool_LockOrBurn {
+  return tp.TokenPool_LockOrBurn.create({
+    request: tp.TokenPool_LockOrBurnInV1.create({
+      transfer: {
+        $: 'TokenPool_Transfer',
+        details: {
+          $: 'TokenPool_TransferDetails',
+          receiver: FromBuffer(VALID_EVM_TOKEN_ADDRESS),
+          remoteChainSelector: DEST_CHAIN_SELECTOR,
+          originalSender,
+          amount: 1n,
+          localToken: originalSender,
+        },
+      },
+    }),
+    requestedFinalityConfig: 0n,
+    tokenArgs: null,
+    replyTo: originalSender,
+    finalizationValue: toNano('0.01'),
+    onRampNamespaces: new Set([Namespaces.SenderAccount]),
+  })
+}
+
+// Builds the OnRamp_ExecutorRequestsWithdraw body with the pool's destTokenAddress ref set to
+// `destTokenAddressCell`. The generated bindings always wrap the address in a fresh ordinary cell,
+// so an exotic (library) cell can only be injected by serializing the body by hand.
+function buildWithdrawBodyWithDestTokenAddressCell(opts: {
+  executorId: bigint
+  token: Address
+  tokenPool: Address
+  destTokenAddressCell: Cell
+  destPoolData: Cell
+  originalSender: Address
+}): Cell {
+  const requestMsg = buildRequestMsg(opts.originalSender)
+
+  // feeAmount, destTokenAmount, then the inlined `out` struct (two refs), then fastFinalityConsumed.
+  const prepared = beginCell()
+    .storeCoins(0n)
+    .storeCoins(1n)
+    .storeRef(opts.destTokenAddressCell)
+    .storeRef(opts.destPoolData)
+    .storeBit(false)
+    .endCell()
+
+  const forwardPayload = beginCell()
+    .storeAddress(opts.originalSender)
+    .storeRef(tp.TokenPool_LockOrBurn.toCell(requestMsg))
+    .storeRef(prepared)
+    .endCell()
+
+  const withdrawRequest = beginCell()
+    .storeRef(
+      rt.Router_DepositAccountID.toCell(
+        rt.Router_DepositAccountID.create({ user: opts.originalSender, token: opts.token }),
+      ),
+    )
+    .storeCoins(1n)
+    .storeAddress(opts.tokenPool)
+    .storeCoins(0n)
+    .storeRef(forwardPayload)
+    .endCell()
+
+  return beginCell()
+    .storeUint(or.OnRamp_ExecutorRequestsWithdraw.PREFIX, 32)
+    .storeUint(1n, 64) // queryId
+    .storeUint(opts.executorId, 224)
+    .storeUint(DEST_CHAIN_SELECTOR, 64)
+    .storeUint(ChainFamilySelectors.evm, 32)
+    .storeUint(32n, 32) // destBytesOverhead: equality boundary
+    .storeRef(withdrawRequest)
+    .endCell()
 }
 
 describe('OnRamp - ExecutorRequestsWithdraw address validation', () => {
@@ -208,8 +269,11 @@ describe('OnRamp - ExecutorRequestsWithdraw address validation', () => {
     })
 
   const expectWithdrawFailure = (
-    result: Awaited<ReturnType<typeof sendWithdraw>>,
+    result: SendMessageResult,
     errorCode?: bigint,
+    // The refund carries the pool's forward payload, which can embed an exotic cell that the
+    // generated bindings cannot parse; tests injecting one match the refund by op only.
+    checkRefundBody = true,
   ) => {
     // The failure is settled directly with the executor; the Router only gets the refund-only
     // request for the pool.
@@ -231,15 +295,17 @@ describe('OnRamp - ExecutorRequestsWithdraw address validation', () => {
       from: onramp.address,
       to: mockRouter.address,
       op: rt.Router_LockOrBurnWithdrawFailedForwardTP.PREFIX,
-      body(x) {
-        if (!x) return false
-        const refund = rt.Router_LockOrBurnWithdrawFailedForwardTP.fromSlice(x.beginParse())
-        return (
-          refund.queryId === 1n &&
-          refund.tokenPool.equals(mockTokenPool.address) &&
-          refund.destChainSelector === BigInt(DEST_CHAIN_SELECTOR)
-        )
-      },
+      ...(checkRefundBody && {
+        body(x: Cell | undefined) {
+          if (!x) return false
+          const refund = rt.Router_LockOrBurnWithdrawFailedForwardTP.fromSlice(x.beginParse())
+          return (
+            refund.queryId === 1n &&
+            refund.tokenPool.equals(mockTokenPool.address) &&
+            refund.destChainSelector === BigInt(DEST_CHAIN_SELECTOR)
+          )
+        },
+      }),
     })
   }
 
@@ -317,6 +383,54 @@ describe('OnRamp - ExecutorRequestsWithdraw address validation', () => {
       )
 
       expectWithdrawFailure(result, BigInt(or.OnRamp.Errors['OnRamp_Error.InvalidSourceTokenData']))
+      expect(result.transactions).not.toHaveTransaction({
+        from: onramp.address,
+        to: mockRouter.address,
+        op: rt.Router_WithdrawToTokenPool.PREFIX,
+      })
+    } finally {
+      blockchain.libs = undefined
+    }
+  })
+
+  it('settles the executor when destTokenAddress is a library cell', async () => {
+    // A published library whose contents are a valid EVM address: plain parsing resolves the
+    // reference and would let it through, but the emitted event would carry the raw library cell
+    // and the off-chain accessor could not decode it.
+    const libContent = beginCell()
+      .storeUint(VALID_EVM_TOKEN_ADDRESS.length, 8)
+      .storeBuffer(VALID_EVM_TOKEN_ADDRESS)
+      .endCell()
+    const libs = Dictionary.empty(Dictionary.Keys.BigUint(256), Dictionary.Values.Cell())
+    libs.set(BigInt(`0x${libContent.hash().toString('hex')}`), libContent)
+    blockchain.libs = beginCell().storeDictDirect(libs).endCell()
+    const libRef = beginCell()
+      .storeUint(2, 8)
+      .storeBuffer(libContent.hash())
+      .endCell({ exotic: true })
+
+    try {
+      const result = await blockchain.sendMessage(
+        internal({
+          from: executorAddress,
+          to: onramp.address,
+          value: toNano('1'),
+          body: buildWithdrawBodyWithDestTokenAddressCell({
+            executorId,
+            token: mockToken.address,
+            tokenPool: mockTokenPool.address,
+            destTokenAddressCell: libRef,
+            destPoolData: beginCell().storeUint(0, 256).endCell(),
+            originalSender: deployer.address,
+          }),
+        }),
+      )
+
+      expectWithdrawFailure(
+        result,
+        BigInt(or.OnRamp.Errors['OnRamp_Error.InvalidDestTokenAddress']),
+        false, // the refund embeds the exotic forward payload, which the bindings cannot parse
+      )
       expect(result.transactions).not.toHaveTransaction({
         from: onramp.address,
         to: mockRouter.address,

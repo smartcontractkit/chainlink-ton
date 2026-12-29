@@ -97,6 +97,40 @@ func TestEnqueueResumingAfterCloseFails(t *testing.T) {
 	require.Empty(t, tm.broadcastChan)
 }
 
+func TestEnqueueRejectsMalformedStateInit(t *testing.T) {
+	tm, w := newStartedTestTxm(t, &slowAPIClient{})
+
+	err := tm.Enqueue(Request{
+		FromWallet:      *w,
+		ContractAddress: *w.WalletAddress(),
+		Amount:          tlb.MustFromTON("0.1"),
+		StateInit:       cell.BeginCell().MustStoreUInt(0xff, 8).EndCell(),
+	})
+	require.ErrorContains(t, err, "failed to parse StateInit")
+	require.Empty(t, tm.broadcastChan)
+}
+
+func TestBroadcastLoopCountsMessageBuildFailure(t *testing.T) {
+	tm, err := New(logger.Test(t), t.Name(), nil, nil, DefaultConfigSet)
+	require.NoError(t, err)
+
+	to := address.MustParseAddr("EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c")
+	tm.broadcastChan <- &Tx{
+		From:      *to,
+		To:        *to,
+		Amount:    tlb.MustFromTON("0.1"),
+		CreatedAt: time.Now(),
+		StateInit: cell.BeginCell().MustStoreUInt(0xff, 8).EndCell(),
+	}
+	before := failedBroadcasts(t)
+	require.NoError(t, tm.Start(t.Context()))
+	t.Cleanup(func() { require.NoError(t, tm.Close()) })
+
+	require.Eventually(t, func() bool {
+		return failedBroadcasts(t) == before+1
+	}, 5*time.Second, 10*time.Millisecond)
+}
+
 func TestNewWalletMessageStateInit(t *testing.T) {
 	to := address.MustParseAddr("EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c")
 	base := Tx{From: *to, To: *to, Amount: tlb.MustFromTON("0.1"), CreatedAt: time.Unix(1_700_000_000, 0)}

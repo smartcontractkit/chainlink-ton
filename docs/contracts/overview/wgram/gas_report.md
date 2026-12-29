@@ -22,8 +22,10 @@ This suite measures the worst covered execution branches and compares them again
 - `GAS_CONSUMPTION_JettonReceive`
 - `GAS_CONSUMPTION_BurnRequest`
 - `GAS_CONSUMPTION_BurnNotification`
+- `GAS_CONSUMPTION_MintNew`
 - `MESSAGE_SIZE_BurnNotification_*`
 - `MESSAGE_SIZE_ReturnExcesses_*`
+- `MESSAGE_SIZE_MintStateInit_*`
 
 When the reporter fails after a contract-path change:
 

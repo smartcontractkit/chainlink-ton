@@ -29,6 +29,7 @@ MaxSendRetryAttempts = 6
 MaxSendRetryDelay = '1m'
 TxExpiration = '6h'
 CleanupInterval = '15m'
+FinalizedTxRetention = '2h'
 SendTimeout = '45s'
 TraceTimeout = '90s'
 EnableTraceLogging = false
@@ -69,6 +70,7 @@ URL = 'http://localhost:8081'
 		assert.Equal(t, 1*time.Minute, cfg.TransactionManager.MaxSendRetryDelay.Duration())
 		assert.Equal(t, 6*time.Hour, cfg.TransactionManager.TxExpiration.Duration())
 		assert.Equal(t, 15*time.Minute, cfg.TransactionManager.CleanupInterval.Duration())
+		assert.Equal(t, 2*time.Hour, cfg.TransactionManager.FinalizedTxRetention.Duration())
 		assert.Equal(t, 45*time.Second, cfg.TransactionManager.SendTimeout.Duration())
 		assert.Equal(t, 90*time.Second, cfg.TransactionManager.TraceTimeout.Duration())
 		assert.False(t, *cfg.TransactionManager.EnableTraceLogging)
@@ -115,6 +117,7 @@ URL = 'http://localhost:8081'
 		assert.Equal(t, txm.DefaultConfigSet.MaxSendRetryDelay, cfg.TransactionManager.MaxSendRetryDelay)
 		assert.Equal(t, txm.DefaultConfigSet.TxExpiration, cfg.TransactionManager.TxExpiration)
 		assert.Equal(t, txm.DefaultConfigSet.CleanupInterval, cfg.TransactionManager.CleanupInterval)
+		assert.Equal(t, txm.DefaultConfigSet.FinalizedTxRetention, cfg.TransactionManager.FinalizedTxRetention)
 		assert.Equal(t, txm.DefaultConfigSet.SendTimeout, cfg.TransactionManager.SendTimeout)
 		assert.Equal(t, txm.DefaultConfigSet.TraceTimeout, cfg.TransactionManager.TraceTimeout)
 		assert.Equal(t, txm.DefaultConfigSet.EnableTraceLogging, cfg.TransactionManager.EnableTraceLogging)
@@ -209,6 +212,7 @@ URL = 'http://localhost:8081'
 		assert.Equal(t, txm.DefaultConfigSet.MaxSendRetryDelay, cfg.TransactionManager.MaxSendRetryDelay)
 		assert.Equal(t, txm.DefaultConfigSet.TxExpiration, cfg.TransactionManager.TxExpiration)
 		assert.Equal(t, txm.DefaultConfigSet.CleanupInterval, cfg.TransactionManager.CleanupInterval)
+		assert.Equal(t, txm.DefaultConfigSet.FinalizedTxRetention, cfg.TransactionManager.FinalizedTxRetention)
 		assert.Equal(t, txm.DefaultConfigSet.SendTimeout, cfg.TransactionManager.SendTimeout)
 		assert.Equal(t, txm.DefaultConfigSet.TraceTimeout, cfg.TransactionManager.TraceTimeout)
 		assert.Equal(t, txm.DefaultConfigSet.EnableTraceLogging, cfg.TransactionManager.EnableTraceLogging)
@@ -240,6 +244,10 @@ URL = 'http://localhost:8081'
 		// Zero transaction manager cleanup interval would panic time.NewTicker
 		_, err = NewDecodedTOMLConfig("Enabled = true\nChainID = '1'\n[TransactionManager]\nCleanupInterval = '0s'\n[[Nodes]]\nName = 'test'\nURL = 'http://test'")
 		require.ErrorContains(t, err, "CleanupInterval")
+
+		// Zero finalized transaction retention would discard finalized statuses right away
+		_, err = NewDecodedTOMLConfig("Enabled = true\nChainID = '1'\n[TransactionManager]\nFinalizedTxRetention = '0s'\n[[Nodes]]\nName = 'test'\nURL = 'http://test'")
+		require.ErrorContains(t, err, "FinalizedTxRetention")
 	})
 }
 
@@ -265,6 +273,7 @@ func TestTOMLConfig_SetDefaults(t *testing.T) {
 		assert.Equal(t, txm.DefaultConfigSet.MaxSendRetryDelay, cfg.TransactionManager.MaxSendRetryDelay)
 		assert.Equal(t, txm.DefaultConfigSet.TxExpiration, cfg.TransactionManager.TxExpiration)
 		assert.Equal(t, txm.DefaultConfigSet.CleanupInterval, cfg.TransactionManager.CleanupInterval)
+		assert.Equal(t, txm.DefaultConfigSet.FinalizedTxRetention, cfg.TransactionManager.FinalizedTxRetention)
 		assert.Equal(t, txm.DefaultConfigSet.SendTimeout, cfg.TransactionManager.SendTimeout)
 		assert.Equal(t, txm.DefaultConfigSet.TraceTimeout, cfg.TransactionManager.TraceTimeout)
 		assert.Equal(t, txm.DefaultConfigSet.EnableTraceLogging, cfg.TransactionManager.EnableTraceLogging)
@@ -332,6 +341,7 @@ func TestTOMLConfig_SetDefaults(t *testing.T) {
 		assert.Equal(t, txm.DefaultConfigSet.MaxSendRetryDelay, cfg.TransactionManager.MaxSendRetryDelay)
 		assert.Equal(t, txm.DefaultConfigSet.TxExpiration, cfg.TransactionManager.TxExpiration)
 		assert.Equal(t, txm.DefaultConfigSet.CleanupInterval, cfg.TransactionManager.CleanupInterval)
+		assert.Equal(t, txm.DefaultConfigSet.FinalizedTxRetention, cfg.TransactionManager.FinalizedTxRetention)
 		assert.Equal(t, txm.DefaultConfigSet.SendTimeout, cfg.TransactionManager.SendTimeout)
 		assert.Equal(t, txm.DefaultConfigSet.TraceTimeout, cfg.TransactionManager.TraceTimeout)
 		assert.Equal(t, txm.DefaultConfigSet.EnableTraceLogging, cfg.TransactionManager.EnableTraceLogging)
