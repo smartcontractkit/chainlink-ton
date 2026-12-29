@@ -169,15 +169,14 @@ fun onLockOrBurnTransferContinue(
 
     // Send AskToTransfer to our jetton wallet (rich bounce on failure).
     val jc = st.poolData.load().jettonClient();
-    val transferOpts = CreateMessageOptions<AskToTransfer> {
+    val sendMode = SEND_MODE_CARRY_ALL_BALANCE | SEND_MODE_BOUNCE_ON_ACTION_FAIL;
+    val transfer = createMessage({
         bounce: BounceMode.RichBounce,
         value: 0,
         dest: jc.walletAddress(),
         body: createLockboxTransfer(st, fwdPayload, transferInitiator, extra, forwardTonAmount),
-    };
-
-    val sendMode = SEND_MODE_CARRY_ALL_BALANCE | SEND_MODE_BOUNCE_ON_ACTION_FAIL;
-    val fwdFee = createMessage(transferOpts).estimateFeeWithoutSending(sendMode);
+    });
+    val fwdFee = transfer.estimateFeeWithoutSending(sendMode);
 
     // Fund the lockbox log, reply, and our finalization. The deposit transfer fee is a conservative
     // per-message proxy; reject before custody if the configured safety is too low.
@@ -191,7 +190,6 @@ fun onLockOrBurnTransferContinue(
         + TokenPool_Costs.finalization(); // T + max(F0, F1) = T + F
     assert (safety >= minValue) throw (TokenPool_Error.InsufficientMessageValue);
 
-    val transfer = createMessage(transferOpts);
     transfer.send(sendMode);
 
     return st;
@@ -390,7 +388,7 @@ fun onReleaseOrMintContinue(
     // continuation; the rest pays the lockbox and its wallet transfer. Both check their own cost
     // and reject an underfunded withdraw before custody moves.
     val jc = st.poolData.load().jettonClient();
-    val withdrawOpts = CreateMessageOptions<JettonLockBox_Withdraw> {
+    val withdraw = createMessage({
         bounce: BounceMode.RichBounce,
         value: 0,
         dest: st.lockbox,
@@ -406,9 +404,9 @@ fun onReleaseOrMintContinue(
                 forwardPayload: wrap.toCell(),
             }.toCell(),
         },
-    };
+    });
 
-    val fwdFee = createMessage(withdrawOpts).estimateFeeWithoutSending(sendMode);
+    val fwdFee = withdraw.estimateFeeWithoutSending(sendMode);
 
     // Size the LR safety: one custody transfer plus the pool's finalization. The hop itself is
     // funded by the inbound admission; `S` must still cover its share after custody moves.
@@ -419,7 +417,6 @@ fun onReleaseOrMintContinue(
 
     // The base ReleaseOrMint entry points reserve the pre-message balance before this
     // continuation, so the inbound-rate-limit event and this hop are funded by the inbound admission.
-    val withdraw = createMessage(withdrawOpts);
     withdraw.send(sendMode | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 
     return st;

@@ -176,7 +176,8 @@ fun onLockOrBurnTransferContinue(
 
     // Custody has moved: forward everything. The CCT wallet's burn check rejects an underfunded
     // burn before it commits (the bounce returns custody), and the excess carries the finalize.
-    val burnOpts = CreateMessageOptions<CCT_AskToBurn> {
+    val sendMode = SEND_MODE_CARRY_ALL_BALANCE;
+    val burn = createMessage({
         bounce: BounceMode.RichBounce,
         value: 0,
         dest: context.wallet,
@@ -187,10 +188,8 @@ fun onLockOrBurnTransferContinue(
             customPayload: null, // not supported atm
             forwardPayload: context.toCell(),
         },
-    };
-
-    val sendMode = SEND_MODE_CARRY_ALL_BALANCE;
-    val fwdFee = createMessage(burnOpts).estimateFeeWithoutSending(sendMode);
+    });
+    val fwdFee = burn.estimateFeeWithoutSending(sendMode);
 
     // Check safety budget min size as reference burn/transfer plus LVL3_HIGH finalization costs.
     val safety = st.TokenPool().budget().lockOrBurn.safety;
@@ -200,7 +199,6 @@ fun onLockOrBurnTransferContinue(
     ) + TokenPool_Costs.finalization();
     assert (safety >= minValue) throw (TokenPool_Error.InsufficientMessageValue);
 
-    val burn = createMessage(burnOpts);
     burn.send(sendMode | SEND_MODE_BOUNCE_ON_ACTION_FAIL);
 
     return st;
