@@ -1,6 +1,12 @@
 import '@ton/test-utils'
 import { toNano, Cell, Address, beginCell } from '@ton/core'
-import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
+import {
+  Blockchain,
+  BlockchainTransaction,
+  SandboxContract,
+  TreasuryContract,
+  internal,
+} from '@ton/sandbox'
 
 import { LogTypes } from '../../../testing/helpers/ccip/Logs'
 import { assertLog } from '../../Logs'
@@ -52,6 +58,11 @@ const TOKEN_AMOUNT = toNano('5')
 
 // Native TON attached to the transfer notification, used to pay fees + execution costs.
 const FORWARD_TON_AMOUNT = toNano('10')
+
+// `RateLimiter_Error.TokenRateLimitReached`: facility id 297 × 100 + 2.
+const RATE_LIMIT_REACHED = 29702n
+
+type SendIterator = Awaited<ReturnType<Blockchain['sendMessageIter']>>
 
 const DestChainSelector = ChainSelectors.testselectors.CHAINSEL_EVM_TEST_90000001
 describe('CCIPSend with token transfer (e2e)', () => {
@@ -111,20 +122,7 @@ describe('CCIPSend with token transfer (e2e)', () => {
     await minter.sendTopUpTons(deployer.getSender(), toNano('0.01'))
 
     // 2. Mint wGRAM to the user (deploys the user's wallet with a balance).
-    await minter.sendMint(deployer.getSender(), {
-      value: TOKEN_AMOUNT + toNano('1') + toNano('0.3'),
-      mintOpcode: WGRAM_MINT_OPCODE,
-      message: {
-        queryId: 0n,
-        destination: sender.address,
-        tonAmount: toNano('1'),
-        jettonAmount: TOKEN_AMOUNT,
-        from: null,
-        responseDestination: sender.address,
-        forwardTonAmount: 0n,
-        customPayload: null,
-      },
-    })
+    await mintTokens(sender.address, TOKEN_AMOUNT)
 
     // 3. Deploy the standalone token-admin registry before the ramps, so both
     // ramps can derive the same deterministic entry address.
@@ -492,24 +490,18 @@ describe('CCIPSend with token transfer (e2e)', () => {
     return { result, executorAddress, senderWallet, destGasOverheadOverride }
   }
 
-  it('refunds the outbound rate limit when the sender account withdraw fails (C-1)', async () => {
+  it('does not consume the outbound rate limit when the sender account withdraw fails (C-1)', async () => {
     await registerToken()
     const before = await tokenPool.getCurrentRateLimiterState(DestChainSelector, false)
 
     // The sender account is deployed but left empty, so the pool admits the send and then the
-    // account withdraw fails. The Router must refund the pool's outbound bucket.
+    // account withdraw fails. Admission is read-only, so the outbound bucket is untouched.
     const { result } = await sendTokenTransfer(false)
 
     expect(result.transactions).toHaveTransaction({
       from: router.address,
       to: sender.address,
       op: rt.Router_CCIPSendNACK.PREFIX,
-      success: true,
-    })
-    expect(result.transactions).toHaveTransaction({
-      from: router.address,
-      to: tokenPool.address,
-      op: tp.TokenPool_LockOrBurnWithdrawFailed.PREFIX,
       success: true,
     })
 
@@ -770,5 +762,268 @@ describe('CCIPSend with token transfer (e2e)', () => {
       op: rt.Router_CCIPSendNACK.PREFIX,
       success: true,
     })
+  })
+
+  async function deployEmptySenderAccount(
+    user: SandboxContract<TreasuryContract>,
+  ): Promise<Address> {
+    const accountAddress = await router.getSenderAccountAddress(user.address, minter.address)
+    const result = await router.sendRouterGetSenderAccount(user.getSender(), toNano('0.5'), {
+      token: minter.address,
+    })
+    expect(result.transactions).toHaveTransaction({
+      from: router.address,
+      to: accountAddress,
+      success: true,
+      deploy: true,
+    })
+    return accountAddress
+  }
+
+  async function depositTokensToSenderAccount(
+    user: SandboxContract<TreasuryContract>,
+    amount: bigint,
+  ): Promise<Address> {
+    const accountAddress = await deployEmptySenderAccount(user)
+    const userWallet = blockchain.openContract(
+      jw.JettonWallet.createFromAddress(await minter.getWalletAddress(user.address)),
+    )
+    const result = await userWallet.sendTransfer(user.getSender(), {
+      value: toNano('2'),
+      message: {
+        queryId: 1,
+        jettonAmount: amount,
+        destination: accountAddress,
+        responseDestination: user.address,
+        customPayload: null,
+        forwardTonAmount: 0n,
+        forwardPayload: null,
+      },
+    })
+    expect(result.transactions).toHaveTransaction({
+      from: user.address,
+      to: userWallet.address,
+      op: jw.opcodes.in.TRANSFER,
+      success: true,
+    })
+    return accountAddress
+  }
+
+  async function mintTokens(user: Address, amount: bigint) {
+    await minter.sendMint(deployer.getSender(), {
+      value: amount + toNano('1.3'),
+      mintOpcode: WGRAM_MINT_OPCODE,
+      message: {
+        queryId: 0n,
+        destination: user,
+        tonAmount: toNano('1'),
+        jettonAmount: amount,
+        from: null,
+        responseDestination: user,
+        forwardTonAmount: 0n,
+        customPayload: null,
+      },
+    })
+  }
+
+  function ccipSend(queryId: bigint, amount: bigint) {
+    return rt.Router_CCIPSend.create({
+      queryId,
+      destChainSelector: DestChainSelector,
+      receiver: EVM_ADDRESS,
+      data: [],
+      tokenAmounts: [rt.TokenAmount.create({ amount, token: minter.address })],
+      feeToken: FeeTokens.native,
+      extraArgs: rt.GenericExtraArgsV2.create({
+        gasLimit: 100n,
+        allowOutOfOrderExecution: true,
+      }),
+    })
+  }
+
+  function ccipSendMessage(
+    user: SandboxContract<TreasuryContract>,
+    send: rt.Router_CCIPSend,
+    fee: bigint,
+  ) {
+    return internal({
+      from: user.address,
+      to: router.address,
+      value: fee + Costs.ccipSendWithTokens,
+      body: rt.Router_CCIPSend.toCell(send),
+    })
+  }
+
+  /// Steps a send until the pool admits it. Parallel iterators keep their own queue, so a send can
+  /// be parked between admission and custody while other sends settle.
+  async function stepUntilPoolAdmission(iter: SendIterator) {
+    for (;;) {
+      const next = await iter.next()
+      if (next.done) throw new Error('send settled before pool admission')
+      const { inMessage } = next.value
+      if (
+        inMessage?.info.type === 'internal' &&
+        inMessage.info.src instanceof Address &&
+        inMessage.info.src.equals(router.address) &&
+        inMessage.info.dest instanceof Address &&
+        inMessage.info.dest.equals(tokenPool.address) &&
+        inMessage.body.beginParse().preloadUint(32) === lrp.TokenPool_LockOrBurn.PREFIX
+      ) {
+        return
+      }
+    }
+  }
+
+  /// Lets a parked send settle and returns the transactions it produced.
+  async function drain(iter: SendIterator): Promise<BlockchainTransaction[]> {
+    const transactions: BlockchainTransaction[] = []
+    for (let next = await iter.next(); !next.done; next = await iter.next()) {
+      transactions.push(next.value)
+    }
+    return transactions
+  }
+
+  it('does not consume the outbound rate limit when an empty sender account cannot deliver tokens', async () => {
+    // Pin the sandbox clock so the bucket cannot refill between steps.
+    blockchain.now = Math.floor(Date.now() / 1000) + 3_600
+
+    await registerToken()
+
+    const capacity = TOKEN_AMOUNT * 10n
+    const before = await tokenPool.getCurrentRateLimiterState(DestChainSelector, false)
+    expect(before.outbound.tokens).toBe(capacity)
+
+    // The attacker holds no wGRAM: it only deploys an empty sender account.
+    const attacker = await blockchain.treasury('attacker')
+    await deployEmptySenderAccount(attacker)
+
+    // Step the attacker's send until the pool admits it. Admission is only a read-only check.
+    const attackSend = ccipSend(0xbadn, capacity)
+    const attackFee = await getValidatedFee(blockchain, router.address, attackSend)
+    const attackerIter = await blockchain.sendMessageIter(
+      ccipSendMessage(attacker, attackSend, attackFee),
+      { allowParallel: true },
+    )
+    await stepUntilPoolAdmission(attackerIter)
+
+    // Unlike the pre-fix behavior, admission does not reserve any capacity. The empty account
+    // cannot reach the custody notification, so the bucket stays untouched.
+    const during = await tokenPool.getCurrentRateLimiterState(DestChainSelector, false)
+    expect(during.outbound.tokens).toBe(capacity)
+
+    // A funded sender is served normally while the attacker's doomed send is still in flight.
+    await depositTokensToSenderAccount(sender, TOKEN_AMOUNT)
+    const victimSend = ccipSend(0xbeefn, TOKEN_AMOUNT)
+    const victimFee = await getValidatedFee(blockchain, router.address, victimSend)
+    const victimResult = await router.sendRouterCCIPSend(
+      sender.getSender(),
+      victimFee + Costs.ccipSendWithTokens,
+      victimSend,
+    )
+    expect(victimResult.transactions).toHaveTransaction({
+      from: router.address,
+      to: sender.address,
+      op: rt.Router_CCIPSendACK.PREFIX,
+      success: true,
+    })
+
+    // Let the attacker's send settle. The withdraw fails, the pool is notified, but there is no
+    // capacity to refund because nothing was consumed.
+    await drain(attackerIter)
+    expect(
+      (await tokenPool.getCurrentRateLimiterState(DestChainSelector, false)).outbound.tokens,
+    ).toBe(capacity - TOKEN_AMOUNT)
+  })
+
+  it('returns custody and fails the send when the bucket is exhausted before delivery', async () => {
+    await registerToken()
+
+    // A one-send bucket with no refill: both sends pass the read-only admission check, but only
+    // the one whose custody arrives first can consume.
+    await tokenPool.sendTokenPoolSetRateLimitConfig(deployer.getSender(), toNano('0.2'), {
+      queryId: 2n,
+      updates: [
+        tp.TokenPool_RateLimitConfigArgs.create({
+          remoteChainSelector: DestChainSelector,
+          fastFinality: false,
+          outboundRateLimiterConfig: tp.RateLimiter_Config.create({
+            isEnabled: true,
+            capacity: TOKEN_AMOUNT,
+            rate: 0n,
+          }),
+          inboundRateLimiterConfig: tp.RateLimiter_Config.create({
+            isEnabled: true,
+            capacity: TOKEN_AMOUNT * 10n,
+            rate: TOKEN_AMOUNT * 10n,
+          }),
+        }),
+      ],
+    })
+
+    const latecomer = await blockchain.treasury('latecomer')
+    await mintTokens(latecomer.address, TOKEN_AMOUNT)
+    await depositTokensToSenderAccount(sender, TOKEN_AMOUNT)
+    const latecomerAccount = await depositTokensToSenderAccount(latecomer, TOKEN_AMOUNT)
+
+    // Park the latecomer's send right after the pool admits it; nothing is consumed yet.
+    const latecomerSend = ccipSend(0x7bn, TOKEN_AMOUNT)
+    const latecomerFee = await getValidatedFee(blockchain, router.address, latecomerSend)
+    const latecomerIter = await blockchain.sendMessageIter(
+      ccipSendMessage(latecomer, latecomerSend, latecomerFee),
+      { allowParallel: true },
+    )
+    await stepUntilPoolAdmission(latecomerIter)
+    expect(
+      (await tokenPool.getCurrentRateLimiterState(DestChainSelector, false)).outbound.tokens,
+    ).toBe(TOKEN_AMOUNT)
+
+    // A send that reaches custody first takes the whole bucket.
+    const winnerSend = ccipSend(0x7an, TOKEN_AMOUNT)
+    const winnerFee = await getValidatedFee(blockchain, router.address, winnerSend)
+    const winnerResult = await router.sendRouterCCIPSend(
+      sender.getSender(),
+      winnerFee + Costs.ccipSendWithTokens,
+      winnerSend,
+    )
+    expect(winnerResult.transactions).toHaveTransaction({
+      from: router.address,
+      to: sender.address,
+      op: rt.Router_CCIPSendACK.PREFIX,
+      success: true,
+    })
+    expect(
+      (await tokenPool.getCurrentRateLimiterState(DestChainSelector, false)).outbound.tokens,
+    ).toBe(0n)
+
+    // The latecomer's custody arrives after the bucket is gone. The consume is rejected: the
+    // custody is returned, the send is failed, and no capacity is credited back.
+    const latecomerTransactions = await drain(latecomerIter)
+    expect(latecomerTransactions).toHaveTransaction({
+      from: router.address,
+      to: latecomer.address,
+      op: rt.Router_CCIPSendNACK.PREFIX,
+      success: true,
+    })
+    expect(latecomerTransactions).toHaveTransaction({
+      from: tokenPool.address,
+      op: tp.TokenPool_LockOrBurnFailure.PREFIX,
+      body(body) {
+        return (
+          tp.TokenPool_LockOrBurnFailure.fromSlice(body!.beginParse()).errorCode ===
+          RATE_LIMIT_REACHED
+        )
+      },
+    })
+    expect(latecomerTransactions).not.toHaveTransaction({
+      from: tokenPool.address,
+      op: tp.TokenPool_LockOrBurnFinished.PREFIX,
+    })
+    const latecomerWallet = blockchain.openContract(
+      jw.JettonWallet.createFromAddress(await minter.getWalletAddress(latecomerAccount)),
+    )
+    expect(await latecomerWallet.getJettonBalance()).toBe(TOKEN_AMOUNT)
+    expect(
+      (await tokenPool.getCurrentRateLimiterState(DestChainSelector, false)).outbound.tokens,
+    ).toBe(0n)
   })
 })

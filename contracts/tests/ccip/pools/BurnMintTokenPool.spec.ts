@@ -739,8 +739,10 @@ describe('BurnMintTokenPool', () => {
         to: pool.address,
         success: true,
       })
-      const drained = await pool.getCurrentRateLimiterState(remoteChainSelector, false)
-      expect(drained.outbound.tokens).toEqual(0n)
+      const afterAdmission = await pool.getCurrentRateLimiterState(remoteChainSelector, false)
+      // Admission is a read-only check: the admitted 100 TON request does not consume the bucket.
+      expect(afterAdmission.outbound.tokens).toEqual(toNano('100'))
+      // An unauthorized deposit neither consumes nor refunds capacity.
       const attackerWallet = await userWallet(unauthorized.address)
       const poolWallet = await userWallet(pool.address)
       const attackerBalance = await attackerWallet.getJettonBalance()
@@ -778,7 +780,7 @@ describe('BurnMintTokenPool', () => {
       })
       expect(
         (await pool.getCurrentRateLimiterState(remoteChainSelector, false)).outbound.tokens,
-      ).toEqual(drained.outbound.tokens)
+      ).toEqual(afterAdmission.outbound.tokens)
       expect(result.transactions).not.toHaveTransaction({
         from: pool.address,
         op: TokenPool_LockOrBurnFailure.PREFIX,
@@ -1284,11 +1286,11 @@ describe('BurnMintTokenPool', () => {
     })
   })
 
-  it('recovers a bounced LockOrBurnWithdraw via the shared base handler: refunds outbound rate limit + replies LockOrBurnFailure', async () => {
-    // A Bouncer stands in for a dead / rejecting executor. The pool consumes outbound capacity at
-    // admission and sends TokenPool_LockOrBurnWithdraw to `replyTo`; the Bouncer bounces it. The
-    // shared base TokenPool.onBouncedMessage must unwind the consumed capacity and finalize the
-    // flow with a LockOrBurnFailure instead of stalling with the rate limit stuck consumed.
+  it('recovers a bounced LockOrBurnWithdraw via the shared base handler: replies LockOrBurnFailure without touching the bucket', async () => {
+    // A Bouncer stands in for a dead / rejecting executor. The pool admits (a read-only bucket
+    // check) and sends TokenPool_LockOrBurnWithdraw to `replyTo`; the Bouncer bounces it. The
+    // shared base TokenPool.onBouncedMessage must finalize the flow with a LockOrBurnFailure
+    // instead of stalling, and must not refund capacity that was never consumed.
     const executorBouncer = blockchain.openContract(
       bouncer.ContractClient.createFromConfig(await contractCode.ccip.local('tests.mock.Bouncer')),
     )
@@ -1347,7 +1349,7 @@ describe('BurnMintTokenPool', () => {
         TokenPool_LockOrBurnFailure.fromSlice(body!.beginParse()).errorCode === BOUNCER_EXIT_CODE,
     })
 
-    // The outbound capacity consumed at admission was refunded: the bucket is back to its start.
+    // Nothing was consumed, so the bucket is back at its start without any refund.
     const after = await burnMintPool.getCurrentRateLimiterState(remoteChainSelector, false)
     expect(after.outbound.tokens).toEqual(before.outbound.tokens)
   })

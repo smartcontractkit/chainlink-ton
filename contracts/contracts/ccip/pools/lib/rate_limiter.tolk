@@ -99,9 +99,9 @@ fun RateLimiter_TokenBucket.consume(mutate self, requestTokens: uint256, tokenAd
     self.tokens = tokens as uint128;
 }
 
-/// Returns previously consumed tokens to the bucket. Used when an async
-/// operation that consumed capacity at admission later fails (e.g. a transfer bounces), so
-/// the reserved capacity must be made available again.
+/// Returns previously consumed tokens to the bucket. Used when an operation that
+/// consumed capacity later fails (e.g. a transfer bounces), so the reserved capacity
+/// becomes available again.
 /// @param refundTokens The number of tokens to return to the bucket.
 /// @dev Refilling for elapsed time is applied first (consistent with _consume), then the
 /// refund is added, capped at capacity so the bucket can never exceed its maximum.

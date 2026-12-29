@@ -105,7 +105,7 @@ fun replyGetCCVs(msg: TokenPool_GetCCVs, sender: address) {
 
 fun replyPreflight(msg: TokenPool_PreflightCheck, msgValue: coins, sender: address) {
     // id == 255 => reject at entry (throw), so the request bounces back to the pool and its
-    // base onBouncedMessage must refund the outbound rate limit + send LockOrBurnFailure.
+    // base onBouncedMessage must send LockOrBurnFailure without touching the bucket.
     if (MockAdvancedPoolHooks_Data.load().id == MOCK_HOOKS_BOUNCE_ID) {
         throw 0xFFFF;
     }

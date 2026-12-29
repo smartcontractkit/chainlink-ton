@@ -310,7 +310,6 @@ type TokenPool_InMessage =
     | TransferNotificationForRecipient // forwardPayload = TokenPool_LockOrBurnForwardPayload
     | TokenPool_PreflightCheckFinished
     | TokenPool_PreflightCheckFailed
-    | TokenPool_LockOrBurnWithdrawFailed
     | TokenPool_ReleaseOrMint
     | TokenPool_ReleaseOrMintDelivered
     | TokenPool_PostflightCheckFinished
@@ -344,15 +343,6 @@ struct (0xe7a35041) TokenPool_LockOrBurnWithdraw {
     /// moves.
     forwardTonAmount: coins;
     forwardPayload: TokenPool_LockOrBurnForwardPayload;
-}
-
-/// Sent by the Router on a pre-custody withdraw failure. Refund-only: the pool reinstates the
-/// outbound rate limit but does not notify the executor, because the Router settles it directly.
-/// `queryId` and `errorCode` are retained for compatibility/observability.
-struct (0x9643c08d) TokenPool_LockOrBurnWithdrawFailed {
-    queryId: uint64;
-    forwardPayload: Cell<TokenPool_LockOrBurnForwardPayload>;
-    errorCode: int32;                               // Raw TVM exit code (signed); see TokenPool_GetCCVsFailed.
 }
 
 struct (0xf432a4e3) TokenPool_LockOrBurnFinished {

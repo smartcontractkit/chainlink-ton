@@ -1,5 +1,4 @@
 import '@ton/test-utils'
-import { findTransaction } from '@ton/test-utils'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
 import { Address, beginCell, Cell, Slice, toNano } from '@ton/core'
 import {
@@ -14,10 +13,10 @@ import {
   TokenPool_RateLimitConfigArgs,
   TokenPool_LockOrBurn,
   TokenPool_LockOrBurnInV1,
+  TokenPool_LockOrBurnWithdraw,
   TokenPool_ReleaseOrMint,
   TokenPool_ReleaseOrMintDelivery,
   TokenPool_LockOrBurnFailure,
-  TokenPool_LockOrBurnWithdraw,
   TokenPool_ReleaseOrMintFailure,
   TransferNotificationForRecipient,
   TokenPool_ReleaseOrMintForwardPayload,
@@ -64,6 +63,24 @@ export type TokenPoolBehaviorContext = {
 
 export type TokenPoolBehaviorHooks = {
   setup?: (ctx: TokenPoolBehaviorContext) => Promise<void>
+}
+
+export function lockOrBurnRequest(
+  ctx: TokenPoolBehaviorContext,
+  overrides: Partial<TokenPool_LockOrBurnInV1> = {},
+): TokenPool_LockOrBurnInV1 {
+  return TokenPool_LockOrBurnInV1.create({
+    transfer: TokenPool_Transfer.create({
+      details: TokenPool_TransferDetails.create({
+        receiver: ctx.destTokenAddress,
+        remoteChainSelector: ctx.remoteChainSelector,
+        originalSender: ctx.deployer.address,
+        amount: 1n,
+        localToken: ctx.localToken,
+      }),
+    }),
+    ...overrides,
+  })
 }
 
 export function releaseRequest(
@@ -248,7 +265,8 @@ export function runTokenPoolBehaviorTests(
               exitCode: 0,
             })
             const after = await ctx.pool.getCurrentRateLimiterState(ctx.remoteChainSelector, false)
-            expect(after.outbound.tokens).toEqual(before.outbound.tokens - 1n)
+            // Admission only performs a read-only check now; the bucket is consumed when custody arrives.
+            expect(after.outbound.tokens).toEqual(before.outbound.tokens)
             expect(after.inbound.tokens).toEqual(before.inbound.tokens)
           })
         })
@@ -463,22 +481,8 @@ export function runTokenPoolBehaviorTests(
         inboundFastRefunded: 'TokenPool_FastFinalityInboundRateLimitRefunded',
       } as const
 
-      function lockOrBurnRequest(ctx: TokenPoolBehaviorContext): TokenPool_LockOrBurnInV1 {
-        return TokenPool_LockOrBurnInV1.create({
-          transfer: TokenPool_Transfer.create({
-            details: TokenPool_TransferDetails.create({
-              receiver: ctx.destTokenAddress,
-              remoteChainSelector: ctx.remoteChainSelector,
-              originalSender: ctx.deployer.address,
-              amount: 1n,
-              localToken: ctx.localToken,
-            }),
-          }),
-        })
-      }
-
-      // `id = 255` throws on PreflightCheck/PostflightCheck, so the hook callback bounces
-      // back to the pool after admission and the pool must refund the consumed capacity.
+      // `id = 255` throws on PreflightCheck/PostflightCheck, so the hook callback bounces back to
+      // the pool after admission; the pool must fail the flow without touching the bucket.
       async function deployBounceHooks(ctx: TokenPoolBehaviorContext) {
         const hooks = ctx.blockchain.openContract(
           MockAdvancedPoolHooks.fromStorage(
@@ -495,7 +499,10 @@ export function runTokenPoolBehaviorTests(
         })
       }
 
-      async function configureRefundCase(ctx: TokenPoolBehaviorContext, fastEnabled: boolean) {
+      async function configureFastFinalityBuckets(
+        ctx: TokenPoolBehaviorContext,
+        fastEnabled: boolean,
+      ) {
         await ctx.pool.sendTokenPoolSetAllowedFinalityConfig(
           ctx.deployer.getSender(),
           toNano('0.2'),
@@ -535,11 +542,11 @@ export function runTokenPoolBehaviorTests(
         { fastEnabled: false, label: 'disabled' },
         { fastEnabled: true, label: 'enabled' },
       ])(
-        'refunds outbound capacity with the $label fast-finality bucket',
+        'leaves outbound capacity untouched when PreflightCheck bounces (fast-finality $label)',
         async ({ fastEnabled }) => {
           const ctx = await setup()
           await deployBounceHooks(ctx)
-          await configureRefundCase(ctx, fastEnabled)
+          await configureFastFinalityBuckets(ctx, fastEnabled)
           const standardBefore = await ctx.pool.getCurrentRateLimiterState(
             ctx.remoteChainSelector,
             false,
@@ -576,29 +583,18 @@ export function runTokenPoolBehaviorTests(
           )
           const fastAfter = await ctx.pool.getCurrentRateLimiterState(ctx.remoteChainSelector, true)
 
-          if (fastEnabled) {
-            expect(eventCount(transactions, ctx.pool.address, topics.outboundFastConsumed)).toBe(1)
-            expect(
-              eventCount(transactions, ctx.pool.address, topics.outboundStandardConsumed),
-            ).toBe(0)
-            expect(eventCount(transactions, ctx.pool.address, topics.outboundFastRefunded)).toBe(1)
-            expect(
-              eventCount(transactions, ctx.pool.address, topics.outboundStandardRefunded),
-            ).toBe(0)
-            expect(fastAfter.outbound.tokens).toEqual(fastBefore.outbound.tokens)
-            expect(standardAfter.outbound.tokens).toEqual(standardBefore.outbound.tokens)
-          } else {
-            expect(
-              eventCount(transactions, ctx.pool.address, topics.outboundStandardConsumed),
-            ).toBe(1)
-            expect(eventCount(transactions, ctx.pool.address, topics.outboundFastConsumed)).toBe(0)
-            expect(
-              eventCount(transactions, ctx.pool.address, topics.outboundStandardRefunded),
-            ).toBe(1)
-            expect(eventCount(transactions, ctx.pool.address, topics.outboundFastRefunded)).toBe(0)
-            expect(standardAfter.outbound.tokens).toEqual(standardBefore.outbound.tokens)
-            expect(fastAfter.outbound.tokens).toEqual(fastBefore.outbound.tokens)
-          }
+          // A preflight bounce is a pre-custody failure: the bucket is never consumed, so there is
+          // nothing to refund. Both buckets must be untouched.
+          expect(eventCount(transactions, ctx.pool.address, topics.outboundFastConsumed)).toBe(0)
+          expect(eventCount(transactions, ctx.pool.address, topics.outboundStandardConsumed)).toBe(
+            0,
+          )
+          expect(eventCount(transactions, ctx.pool.address, topics.outboundFastRefunded)).toBe(0)
+          expect(eventCount(transactions, ctx.pool.address, topics.outboundStandardRefunded)).toBe(
+            0,
+          )
+          expect(standardAfter.outbound.tokens).toEqual(standardBefore.outbound.tokens)
+          expect(fastAfter.outbound.tokens).toEqual(fastBefore.outbound.tokens)
         },
       )
 
@@ -610,7 +606,7 @@ export function runTokenPoolBehaviorTests(
         async ({ fastEnabled }) => {
           const ctx = await setup()
           await deployBounceHooks(ctx)
-          await configureRefundCase(ctx, fastEnabled)
+          await configureFastFinalityBuckets(ctx, fastEnabled)
           const standardBefore = await ctx.pool.getCurrentRateLimiterState(
             ctx.remoteChainSelector,
             false,
@@ -670,100 +666,6 @@ export function runTokenPoolBehaviorTests(
           }
         },
       )
-
-      it('refunds the bucket consumed at admission after a fast-finality config flip', async () => {
-        const ctx = await setup()
-        await configureRefundCase(ctx, true)
-        const standardBefore = await ctx.pool.getCurrentRateLimiterState(
-          ctx.remoteChainSelector,
-          false,
-        )
-        const fastBefore = await ctx.pool.getCurrentRateLimiterState(ctx.remoteChainSelector, true)
-
-        const { transactions } = await ctx.pool.sendTokenPoolLockOrBurn(
-          ctx.deployer.getSender(),
-          toNano('1'),
-          {
-            queryId: 3n,
-            request: lockOrBurnRequest(ctx),
-            requestedFinalityConfig: finalityConfig,
-            tokenArgs: null,
-            replyTo: ctx.deployer.address,
-            finalizationValue: toNano('0.01'),
-            onRampNamespaces: new Set([Namespaces.SenderAccount]),
-          },
-        )
-
-        const withdrawTx = findTransaction(transactions, {
-          from: ctx.pool.address,
-          to: ctx.deployer.address,
-          op: TokenPool_LockOrBurnWithdraw.PREFIX,
-        })
-        if (!withdrawTx?.inMessage) throw new Error('withdraw message not found')
-        const withdraw = TokenPool_LockOrBurnWithdraw.fromSlice(
-          withdrawTx.inMessage.body.beginParse(),
-        )
-        // Admission must record the bucket it actually consumed.
-        expect(withdraw.forwardPayload.prepared.fastFinalityConsumed).toBe(true)
-
-        // Disable the fast bucket before the failure refund.
-        await ctx.pool.sendTokenPoolSetRateLimitConfig(ctx.deployer.getSender(), toNano('0.2'), {
-          queryId: 9953n,
-          updates: [
-            TokenPool_RateLimitConfigArgs.create({
-              remoteChainSelector: ctx.remoteChainSelector,
-              fastFinality: true,
-              outboundRateLimiterConfig: RateLimiter_Config.create({
-                isEnabled: false,
-                capacity: 0n,
-                rate: 0n,
-              }),
-              inboundRateLimiterConfig: RateLimiter_Config.create({
-                isEnabled: false,
-                capacity: 0n,
-                rate: 0n,
-              }),
-            }),
-          ],
-        })
-        const standardAfterDisable = await ctx.pool.getCurrentRateLimiterState(
-          ctx.remoteChainSelector,
-          false,
-        )
-        const fastAfterDisable = await ctx.pool.getCurrentRateLimiterState(
-          ctx.remoteChainSelector,
-          true,
-        )
-
-        const { transactions: refundTransactions } =
-          await ctx.pool.sendTokenPoolLockOrBurnWithdrawFailed(
-            ctx.deployer.getSender(),
-            toNano('1'),
-            {
-              queryId: 3n,
-              forwardPayload: withdraw.forwardPayload,
-              errorCode: 1n,
-            },
-          )
-
-        const standardAfter = await ctx.pool.getCurrentRateLimiterState(
-          ctx.remoteChainSelector,
-          false,
-        )
-        const fastAfter = await ctx.pool.getCurrentRateLimiterState(ctx.remoteChainSelector, true)
-        // A disabled bucket cannot accept token refunds, but the refund must still target the
-        // fast bucket (the event proves it) and never be misrouted to the standard bucket.
-        expect(eventCount(transactions, ctx.pool.address, topics.outboundFastConsumed)).toBe(1)
-        expect(eventCount(transactions, ctx.pool.address, topics.outboundStandardConsumed)).toBe(0)
-        expect(eventCount(refundTransactions, ctx.pool.address, topics.outboundFastRefunded)).toBe(
-          1,
-        )
-        expect(
-          eventCount(refundTransactions, ctx.pool.address, topics.outboundStandardRefunded),
-        ).toBe(0)
-        expect(fastAfter.outbound.tokens).toEqual(fastAfterDisable.outbound.tokens)
-        expect(standardAfter.outbound.tokens).toEqual(standardBefore.outbound.tokens)
-      })
     })
 
     it('starts with chain not cursed', async () => {
@@ -832,6 +734,97 @@ export function runTokenPoolBehaviorTests(
         success: false,
       })
     })
+
+    it.each([
+      { label: 'default bucket', requestedFinalityConfig: 0n, fastFinalityConfigured: false },
+      {
+        label: 'fast-finality fallback bucket',
+        requestedFinalityConfig: 1n,
+        fastFinalityConfigured: true,
+      },
+    ])(
+      'rejects lockOrBurn at admission when the $label cannot fit the amount',
+      async ({ requestedFinalityConfig, fastFinalityConfigured }) => {
+        const ctx = await setup()
+        if (fastFinalityConfigured) {
+          // Allowed, but its own bucket is disabled, so the check falls back to the default one.
+          await ctx.pool.sendTokenPoolSetAllowedFinalityConfig(
+            ctx.deployer.getSender(),
+            toNano('0.2'),
+            {
+              queryId: 933n,
+              allowedFinalityConfig: requestedFinalityConfig,
+            },
+          )
+          await ctx.pool.sendTokenPoolSetRateLimitConfig(ctx.deployer.getSender(), toNano('0.2'), {
+            queryId: 934n,
+            updates: [
+              TokenPool_RateLimitConfigArgs.create({
+                remoteChainSelector: ctx.remoteChainSelector,
+                fastFinality: true,
+                outboundRateLimiterConfig: RateLimiter_Config.create({
+                  isEnabled: false,
+                  capacity: 0n,
+                  rate: 0n,
+                }),
+                inboundRateLimiterConfig: RateLimiter_Config.create({
+                  isEnabled: false,
+                  capacity: 0n,
+                  rate: 0n,
+                }),
+              }),
+            ],
+          })
+        }
+
+        // An enabled bucket with zero capacity can never fit the amount.
+        await ctx.pool.sendTokenPoolSetRateLimitConfig(ctx.deployer.getSender(), toNano('0.2'), {
+          queryId: 935n,
+          updates: [
+            TokenPool_RateLimitConfigArgs.create({
+              remoteChainSelector: ctx.remoteChainSelector,
+              fastFinality: false,
+              outboundRateLimiterConfig: RateLimiter_Config.create({
+                isEnabled: true,
+                capacity: 0n,
+                rate: 0n,
+              }),
+              inboundRateLimiterConfig: RateLimiter_Config.create({
+                isEnabled: true,
+                capacity: 0n,
+                rate: 0n,
+              }),
+            }),
+          ],
+        })
+
+        const { transactions } = await ctx.pool.sendTokenPoolLockOrBurn(
+          ctx.deployer.getSender(),
+          toNano('1'),
+          {
+            queryId: 936n,
+            request: lockOrBurnRequest(ctx),
+            requestedFinalityConfig,
+            tokenArgs: null,
+            replyTo: ctx.deployer.address,
+            finalizationValue: toNano('0.01'),
+            onRampNamespaces: new Set([Namespaces.SenderAccount]),
+          },
+        )
+
+        expect(transactions).toHaveTransaction({
+          from: ctx.deployer.address,
+          to: ctx.pool.address,
+          op: TokenPool_LockOrBurn.PREFIX,
+          success: false,
+        })
+        // Rejected at admission: no withdraw message, so nothing ever moves.
+        expect(transactions).not.toHaveTransaction({
+          from: ctx.pool.address,
+          op: TokenPool_LockOrBurnWithdraw.PREFIX,
+        })
+      },
+    )
 
     it('refills elapsed capacity and caps at capacity (EVM 2.0)', async () => {
       const ctx = await setup()

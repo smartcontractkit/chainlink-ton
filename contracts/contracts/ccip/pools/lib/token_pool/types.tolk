@@ -86,8 +86,8 @@ struct TokenPool_LockOrBurnPrepared {
     /// Token amount in local token decimals after deducting the fee.
     destTokenAmount: coins; 
     out: TokenPool_LockOrBurnOutV1;
-    /// Whether admission consumed the fast-finality outbound bucket. The refund must restore the
-    /// same bucket even if the fast-finality config was disabled in the meantime.
+    /// Whether the custody notification consumed the fast-finality outbound bucket, recorded so
+    /// that a later failure restores the same bucket even if the config changed in the meantime.
     fastFinalityConsumed: bool = false;
 }
 

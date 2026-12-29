@@ -268,15 +268,9 @@ describe('OnRamp - ExecutorRequestsWithdraw address validation', () => {
       }),
     })
 
-  const expectWithdrawFailure = (
-    result: SendMessageResult,
-    errorCode?: bigint,
-    // The refund carries the pool's forward payload, which can embed an exotic cell that the
-    // generated bindings cannot parse; tests injecting one match the refund by op only.
-    checkRefundBody = true,
-  ) => {
-    // The failure is settled directly with the executor; the Router only gets the refund-only
-    // request for the pool.
+  const expectWithdrawFailure = (result: SendMessageResult, errorCode?: bigint) => {
+    // The failure is settled directly with the executor. The rate limit is consumed only on
+    // custody delivery, so no pool refund is requested.
     expect(result.transactions).toHaveTransaction({
       from: onramp.address,
       to: executorAddress,
@@ -290,22 +284,6 @@ describe('OnRamp - ExecutorRequestsWithdraw address validation', () => {
           (errorCode === undefined || failure.errorCode === errorCode)
         )
       },
-    })
-    expect(result.transactions).toHaveTransaction({
-      from: onramp.address,
-      to: mockRouter.address,
-      op: rt.Router_LockOrBurnWithdrawFailedForwardTP.PREFIX,
-      ...(checkRefundBody && {
-        body(x: Cell | undefined) {
-          if (!x) return false
-          const refund = rt.Router_LockOrBurnWithdrawFailedForwardTP.fromSlice(x.beginParse())
-          return (
-            refund.queryId === 1n &&
-            refund.tokenPool.equals(mockTokenPool.address) &&
-            refund.destChainSelector === BigInt(DEST_CHAIN_SELECTOR)
-          )
-        },
-      }),
     })
   }
 
@@ -429,7 +407,6 @@ describe('OnRamp - ExecutorRequestsWithdraw address validation', () => {
       expectWithdrawFailure(
         result,
         BigInt(or.OnRamp.Errors['OnRamp_Error.InvalidDestTokenAddress']),
-        false, // the refund embeds the exotic forward payload, which the bindings cannot parse
       )
       expect(result.transactions).not.toHaveTransaction({
         from: onramp.address,
@@ -519,20 +496,6 @@ describe('OnRamp - ExecutorRequestsWithdraw address validation', () => {
         if (!x) return false
         const failure = rt.Router_LockOrBurnWithdrawFailed.fromSlice(x.beginParse())
         return failure.queryId === 1n && failure.tokenPool.equals(mockTokenPool.address)
-      },
-    })
-    // ...and the pool refund travels separately through the router.
-    expect(result.transactions).toHaveTransaction({
-      from: onramp.address,
-      to: routerBouncer.address,
-      op: rt.Router_LockOrBurnWithdrawFailedForwardTP.PREFIX,
-      body(x) {
-        if (!x) return false
-        const refund = rt.Router_LockOrBurnWithdrawFailedForwardTP.fromSlice(x.beginParse())
-        return (
-          refund.tokenPool.equals(mockTokenPool.address) &&
-          refund.destChainSelector === BigInt(DEST_CHAIN_SELECTOR)
-        )
       },
     })
   })

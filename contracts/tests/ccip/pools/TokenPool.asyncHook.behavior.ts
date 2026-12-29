@@ -821,11 +821,11 @@ export function runTokenPoolAsyncHookBehaviorTests(
 
     // === Hooks contract rejects the request at entry (bounce) ===
     // A hooks contract that throws on our PreflightCheck/PostflightCheck (undeployed, wrong ABI,
-    // or rejecting at entry) bounces the request. Before this was handled, the bounce was dropped:
-    // the rate-limit capacity consumed at admission leaked and no *Failure reply was sent, so the
-    // flow stalled. The base TokenPool.onBouncedMessage must unwind both legs.
+    // or rejecting at entry) bounces the request. Before this was handled the bounce was dropped
+    // and no *Failure reply was sent, so the flow stalled. The base TokenPool.onBouncedMessage
+    // must settle both legs.
 
-    it('refunds outbound rate limit + sends LockOrBurnFailure when PreflightCheck bounces', async () => {
+    it('leaves the outbound bucket untouched and sends LockOrBurnFailure when PreflightCheck bounces', async () => {
       const ctx = await setup()
 
       // A hooks contract whose `id` makes it throw on PreflightCheck/PostflightCheck.
@@ -862,7 +862,7 @@ export function runTokenPoolAsyncHookBehaviorTests(
         success: true,
       })
 
-      // The outbound capacity consumed at admission was refunded.
+      // Pre-custody failure: admission never reserves capacity, so the bucket is unchanged.
       const after = await ctx.pool.getCurrentRateLimiterState(ctx.remoteChainSelector, false)
       expect(after.outbound.tokens).toEqual(before.outbound.tokens)
     })
@@ -905,115 +905,6 @@ export function runTokenPoolAsyncHookBehaviorTests(
 
       const after = await ctx.pool.getCurrentRateLimiterState(ctx.remoteChainSelector, false)
       expect(after.inbound.tokens).toEqual(before.inbound.tokens)
-    })
-
-    it('refunds the outbound rate limit on LockOrBurnWithdrawFailed without notifying the executor', async () => {
-      const ctx = await setup()
-
-      const request = lockOrBurnIn(ctx)
-      const requestMsg = TokenPool_LockOrBurn.create({
-        queryId: 9n,
-        request,
-        requestedFinalityConfig: 0n,
-        tokenArgs: null,
-        replyTo: ctx.deployer.address,
-        finalizationValue: toNano('0.01'),
-        onRampNamespaces: new Set([Namespaces.SenderAccount]),
-      })
-
-      const prepared = TokenPool_LockOrBurnPrepared.create({
-        feeAmount: 0n,
-        destTokenAmount: toNano('1'),
-        out: TokenPool_LockOrBurnOutV1.create({
-          destTokenAddress: ctx.destTokenAddress,
-          destPoolData: Cell.EMPTY,
-        }),
-      })
-      const fwdp = TokenPool_LockOrBurnForwardPayload.create({
-        initiator: ctx.deployer.address,
-        requestMsg,
-        prepared,
-      })
-
-      // Consume the outbound rate limit through the real admission path: queryId=8 is even,
-      // so the mock hooks accept the preflight and the pool proceeds to the withdraw leg,
-      // leaving the bucket debited. (Refunding into a full bucket would be capped and
-      // prove nothing.)
-      await ctx.pool.sendTokenPoolLockOrBurn(ctx.deployer.getSender(), toNano('1'), {
-        queryId: 8n,
-        request,
-        requestedFinalityConfig: 0n,
-        tokenArgs: null,
-        replyTo: ctx.deployer.address,
-        finalizationValue: toNano('0.01'),
-        onRampNamespaces: new Set([Namespaces.SenderAccount]),
-      })
-      const bucketBefore = await ctx.pool.getCurrentRateLimiterState(ctx.remoteChainSelector, false)
-      expect(bucketBefore.outbound.tokens).toBe(toNano('99'))
-
-      const relayedErrorCode = 4242n
-      const result = await ctx.pool.sendTokenPoolLockOrBurnWithdrawFailed(
-        ctx.deployer.getSender(), // the pool's configured Router is the deployer in this setup
-        toNano('1'),
-        {
-          queryId: 9n,
-          forwardPayload: fwdp,
-          errorCode: relayedErrorCode,
-        },
-      )
-
-      // The pool must reinstate the rate limit consumed at admission.
-      const bucketAfter = await ctx.pool.getCurrentRateLimiterState(ctx.remoteChainSelector, false)
-      expect(bucketAfter.outbound.tokens).toBe(bucketBefore.outbound.tokens + toNano('1'))
-
-      // The Router settles the executor directly on this path, so the pool must not emit a
-      // second failure notification (the error code in the refund message is informational).
-      expect(result.transactions).not.toHaveTransaction({
-        from: ctx.pool.address,
-        to: ctx.deployer.address,
-        op: TokenPool_LockOrBurnFailure.PREFIX,
-      })
-    })
-
-    it('rejects LockOrBurnWithdrawFailed from a sender that is not the Router', async () => {
-      const ctx = await setup()
-
-      const request = lockOrBurnIn(ctx)
-      const fwdp = TokenPool_LockOrBurnForwardPayload.create({
-        initiator: ctx.deployer.address,
-        requestMsg: TokenPool_LockOrBurn.create({
-          queryId: 10n,
-          request,
-          requestedFinalityConfig: 0n,
-          tokenArgs: null,
-          replyTo: ctx.deployer.address,
-          finalizationValue: toNano('0.01'),
-          onRampNamespaces: new Set([Namespaces.SenderAccount]),
-        }),
-        prepared: TokenPool_LockOrBurnPrepared.create({
-          feeAmount: 0n,
-          destTokenAmount: toNano('1'),
-          out: TokenPool_LockOrBurnOutV1.create({
-            destTokenAddress: ctx.destTokenAddress,
-            destPoolData: Cell.EMPTY,
-          }),
-        }),
-      })
-
-      const result = await ctx.pool.sendTokenPoolLockOrBurnWithdrawFailed(
-        ctx.unauthorized.getSender(),
-        toNano('1'),
-        {
-          queryId: 10n,
-          forwardPayload: fwdp,
-          errorCode: 1n,
-        },
-      )
-
-      expect(result.transactions).toHaveTransaction({
-        to: ctx.pool.address,
-        success: false,
-      })
     })
   })
 }
