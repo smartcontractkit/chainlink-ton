@@ -315,6 +315,74 @@ func TestPgLogStore(t *testing.T) {
 	})
 }
 
+// TestPgLogStoreMaxBatchInsertSize inserts a full batch at the largest size the config
+// allows. PostgreSQL rejects a query binding more parameters than fit in a Bind message,
+// so this fails when MaxBatchInsertSize does not account for every bound column.
+func TestPgLogStoreMaxBatchInsertSize(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	ds := pgtest.SetupTestDB(t)
+
+	err := pgtest.ExecuteSQL(ctx, ds, testdata.CreateLogPollerTables)
+	require.NoError(t, err)
+
+	lggr := logger.Test(t)
+	orm := postgres.NewORM("test-chain", ds, lggr)
+	filterStore := postgres.NewFilterStore("test-chain", orm, lggr)
+	logStore := postgres.NewLogStore("test-chain", orm, lggr)
+
+	testAddr, err := address.ParseAddr("EQDKbjIcfM6ezt8KjKJJLshZJJSqX7XOA4ff-W72r5gqPrHF")
+	require.NoError(t, err)
+
+	filterID, err := filterStore.RegisterFilter(ctx, models.Filter{
+		Name:     "max-batch-filter",
+		Address:  testAddr,
+		MsgType:  tlb.MsgTypeExternalOut,
+		EventSig: counter.TopicCountIncreased,
+	})
+	require.NoError(t, err)
+
+	makeLog := func(idx int) models.Log {
+		return models.Log{
+			FilterID:     filterID,
+			ChainID:      "test-chain",
+			Address:      testAddr,
+			EventSig:     counter.TopicCountIncreased,
+			Data:         cell.BeginCell().MustStoreUInt(1, 32).MustStoreUInt(uint64(idx), 32).MustStoreAddr(testAddr).EndCell(), //nolint:gosec // test code
+			TxHash:       models.TxHash{byte(idx), 0, 0},                                                                         //nolint:gosec // test code
+			TxLT:         uint64(idx),                                                                                            //nolint:gosec // test code
+			MsgLT:        uint64(idx),                                                                                            //nolint:gosec // test code
+			TxTimestamp:  time.Now(),
+			Block:        tontest.TestBlockIDExt(uint32(idx)), //nolint:gosec // test code
+			MCBlockSeqno: uint32(idx),                         //nolint:gosec // test code
+			MsgIndex:     int64(idx),
+		}
+	}
+
+	maxBatchSize := logpoller.MaxBatchInsertSize()
+	logs := make([]models.Log, maxBatchSize)
+	for i := range logs {
+		logs[i] = makeLog(i)
+	}
+
+	saved, err := logStore.SaveLogs(ctx, logs, maxBatchSize, logpoller.DefaultConfigSet.MinBatchSize)
+	require.NoError(t, err)
+	require.Equal(t, int64(maxBatchSize), saved)
+
+	var count int
+	require.NoError(t, ds.GetContext(ctx, &count, `SELECT COUNT(*) FROM ton.log_poller_logs WHERE chain_id = 'test-chain'`))
+	require.Equal(t, int(maxBatchSize), count)
+
+	// One row over the cap must fail in PostgreSQL, which pins the cap to the actual
+	// parameter-limit boundary rather than to a defensive constant.
+	oversized := make([]models.Log, maxBatchSize+1)
+	for i := range oversized {
+		oversized[i] = makeLog(int(maxBatchSize) + i)
+	}
+	_, err = logStore.SaveLogs(ctx, oversized, uint32(len(oversized)), logpoller.DefaultConfigSet.MinBatchSize) //nolint:gosec // bounded by the cap under test
+	require.ErrorContains(t, err, "65535", "expected the insert to hit the PostgreSQL parameter limit")
+}
+
 func TestGetLatestBlock(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

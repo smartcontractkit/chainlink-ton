@@ -254,6 +254,13 @@ func (m *ReceivedMessage) OutgoingAmount() *big.Int {
 //
 // Returns an error if the transaction cannot be properly parsed.
 func MapToReceivedMessage(txOnReceived *tlb.Transaction) (ReceivedMessage, error) {
+	if txOnReceived == nil {
+		return ReceivedMessage{}, errors.New("cannot map nil transaction")
+	}
+	if txOnReceived.IO.In == nil {
+		// special transactions (tick-tock, split and merge) have no inbound message to map
+		return ReceivedMessage{}, errors.New("transaction has no inbound message")
+	}
 	var (
 		internalMessage *tlb.InternalMessage
 		externalMessage *tlb.ExternalMessageIn

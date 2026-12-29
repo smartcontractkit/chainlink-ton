@@ -21,4 +21,10 @@
   type = "solana"
   public_key = "HxwS3jBBSoK6EUJ7L4FGXo8aAsMVEGGWQ2ZL7HT1ao1K"
   contracts_dir = "/tmp/solana-contracts"
+  # Keep image and docker_cmd_params in sync with devenv/env.toml in chainlink-ccip: this list replaces
+  # the one defined there. Deployments wait for finalized Solana transactions, and Alpenglow finalizes
+  # immediately, which keeps the setup within the 15 minute limit of `ccip up`.
+  # The image is built by `just build-solana-validator-docker` in chainlink-ccip/devenv.
+  image = "solana-validator:agave-4.4.1"
+  docker_cmd_params = ["--alpenglow", "--ticks-per-slot", "16", "--limit-blockstore-size", "200000000"]
 

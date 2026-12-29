@@ -80,6 +80,7 @@ type chain struct {
 	cfg  *config.TOMLConfig
 	lggr logger.Logger
 	ds   sqlutil.DataSource
+	ks   core.Keystore
 
 	txm *txm.Txm
 	lp  logpoller.Service
@@ -120,6 +121,7 @@ func newChain(cfg *config.TOMLConfig, loopKs core.Keystore, lggr logger.Logger, 
 		cfg:         cfg,
 		lggr:        logger.Named(lggr, "Chain"),
 		ds:          ds,
+		ks:          loopKs,
 		clientCache: make(map[int]*cachedClient),
 		pools:       make(map[int]*liteclient.ConnectionPool),
 	}
@@ -131,7 +133,7 @@ func newChain(cfg *config.TOMLConfig, loopKs core.Keystore, lggr logger.Logger, 
 			return tracetracking.SignedAPIClient{}, fmt.Errorf("failed to create TON client for chain ID %s: %w", cfg.ChainID, err1)
 		}
 
-		signerWallet, err1 := ch.GetSignerWallet(ctx, tonClient, loopKs, 0)
+		signerWallet, err1 := ch.GetSignerWallet(ctx, tonClient, loopKs)
 		if err1 != nil {
 			return tracetracking.SignedAPIClient{}, fmt.Errorf("failed to get signer wallet for chain ID %s: %w", cfg.ChainID, err1)
 		}
@@ -195,6 +197,10 @@ func (c *chain) Name() string {
 
 func (c *chain) Start(ctx context.Context) error {
 	return c.StartOnce("Chain", func() error {
+		if _, err := signerAccount(ctx, c.ks); err != nil {
+			return fmt.Errorf("failed to resolve signer account for chain ID %s: %w", c.id, err)
+		}
+
 		c.lggr.Debug("Starting txm, log poller, and balance monitor")
 		var ms services.MultiStart
 
@@ -416,20 +422,24 @@ func (c *chain) GetClient(ctx context.Context) (ton.APIClientWrapped, error) {
 	return nil, fmt.Errorf("no valid TON nodes available, last error: %w", lastErr)
 }
 
-func (c *chain) GetSignerWallet(ctx context.Context, client ton.APIClientWrapped, loopKs core.Keystore, accountIndex int) (*wallet.Wallet, error) {
-	accounts, err := loopKs.Accounts(ctx)
+// signerAccount returns the Keystore's only TON account. With several, the signer would be
+// ambiguous because the Keystore lists them in no stable order.
+func signerAccount(ctx context.Context, ks core.Keystore) (string, error) {
+	accounts, err := ks.Accounts(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to list accounts: %w", err)
+		return "", fmt.Errorf("failed to list accounts: %w", err)
 	}
+	if len(accounts) != 1 {
+		return "", fmt.Errorf("keystore must hold exactly one TON key, found %d: %v", len(accounts), accounts)
+	}
+	return accounts[0], nil
+}
 
-	if len(accounts) == 0 {
-		return nil, errors.New("no accounts available in keystore")
+func (c *chain) GetSignerWallet(ctx context.Context, client ton.APIClientWrapped, loopKs core.Keystore) (*wallet.Wallet, error) {
+	account, err := signerAccount(ctx, loopKs)
+	if err != nil {
+		return nil, err
 	}
-
-	if accountIndex < 0 || accountIndex >= len(accounts) {
-		return nil, fmt.Errorf("account index %d out of range, only %d accounts available", accountIndex, len(accounts))
-	}
-	account := accounts[accountIndex]
 
 	// Decode the account string as a hex-encoded ed25519 public key
 	pubKeyBytes, err := hex.DecodeString(account)

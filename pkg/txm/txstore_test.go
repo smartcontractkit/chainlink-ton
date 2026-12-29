@@ -68,7 +68,7 @@ func TestTxStore_AddUnconfirmed(t *testing.T) {
 		// Add and finalize
 		err := store.AddUnconfirmed(sampleLT, 1000000, tx)
 		require.NoError(t, err)
-		err = store.MarkFinalized(sampleLT, true, 0)
+		err = store.MarkFinalized(sampleLT, true, 0, uint64(time.Now().UnixMilli()))
 		require.NoError(t, err)
 
 		// Try to add again
@@ -94,7 +94,7 @@ func TestTxStore_MarkFinalized(t *testing.T) {
 		err := store.AddUnconfirmed(sampleLT, 1000000, tx)
 		require.NoError(t, err)
 
-		err = store.MarkFinalized(sampleLT, true, tvm.ExitCodeSuccess)
+		err = store.MarkFinalized(sampleLT, true, tvm.ExitCodeSuccess, uint64(time.Now().UnixMilli()))
 		require.NoError(t, err)
 
 		// Should be removed from unconfirmed
@@ -111,7 +111,7 @@ func TestTxStore_MarkFinalized(t *testing.T) {
 	t.Run("returns error when marking non-existent transaction", func(t *testing.T) {
 		store := NewTxStore()
 
-		err := store.MarkFinalized(99999, true, 0)
+		err := store.MarkFinalized(99999, true, 0, uint64(time.Now().UnixMilli()))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no such unconfirmed tx")
 	})
@@ -128,11 +128,11 @@ func TestTxStore_MarkFinalized(t *testing.T) {
 		err := store.AddUnconfirmed(sampleLT, 1000000, tx)
 		require.NoError(t, err)
 
-		err = store.MarkFinalized(sampleLT, true, 0)
+		err = store.MarkFinalized(sampleLT, true, 0, uint64(time.Now().UnixMilli()))
 		require.NoError(t, err)
 
 		// Trying to mark again will fail because it's no longer in unconfirmed
-		err = store.MarkFinalized(sampleLT, false, 1)
+		err = store.MarkFinalized(sampleLT, false, 1, uint64(time.Now().UnixMilli()))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no such unconfirmed tx")
 	})
@@ -198,7 +198,7 @@ func TestTxStore_GetTxState(t *testing.T) {
 
 		err := store.AddUnconfirmed(sampleLT, 1000000, tx)
 		require.NoError(t, err)
-		err = store.MarkFinalized(sampleLT, true, tvm.ExitCodeSuccess)
+		err = store.MarkFinalized(sampleLT, true, tvm.ExitCodeSuccess, uint64(time.Now().UnixMilli()))
 		require.NoError(t, err)
 
 		status, succeeded, exitCode, fees, found := store.GetTxState(sampleLT)
@@ -222,8 +222,11 @@ func TestTxStore_GetTxState(t *testing.T) {
 }
 
 func TestTxStore_CleanupFinalizedAndExpired(t *testing.T) {
-	t.Run("removes all finalized transactions", func(t *testing.T) {
+	const retentionMs = uint64(60_000)
+
+	t.Run("removes finalized transactions older than the retention", func(t *testing.T) {
 		store := NewTxStore()
+		currentTimeMs := uint64(time.Now().UnixMilli())
 
 		// Add and finalize multiple transactions
 		for i := range 5 {
@@ -236,7 +239,7 @@ func TestTxStore_CleanupFinalizedAndExpired(t *testing.T) {
 			lt := uint64(1000 + i)
 			err := store.AddUnconfirmed(lt, 2000000, tx)
 			require.NoError(t, err)
-			err = store.MarkFinalized(lt, true, tvm.ExitCodeSuccess)
+			err = store.MarkFinalized(lt, true, tvm.ExitCodeSuccess, currentTimeMs-retentionMs)
 			require.NoError(t, err)
 		}
 
@@ -250,7 +253,7 @@ func TestTxStore_CleanupFinalizedAndExpired(t *testing.T) {
 		}
 
 		// Cleanup
-		finalizedTxs := store.cleanupFinalized()
+		finalizedTxs := store.cleanupFinalized(currentTimeMs, retentionMs)
 
 		assert.Len(t, finalizedTxs, 5)
 
@@ -260,6 +263,57 @@ func TestTxStore_CleanupFinalizedAndExpired(t *testing.T) {
 			_, _, _, _, found := store.GetTxState(lt)
 			assert.False(t, found)
 		}
+	})
+
+	t.Run("keeps finalized transactions within the retention", func(t *testing.T) {
+		store := NewTxStore()
+		currentTimeMs := uint64(time.Now().UnixMilli())
+
+		err := store.AddUnconfirmed(1000, 2000000, &Tx{
+			From:            *address.MustParseAddr(testAddr1),
+			ReceivedMessage: tracetracking.ReceivedMessage{TotalActionFees: big.NewInt(1000000)},
+		})
+		require.NoError(t, err)
+		// Finalized just now.
+		err = store.MarkFinalized(1000, true, tvm.ExitCodeSuccess, currentTimeMs)
+		require.NoError(t, err)
+
+		err = store.AddUnconfirmed(1001, 2000000, &Tx{
+			From:            *address.MustParseAddr(testAddr1),
+			ReceivedMessage: tracetracking.ReceivedMessage{TotalActionFees: big.NewInt(1000000)},
+		})
+		require.NoError(t, err)
+		// Finalized one millisecond short of the retention.
+		err = store.MarkFinalized(1001, true, tvm.ExitCodeSuccess, currentTimeMs-retentionMs+1)
+		require.NoError(t, err)
+
+		finalizedTxs := store.cleanupFinalized(currentTimeMs, retentionMs)
+		assert.Empty(t, finalizedTxs)
+
+		status, _, _, _, found := store.GetTxState(1000)
+		assert.True(t, found)
+		assert.Equal(t, tracetracking.Finalized, status)
+		status, _, _, _, found = store.GetTxState(1001)
+		assert.True(t, found)
+		assert.Equal(t, tracetracking.Finalized, status)
+	})
+
+	t.Run("keeps finalized transactions whose timestamp is ahead of the current time", func(t *testing.T) {
+		store := NewTxStore()
+		currentTimeMs := uint64(time.Now().UnixMilli())
+
+		err := store.AddUnconfirmed(1000, 2000000, &Tx{
+			From:            *address.MustParseAddr(testAddr1),
+			ReceivedMessage: tracetracking.ReceivedMessage{TotalActionFees: big.NewInt(1000000)},
+		})
+		require.NoError(t, err)
+		err = store.MarkFinalized(1000, true, tvm.ExitCodeSuccess, currentTimeMs+10_000)
+		require.NoError(t, err)
+
+		assert.Empty(t, store.cleanupFinalized(currentTimeMs, retentionMs))
+
+		_, _, _, _, found := store.GetTxState(1000)
+		assert.True(t, found)
 	})
 
 	t.Run("removes expired unconfirmed transactions", func(t *testing.T) {
@@ -317,7 +371,7 @@ func TestTxStore_CleanupFinalizedAndExpired(t *testing.T) {
 			lt := uint64(2000 + i)
 			err := store.AddUnconfirmed(lt, currentTimeMs+10000, tx)
 			require.NoError(t, err)
-			err = store.MarkFinalized(lt, true, tvm.ExitCodeSuccess)
+			err = store.MarkFinalized(lt, true, tvm.ExitCodeSuccess, currentTimeMs-retentionMs)
 			require.NoError(t, err)
 		}
 
@@ -335,7 +389,7 @@ func TestTxStore_CleanupFinalizedAndExpired(t *testing.T) {
 		require.NoError(t, err)
 
 		// Cleanup
-		finalized := store.cleanupFinalized()
+		finalized := store.cleanupFinalized(currentTimeMs, retentionMs)
 		expired := store.cleanupExpired(currentTimeMs)
 
 		assert.Len(t, finalized, 3)
@@ -364,7 +418,7 @@ func TestTxStore_CleanupFinalizedAndExpired(t *testing.T) {
 		store := NewTxStore()
 		currentTimeMs := uint64(time.Now().UnixMilli())
 
-		finalized := store.cleanupFinalized()
+		finalized := store.cleanupFinalized(currentTimeMs, retentionMs)
 		expired := store.cleanupExpired(currentTimeMs)
 
 		assert.Empty(t, finalized)
@@ -383,7 +437,7 @@ func TestTxStore_CleanupFinalizedAndExpired(t *testing.T) {
 			require.NoError(t, err)
 		}
 
-		finalized := store.cleanupFinalized()
+		finalized := store.cleanupFinalized(currentTimeMs, retentionMs)
 		expired := store.cleanupExpired(currentTimeMs)
 
 		assert.Empty(t, finalized)
@@ -478,6 +532,8 @@ func TestAccountStore_GetAllUnconfirmed(t *testing.T) {
 }
 
 func TestAccountStore_CleanupAll(t *testing.T) {
+	const retentionMs = uint64(60_000)
+
 	t.Run("cleans up transactions across all accounts", func(t *testing.T) {
 		accountStore := NewAccountStore()
 		currentTimeMs := uint64(time.Now().UnixMilli())
@@ -496,12 +552,21 @@ func TestAccountStore_CleanupAll(t *testing.T) {
 			lt := uint64(1000 + i)
 			err := store1.AddUnconfirmed(lt, currentTimeMs+10000, tx)
 			require.NoError(t, err)
-			err = store1.MarkFinalized(lt, true, tvm.ExitCodeSuccess)
+			err = store1.MarkFinalized(lt, true, tvm.ExitCodeSuccess, currentTimeMs-retentionMs)
 			require.NoError(t, err)
 		}
 
+		// Account 1: Add a recently finalized transaction, which must be kept
+		err := store1.AddUnconfirmed(1200, currentTimeMs+10000, &Tx{
+			From:            *address.MustParseAddr(testAddr1),
+			ReceivedMessage: tracetracking.ReceivedMessage{TotalActionFees: big.NewInt(1000000)},
+		})
+		require.NoError(t, err)
+		err = store1.MarkFinalized(1200, true, tvm.ExitCodeSuccess, currentTimeMs)
+		require.NoError(t, err)
+
 		tx := &Tx{From: *address.MustParseAddr(testAddr1)}
-		err := store1.AddUnconfirmed(1100, currentTimeMs-10000, tx)
+		err = store1.AddUnconfirmed(1100, currentTimeMs-10000, tx)
 		require.NoError(t, err)
 
 		// Account 2: Add finalized and expired transactions
@@ -515,7 +580,7 @@ func TestAccountStore_CleanupAll(t *testing.T) {
 			lt := uint64(2000 + i)
 			err := store2.AddUnconfirmed(lt, currentTimeMs+10000, tx)
 			require.NoError(t, err)
-			err = store2.MarkFinalized(lt, true, tvm.ExitCodeSuccess)
+			err = store2.MarkFinalized(lt, true, tvm.ExitCodeSuccess, currentTimeMs-retentionMs)
 			require.NoError(t, err)
 		}
 
@@ -527,17 +592,22 @@ func TestAccountStore_CleanupAll(t *testing.T) {
 		}
 
 		// Cleanup all
-		finalizedTxs, expiredTxs := accountStore.CleanupAll(currentTimeMs)
+		finalizedTxs, expiredTxs := accountStore.CleanupAll(currentTimeMs, retentionMs)
 
 		assert.Len(t, finalizedTxs, 5) // 2 from account1 + 3 from account2
 		assert.Len(t, expiredTxs, 3)   // 1 from account1 + 2 from account2
+
+		// The recently finalized transaction outlives the cleanup
+		status, _, _, _, found := store1.GetTxState(1200)
+		assert.True(t, found)
+		assert.Equal(t, tracetracking.Finalized, status)
 	})
 
 	t.Run("returns zero counts when no transactions to cleanup", func(t *testing.T) {
 		accountStore := NewAccountStore()
 		currentTimeMs := uint64(time.Now().UnixMilli())
 
-		finalized, expired := accountStore.CleanupAll(currentTimeMs)
+		finalized, expired := accountStore.CleanupAll(currentTimeMs, retentionMs)
 
 		assert.Empty(t, finalized)
 		assert.Empty(t, expired)
@@ -557,7 +627,7 @@ func TestAccountStore_CleanupAll(t *testing.T) {
 			require.NoError(t, err)
 		}
 
-		finalized, expired := accountStore.CleanupAll(currentTimeMs)
+		finalized, expired := accountStore.CleanupAll(currentTimeMs, retentionMs)
 
 		assert.Empty(t, finalized)
 		assert.Len(t, expired, 4)
@@ -580,7 +650,7 @@ func TestTxStore_InflightCount(t *testing.T) {
 		assert.Equal(t, 5, store.InflightCount())
 
 		// Finalize one
-		err := store.MarkFinalized(1000, true, tvm.ExitCodeSuccess)
+		err := store.MarkFinalized(1000, true, tvm.ExitCodeSuccess, uint64(time.Now().UnixMilli()))
 		require.NoError(t, err)
 
 		assert.Equal(t, 4, store.InflightCount())

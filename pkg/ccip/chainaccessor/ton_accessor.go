@@ -911,6 +911,7 @@ func (a *TONAccessor) GetFeeQuoterTokenUpdates(
 ) (map[ccipocr3.UnknownEncodedAddress]ccipocr3.TimestampedUnixBig, error) {
 	// NOTE: Currently, input tokens are mostly LINK and the native token, so batching is not implemented
 	// to keep the TON accessor simple. Batching can be added later if needed, such as for performance bottlenecks.
+	lggr := logutil.WithContextValues(ctx, a.lggr)
 	addr, err := a.getBinding(consts.ContractNameFeeQuoter)
 	if err != nil {
 		return nil, err
@@ -927,6 +928,10 @@ func (a *TONAccessor) GetFeeQuoterTokenUpdates(
 
 	prices := make(map[ccipocr3.UnknownEncodedAddress]ccipocr3.TimestampedUnixBig, len(tokens))
 	for _, token := range tokens {
+		if !utf8.ValidString(token.String()) {
+			return nil, fmt.Errorf("gRPC can't handle non-UTF8 strings: %x", token)
+		}
+
 		strAddr, err2 := a.addrCodec.AddressBytesToString(token)
 		if err2 != nil {
 			return nil, fmt.Errorf("failed to AddressBytesToString for encodedTokens: %w", err2)
@@ -938,27 +943,31 @@ func (a *TONAccessor) GetFeeQuoterTokenUpdates(
 
 		tokenPrice, err := tvm.CallGetter(ctx, client, block, addr, feequoter.GetTokenPrice, addrParsed)
 		if err != nil {
-			// The plugin is built with EVM behaviour in mind: if a value doesn't exist the zero value is returned
+			// tokenPrice reverts with TokenNotSupported when the token has no price. On EVM, getTokenPrices returns
+			// a zero price/timestamp for such a token, and DefaultAccessor.GetFeeQuoterTokenUpdates drops that zero
+			// instead of reporting it, so the observation never carries it. Drop it here too: the commit plugin's
+			// validateObservedTokenUpdates rejects the whole observation on a non-positive token value, so a single
+			// unpriced token would otherwise halt every commit to TON.
 			var execError ton.ContractExecError
 			if errors.As(err, &execError) && execError.Code == int32(feequoter.ErrorTokenNotSupported) {
-				prices[ccipocr3.UnknownEncodedAddress(strAddr)] = ccipocr3.TimestampedUnixBig{
-					Timestamp: 0,
-					Value:     big.NewInt(0),
-				}
+				lggr.Debugw("token has no price on the fee quoter, skipping", "token", strAddr)
 				continue
 			}
 			return nil, fmt.Errorf("failed to FetchResult for encodedTokens: %w", err)
 		}
 
-		price := ccipocr3.TimestampedUnixBig{
-			Value:     tokenPrice.Value.Int,
-			Timestamp: tokenPrice.Timestamp,
+		// Same filter as DefaultAccessor.GetFeeQuoterTokenUpdates: a zero timestamp or value means the token has
+		// no usable price and must not reach the observation.
+		value := tokenPrice.Value.Int
+		if value == nil || value.Sign() == 0 || tokenPrice.Timestamp == 0 {
+			lggr.Debugw("empty fee quoter update, skipping", "token", strAddr)
+			continue
 		}
 
-		if !utf8.ValidString(token.String()) {
-			return nil, fmt.Errorf("gRPC can't handle non-UTF8 strings: %x", token)
+		prices[ccipocr3.UnknownEncodedAddress(strAddr)] = ccipocr3.TimestampedUnixBig{
+			Value:     value,
+			Timestamp: tokenPrice.Timestamp,
 		}
-		prices[ccipocr3.UnknownEncodedAddress(strAddr)] = price
 	}
 	return prices, nil
 }

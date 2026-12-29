@@ -7,7 +7,7 @@ import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import * as deposit from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
 import * as dep from '../../../testing/helpers/lib/Deployable'
-import { Costs } from '../../../testing/helpers/ccip/Router'
+import { Costs, getSenderAccountCost } from '../../../testing/helpers/ccip/Router'
 import { setup, contractsCoverageConfig } from './Router.Setup'
 import { Namespaces } from '@chainlink/ton-contracts/bindings/lib/Deployable'
 import { deployable } from '@chainlink/ton-contracts'
@@ -333,7 +333,12 @@ describe('Router.getSenderAccount', () => {
     })
 
   it('echoes the request context back in Router_UseSenderAccount', async () => {
-    const result = await requestSenderAccount(sender, token, getSenderAccountValue, userContext)
+    const result = await requestSenderAccount(
+      sender,
+      token,
+      getSenderAccountCost(userContext),
+      userContext,
+    )
     expect(result.transactions).toHaveTransaction({
       from: router.address,
       to: sender.address,
@@ -347,7 +352,7 @@ describe('Router.getSenderAccount', () => {
   })
 
   it('echoes the request context back in Router_SenderAccountFailed when the wallet is unavailable', async () => {
-    await router.sendRouterGetSenderAccount(sender.getSender(), getSenderAccountValue, {
+    await router.sendRouterGetSenderAccount(sender.getSender(), getSenderAccountCost(userContext), {
       queryId: 4n,
       token,
       context: userContext,
@@ -374,7 +379,7 @@ describe('Router.getSenderAccount', () => {
     })
     const result = await router.sendRouterGetSenderAccount(
       sender.getSender(),
-      getSenderAccountValue,
+      getSenderAccountCost(userContext),
       { queryId: 6n, token, context: userContext },
     )
     expectSenderAccountFailed(
@@ -396,6 +401,132 @@ describe('Router.getSenderAccount', () => {
       to: router.address,
       success: false,
       exitCode: rt.Router.Errors['Router_Error.InsufficientFee'],
+    })
+  })
+
+  describe('with a large context', () => {
+    const MAX_CONTEXT_CELLS = 256
+    // Low enough that the token's answer can't pay for the echo of the context.
+    const walletAnswerValue = toNano('0.001')
+
+    // Chain of full cells, each with different data so that none is deduplicated.
+    const contextOf = (cells: number): Cell => {
+      let context: Cell | null = null
+      for (let i = 0; i < cells; i++) {
+        context = beginCell()
+          .storeUint(i, 32)
+          .storeBuffer(Buffer.alloc(123, 0xff))
+          .storeMaybeRef(context)
+          .endCell()
+      }
+      return context!
+    }
+
+    const answerWalletQuery = (known: boolean) => {
+      const account = expectedAccountAddress()
+      return blockchain
+        .openContract(deposit.DepositAccount.fromAddress(account))
+        .sendResponseWalletAddress(blockchain.sender(token), walletAnswerValue, {
+          queryId: 0n,
+          jettonWalletAddress: known
+            ? new Address(0, beginCell().storeAddress(account).endCell().hash())
+            : null,
+          ownerAddress: null,
+        })
+    }
+
+    const expectUseSenderAccount = (
+      result: Awaited<ReturnType<typeof answerWalletQuery>>,
+      context: Cell | null,
+    ) =>
+      expect(result.transactions).toHaveTransaction({
+        from: router.address,
+        to: sender.address,
+        op: rt.Router_UseSenderAccount.PREFIX,
+        body(body) {
+          if (!body) return false
+          const use = rt.Router_UseSenderAccount.fromSlice(body.beginParse())
+          return context === null ? use.context === null : use.context?.equals(context) === true
+        },
+      })
+
+    it.each([1, 16, 64, MAX_CONTEXT_CELLS])(
+      'answers a request with %i context cells at the minimum value',
+      async (cells) => {
+        const context = contextOf(cells)
+        const value = getSenderAccountCost(context)
+        await router.sendRouterGetSenderAccount(sender.getSender(), value, { token, context })
+        expectUseSenderAccount(await answerWalletQuery(true), context)
+
+        const again = await router.sendRouterGetSenderAccount(sender.getSender(), value, {
+          token,
+          context,
+        })
+        expectUseSenderAccount(again, context)
+      },
+    )
+
+    it('can retry after the token could not report the wallet', async () => {
+      const context = contextOf(MAX_CONTEXT_CELLS)
+      const value = getSenderAccountCost(context)
+      await router.sendRouterGetSenderAccount(sender.getSender(), value, { token, context })
+      expectSenderAccountFailed(
+        await answerWalletQuery(false),
+        0n,
+        rt.Router.Errors['Router_Error.DepositAccountWalletUnavailable'],
+        context,
+      )
+
+      await router.sendRouterGetSenderAccount(sender.getSender(), value, { token, context })
+      expectUseSenderAccount(await answerWalletQuery(true), context)
+    })
+
+    it('returns the context when the init bounces', async () => {
+      const context = contextOf(MAX_CONTEXT_CELLS)
+      const value = getSenderAccountCost(context)
+      await router.sendRouterGetSenderAccount(sender.getSender(), value, { token, context })
+      const result = await router.sendRouterGetSenderAccount(sender.getSender(), value, {
+        token,
+        context,
+      })
+      expectSenderAccountFailed(
+        result,
+        0n,
+        deposit.DepositAccount.Errors['DepositAccount_Error.InitPending'],
+        context,
+      )
+    })
+
+    it.each([1, 16, 64, MAX_CONTEXT_CELLS])(
+      'rejects a request with %i context cells below the minimum value',
+      async (cells) => {
+        const context = contextOf(cells)
+        const result = await router.sendRouterGetSenderAccount(
+          sender.getSender(),
+          getSenderAccountCost(context) - 1n,
+          { token, context },
+        )
+        expect(result.transactions).toHaveTransaction({
+          to: router.address,
+          success: false,
+          exitCode: rt.Router.Errors['Router_Error.InsufficientFee'],
+        })
+        expect(result.transactions).not.toHaveTransaction({ to: expectedAccountAddress() })
+      },
+    )
+
+    it('rejects a context over the maximum size', async () => {
+      const CELL_OVERFLOW = 8
+      const result = await router.sendRouterGetSenderAccount(sender.getSender(), toNano('1'), {
+        token,
+        context: contextOf(MAX_CONTEXT_CELLS + 1),
+      })
+      expect(result.transactions).toHaveTransaction({
+        to: router.address,
+        success: false,
+        exitCode: CELL_OVERFLOW,
+      })
+      expect(result.transactions).not.toHaveTransaction({ to: expectedAccountAddress() })
     })
   })
 

@@ -260,7 +260,7 @@ func TestDeployCCIP(t *testing.T) {
 		require.NotNil(t, updates[ccipocr3.UnknownEncodedAddress(addr.String())])
 		require.Equal(t, int64(99), updates[ccipocr3.UnknownEncodedAddress(addr.String())].Value.Int64())
 
-		// random address, should return empty token price
+		// random address, should not appear in the token prices
 		addr = address.MustParseAddr("kQDpbpFeXR2DGPQcAY_Fr8b1owx_K6LbvRoz9Ct-JJv4JkPH")
 		tonAddrBytes, err = addrCodec.AddressStringToBytes(addr.String())
 		require.NoError(t, err)
@@ -268,9 +268,9 @@ func TestDeployCCIP(t *testing.T) {
 		require.NoError(t, err)
 		bounceableAddr, err2 := addrCodec.AddressBytesToString(tonAddrBytes)
 		require.NoError(t, err2)
-		update := updates[ccipocr3.UnknownEncodedAddress(bounceableAddr)]
-		require.NotNil(t, update)
-		require.Equal(t, int64(0), update.Value.Int64())
+		_, ok := updates[ccipocr3.UnknownEncodedAddress(bounceableAddr)]
+		require.False(t, ok, "unpriced token must be skipped")
+		require.Empty(t, updates)
 	})
 
 	t.Run("GetChainFeePriceUpdate", func(t *testing.T) {

@@ -26,6 +26,9 @@ func ParseExtMsgOut(msg *tlb.ExternalMessageOut) (sig uint32, body *cell.Cell, e
 
 // ParseInternalMsg returns body and event signature(opcode) for an internal message.
 // this function extracts opcode, and returns remaining body slice as a cell
+//
+// It returns a nil body when the message carries no opcode, either because it has
+// no payload (a plain transfer) or because its body is shorter than an opcode.
 func ParseInternalMsg(msg *tlb.InternalMessage) (sig uint32, body *cell.Cell, err error) {
 	payload := msg.Payload()
 	if payload == nil {
@@ -41,7 +44,8 @@ func ParseInternalMsg(msg *tlb.InternalMessage) (sig uint32, body *cell.Cell, er
 	return opcode, remainingBody, nil
 }
 
-// extractOpcodeAndBody safely extracts the opcode and remaining body without mutating the original cell
+// extractOpcodeAndBody safely extracts the opcode and remaining body without mutating the original cell.
+// A body shorter than an opcode holds no event and is not an error: it returns a zero opcode and a nil body.
 func extractOpcodeAndBody(payload *cell.Cell) (opcode uint32, remainingBody *cell.Cell, err error) {
 	// create a slice for reading without mutating the original
 	payloadSlice, err := payload.BeginParse()
@@ -49,9 +53,9 @@ func extractOpcodeAndBody(payload *cell.Cell) (opcode uint32, remainingBody *cel
 		return 0, nil, fmt.Errorf("failed to begin parsing payload: %w", err)
 	}
 
-	// validate we have enough bits for opcode
+	// bodies shorter than an opcode (e.g. a plain transfer) carry no event signature: skip them
 	if payloadSlice.BitsLeft() < 32 {
-		return 0, nil, fmt.Errorf("insufficient bits for opcode: %d bits available, 32 required", payloadSlice.BitsLeft())
+		return 0, nil, nil
 	}
 
 	// extract opcode (first 32 bits)
