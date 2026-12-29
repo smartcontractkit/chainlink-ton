@@ -1391,44 +1391,6 @@ export const byte = {
 }
 
 /**
- > struct (0xd53276db) ReturnExcessesBack {
- >     queryId: uint64
- > }
- */
-export interface ReturnExcessesBack {
-    readonly $: 'ReturnExcessesBack'
-    queryId: uint64
-}
-
-export const ReturnExcessesBack = {
-    PREFIX: 0xd53276db,
-
-    create(args: {
-        queryId?: uint64
-    }): ReturnExcessesBack {
-        return {
-            $: 'ReturnExcessesBack',
-            ...args,
-            queryId: args.queryId ?? 0n
-        }
-    },
-    fromSlice(s: c.Slice): ReturnExcessesBack {
-        loadAndCheckPrefix32(s, 0xd53276db, 'ReturnExcessesBack');
-        return {
-            $: 'ReturnExcessesBack',
-            queryId: s.loadUintBig(64),
-        }
-    },
-    store(self: ReturnExcessesBack, b: c.Builder): void {
-        b.storeUint(0xd53276db, 32);
-        b.storeUint(self.queryId, 64);
-    },
-    toCell(self: ReturnExcessesBack): c.Cell {
-        return makeCellFrom<ReturnExcessesBack>(self, ReturnExcessesBack.store);
-    }
-}
-
-/**
  > struct Any2TVMMessage {
  >     messageId: uint256
  >     sourceChainSelector: uint64
@@ -3224,6 +3186,7 @@ export const OffRamp_SetTokenAdminRegistry = {
  >     destGasAmount: coins
  >     requestedFinalityConfig: uint32
  >     request: Cell<TokenPool_ReleaseOrMintInV1>
+ >     excessesTo: address
  > }
  */
 export interface OffRamp_ReleaseOrMint {
@@ -3234,6 +3197,7 @@ export interface OffRamp_ReleaseOrMint {
     destGasAmount: coins
     requestedFinalityConfig: uint32
     request: TokenPool_ReleaseOrMintInV1
+    excessesTo: c.Address
 }
 
 export const OffRamp_ReleaseOrMint = {
@@ -3246,6 +3210,7 @@ export const OffRamp_ReleaseOrMint = {
         destGasAmount: coins
         requestedFinalityConfig: uint32
         request: TokenPool_ReleaseOrMintInV1
+        excessesTo: c.Address
     }): OffRamp_ReleaseOrMint {
         return {
             $: 'OffRamp_ReleaseOrMint',
@@ -3263,6 +3228,7 @@ export const OffRamp_ReleaseOrMint = {
             destGasAmount: s.loadCoins(),
             requestedFinalityConfig: s.loadUintBig(32),
             request: loadCellRef<TokenPool_ReleaseOrMintInV1>(s, TokenPool_ReleaseOrMintInV1.fromSlice),
+            excessesTo: s.loadAddress(),
         }
     },
     store(self: OffRamp_ReleaseOrMint, b: c.Builder): void {
@@ -3273,6 +3239,7 @@ export const OffRamp_ReleaseOrMint = {
         b.storeCoins(self.destGasAmount);
         b.storeUint(self.requestedFinalityConfig, 32);
         storeCellRef<TokenPool_ReleaseOrMintInV1>(self.request, b, TokenPool_ReleaseOrMintInV1.store);
+        b.storeAddress(self.excessesTo);
     },
     toCell(self: OffRamp_ReleaseOrMint): c.Cell {
         return makeCellFrom<OffRamp_ReleaseOrMint>(self, OffRamp_ReleaseOrMint.store);
@@ -5200,6 +5167,7 @@ export class OffRamp implements c.Contract {
         destGasAmount: coins
         requestedFinalityConfig: uint32
         request: TokenPool_ReleaseOrMintInV1
+        excessesTo: c.Address
     }) {
         return OffRamp_ReleaseOrMint.toCell(OffRamp_ReleaseOrMint.create(body));
     }
@@ -5303,12 +5271,6 @@ export class OffRamp implements c.Contract {
         code: c.Cell
     }) {
         return Upgradeable_Upgrade.toCell(Upgradeable_Upgrade.create(body));
-    }
-
-    static createCellOfReturnExcessesBack(body: {
-        queryId?: uint64
-    }) {
-        return ReturnExcessesBack.toCell(ReturnExcessesBack.create(body));
     }
 
     static createCellOfWithdrawableWithdraw(body: {
@@ -5440,6 +5402,7 @@ export class OffRamp implements c.Contract {
         destGasAmount: coins
         requestedFinalityConfig: uint32
         request: TokenPool_ReleaseOrMintInV1
+        excessesTo: c.Address
     }, extraOptions?: ExtraSendOptions) {
         return provider.internal(via, {
             value: msgValue,
@@ -5593,16 +5556,6 @@ export class OffRamp implements c.Contract {
         return provider.internal(via, {
             value: msgValue,
             body: Upgradeable_Upgrade.toCell(Upgradeable_Upgrade.create(body)),
-            ...extraOptions
-        });
-    }
-
-    async sendReturnExcessesBack(provider: ContractProvider, via: Sender, msgValue: coins, body: {
-        queryId?: uint64
-    }, extraOptions?: ExtraSendOptions) {
-        return provider.internal(via, {
-            value: msgValue,
-            body: ReturnExcessesBack.toCell(ReturnExcessesBack.create(body)),
             ...extraOptions
         });
     }

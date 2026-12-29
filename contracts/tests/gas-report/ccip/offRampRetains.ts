@@ -160,15 +160,9 @@ export const offRampRetains = (() => {
       contract: 'ReceiverAccount',
     }))
 
-    // -- Release tail: the tokens reached the receiver account; the excess TON returns to the
-    // OffRamp (the jetton wallets' passive excess and the pool's finalization reply, forwarded
-    // mode-64 by the executor).
+    // -- Release tail: the tokens reached the receiver account. The OffRamp keeps the pool's
+    // finalization reply, forwarded mode-64 by the executor.
     const releaseOrMintExcessBack: BalanceRule[] = [
-      {
-        contract: 'OffRamp',
-        op: 'ReturnExcessesBack',
-        kind: 'keep',
-      },
       {
         contract: 'OffRamp',
         op: 'empty',

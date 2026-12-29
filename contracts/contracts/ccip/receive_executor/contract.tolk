@@ -305,6 +305,8 @@ fun releaseOrMint(mutate st: ReceiveExecutor_Storage, ttInfo: ReceiveExecutor_To
                     sourcePoolData: transfer.extraData,
                     offchainTokenData: ttInfo.offchainTokenData,
                 }.toCell(),
+                // The jetton's unused TON goes back to the caller of the execution attempt.
+                excessesTo: st.state.excesses!.load().to,
             }
         }
     );

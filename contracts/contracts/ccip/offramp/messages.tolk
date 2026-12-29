@@ -41,7 +41,6 @@ type OffRamp_InMessage =
     | OffRamp_SetTokenAdminRegistry
     | OCR3Base_SetOCR3Config
     | Upgradeable_Upgrade
-    | ReturnExcessesBack
     | Withdrawable_Withdraw
     | OffRamp_ReturnExcessToExecutor
     | MerkleRoot_ExecutionStateChanged;
@@ -186,6 +185,7 @@ struct (0x7deaf076) OffRamp_ReleaseOrMint {
     destGasAmount: coins
     requestedFinalityConfig: uint32
     request: Cell<TokenPool_ReleaseOrMintInV1>
+    excessesTo: address
 }
 
 struct (0x5397c75e) OffRamp_ReturnExcessToExecutor {
