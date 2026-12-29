@@ -2928,8 +2928,21 @@ describe('OffRamp - Execute', () => {
         setup.DEFAULT_TOKEN_AMOUNT * 10n,
       )
 
-      // Manual execute should retry the releaseOrMint and succeed.
-      const manualResult = await setup.manualExecuteReport(report, undefined, true)
+      // Manual execute from another caller should retry the releaseOrMint and succeed.
+      const manualExecutor = await blockchain.treasury('manualExecutor')
+      const manualResult = await setup.manualExecuteReport(report, undefined, true, manualExecutor)
+      // The executor is reused, and the jetton's unused TON returns to the caller of the retry.
+      expect(manualResult.transactions).toHaveTransaction({
+        from: setup.offRamp.address,
+        to: setup.router.address,
+        op: rt.Router_RelayReleaseOrMint.PREFIX,
+        success: true,
+        body: (body) =>
+          !!body &&
+          rt.Router_RelayReleaseOrMint.fromSlice(body.beginParse()).sendExcessesTo.equals(
+            manualExecutor.address,
+          ),
+      })
       expect(manualResult.transactions).toHaveTransaction({
         from: setup.router.address,
         to: setup.tokenPool.address,

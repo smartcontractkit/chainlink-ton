@@ -643,6 +643,7 @@ export class OffRampTestSetup {
         }
       | undefined = undefined,
     expectSuccess = true,
+    caller = this.transmitters[0],
   ) {
     const msg = report.messages[0]
     const gasOverride_ = of.GasOverride.create({ ...gasOverride })
@@ -656,7 +657,7 @@ export class OffRampTestSetup {
         .reduce((a: bigint, b: bigint) => a + b, 0n)
     }
     const result = await this.offRamp.sendOffRampManuallyExecute(
-      this.transmitters[0].getSender(),
+      caller.getSender(),
       totalGas + OffRampCosts.execute(msg.tokenAmounts != null && msg.tokenAmounts.length > 0),
       {
         report,
@@ -666,7 +667,7 @@ export class OffRampTestSetup {
 
     if (expectSuccess) {
       expect(result.transactions).toHaveTransaction({
-        from: this.transmitters[0].address,
+        from: caller.address,
         to: this.offRamp.address,
         success: true,
       })
