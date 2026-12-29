@@ -268,10 +268,7 @@ describe('OnRamp - ExecutorRequestsWithdraw address validation', () => {
       }),
     })
 
-  const expectWithdrawFailure = (
-    result: SendMessageResult,
-    errorCode?: bigint,
-  ) => {
+  const expectWithdrawFailure = (result: SendMessageResult, errorCode?: bigint) => {
     // The failure is settled directly with the executor. The rate limit is consumed only on
     // custody delivery, so no pool refund is requested.
     expect(result.transactions).toHaveTransaction({
