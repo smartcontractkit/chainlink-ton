@@ -124,7 +124,8 @@ struct Upgradeable_UpgradedEvent {
     version: UnsafeBodyNoRef<slice>;
 }
 
-const UPGRADEABLE_UPGRADED_EVENT = 0xa33b498e; // crc32("Upgradeable_UpgradedEvent")
+// Not crc32("Upgradeable_UpgradedEvent"); kept because deployed contracts emit it.
+const UPGRADEABLE_UPGRADED_EVENT = 0xa33b498e;
 
 fun Upgradeable.upgrade(self, msg: Upgradeable_Upgrade) {
     // Ensure the upgrade requirements are met

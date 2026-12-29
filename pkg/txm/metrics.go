@@ -40,6 +40,10 @@ var (
 		Name: "ton_txm_tx_error_revert",
 		Help: "Number of finalized transactions that are included and failed onchain",
 	}, []string{"chainID", "exitCode"})
+	promTonTxmLoopPanics = promauto.NewCounterVec(prometheus.CounterOpts{
+		Name: "ton_txm_loop_panic",
+		Help: "Number of panics recovered in an iteration of a TXM loop",
+	}, []string{"chainID", "loop"})
 
 	// Latency metrics
 	promTonTxmBroadcastLatency = promauto.NewGaugeVec(prometheus.GaugeOpts{
@@ -66,6 +70,7 @@ type txmMetrics struct {
 	// error cases
 	failedToBroadcastTxs metric.Int64Counter
 	revertTxs            metric.Int64Counter
+	loopPanics           metric.Int64Counter
 
 	// latency metrics
 	broadcastLatency    metric.Float64Gauge
@@ -101,6 +106,11 @@ func newMetrics(chainID string) (*txmMetrics, error) {
 		return nil, fmt.Errorf("failed to register ton revert txs: %w", err)
 	}
 
+	loopPanics, err := m.Int64Counter("ton_txm_loop_panic")
+	if err != nil {
+		return nil, fmt.Errorf("failed to register ton loop panics: %w", err)
+	}
+
 	broadcastLatency, err := m.Float64Gauge("ton_txm_broadcast_latency_seconds")
 	if err != nil {
 		return nil, fmt.Errorf("failed to register ton broadcast latency: %w", err)
@@ -121,6 +131,7 @@ func newMetrics(chainID string) (*txmMetrics, error) {
 
 		failedToBroadcastTxs: failedToBroadcastTxs,
 		revertTxs:            revertTxs,
+		loopPanics:           loopPanics,
 
 		broadcastLatency:    broadcastLatency,
 		finalizationLatency: finalizationLatency,
@@ -155,6 +166,12 @@ func (m *txmMetrics) IncrementRevertTxs(ctx context.Context, exitCode string) {
 	promTonTxmRevertTxs.WithLabelValues(m.chainID, exitCode).Add(1)
 	attrs := append(m.getOtelAttributes(), attribute.String("exitCode", exitCode))
 	m.revertTxs.Add(ctx, 1, metric.WithAttributes(attrs...))
+}
+
+func (m *txmMetrics) IncrementLoopPanics(ctx context.Context, loop string) {
+	promTonTxmLoopPanics.WithLabelValues(m.chainID, loop).Add(1)
+	attrs := append(m.getOtelAttributes(), attribute.String("loop", loop))
+	m.loopPanics.Add(ctx, 1, metric.WithAttributes(attrs...))
 }
 
 func (m *txmMetrics) RecordBroadcastLatency(ctx context.Context, duration time.Duration) {

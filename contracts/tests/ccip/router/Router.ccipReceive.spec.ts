@@ -82,10 +82,10 @@ describe('Router', () => {
     const routed = result.transactions.find(
       (tx) => tx.inMessage?.info.src?.toString() === router.address.toString(),
     )
-    const { confirmValue, receiverAccounts } = rec.Receiver_CCIPReceiveV2.fromSlice(
+    const { responseValue, receiverAccounts } = rec.Receiver_CCIPReceiveV2.fromSlice(
       routed!.inMessage!.body.beginParse(),
     )
-    expect(confirmValue).toBeGreaterThanOrEqual(OffRampCosts.receiveConfirm)
+    expect(responseValue).toBeGreaterThanOrEqual(OffRampCosts.receiveConfirmOrBounce)
     // No tokens, no receiver accounts.
     expect(receiverAccounts).toHaveLength(0)
   })

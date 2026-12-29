@@ -44,7 +44,7 @@ async function deployReceiverContract(
 
 const ccipReceiveSampleMessage = r.Receiver_CCIPReceiveV2.create({
   execId: 1n,
-  confirmValue: toNano('0.015'),
+  responseValue: toNano('0.015'),
   message: rt.Any2TVMMessage.create({
     messageId: 1n,
     sourceChainSelector: 2n,
@@ -345,7 +345,7 @@ describe('Receiver', () => {
     expect(confirmTx).toBeDefined()
     const info = confirmTx!.inMessage!.info
     if (info.type !== 'internal') throw new Error('Expected an internal message')
-    expect(info.value.coins).toBeGreaterThanOrEqual(OffRampCosts.receiveConfirm)
+    expect(info.value.coins).toBeGreaterThanOrEqual(OffRampCosts.receiveConfirmOrBounce)
   })
 
   it('should keep original balance after succesfully receiving', async () => {

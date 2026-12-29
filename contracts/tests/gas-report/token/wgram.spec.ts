@@ -1,6 +1,6 @@
 import '@ton/test-utils'
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox'
-import { beginCell, toNano } from '@ton/core'
+import { beginCell, storeStateInit, toNano } from '@ton/core'
 
 import {
   JettonMinter,
@@ -13,28 +13,32 @@ import {
 import { WGRAM_MINT_OPCODE } from '../../../testing/helpers/wgram'
 import { contractCode } from '../../../testing/helpers/common/codeLoader'
 import { WgramHarnessContract, deployWgramHarness } from '../harness'
-import { runTokenGasCalibration, cellStats } from './gas'
+import { runTokenGasCalibration, cellStats, internalTxTo } from './gas'
+
+async function deployMinter(blockchain: Blockchain, deployer: SandboxContract<TreasuryContract>) {
+  const minterCode = await contractCode.ccip.local('wgram.JettonMinter')
+  const walletCode = await contractCode.ccip.local('wgram.JettonWallet')
+
+  const minter = blockchain.openContract(
+    JettonMinter.createFromConfig(
+      {
+        admin: null,
+        transferAdmin: null,
+        walletCode,
+        jettonContent: beginCell().storeStringTail('wgram.gas').endCell(),
+        totalSupply: 0n,
+      },
+      minterCode,
+    ),
+  )
+  await minter.sendTopUpTons(deployer.getSender(), toNano('0.01'))
+  return minter
+}
 
 runTokenGasCalibration({
   name: 'wGRAM',
   setup: async (blockchain: Blockchain, deployer: SandboxContract<TreasuryContract>) => {
-    const minterCode = await contractCode.ccip.local('wgram.JettonMinter')
-    const walletCode = await contractCode.ccip.local('wgram.JettonWallet')
-
-    const minter = blockchain.openContract(
-      JettonMinter.createFromConfig(
-        {
-          admin: null,
-          transferAdmin: null,
-          walletCode,
-          jettonContent: beginCell().storeStringTail('wgram.gas').endCell(),
-          totalSupply: 0n,
-        },
-        minterCode,
-      ),
-    )
-    await minter.sendTopUpTons(deployer.getSender(), toNano('0.01'))
-
+    const minter = await deployMinter(blockchain, deployer)
     const harness = await deployWgramHarness(blockchain, deployer)
 
     return {
@@ -59,6 +63,11 @@ runTokenGasCalibration({
         burnRequest: Number(await harness.getGasConsumptionBurnRequest()),
         burnNotification: Number(await harness.getGasConsumptionBurnNotification()),
       }),
+      assertBudget: async (measured) => {
+        expect(Number(measured.mintMinterGas)).toEqual(
+          Number(await harness.getGasConsumptionMintNew()),
+        )
+      },
     }
   },
 })
@@ -80,6 +89,31 @@ describe('wGRAM fee-shape constants', () => {
     bob = await blockchain.treasury('bob')
     recipient = await blockchain.treasury('recipient')
     harness = await deployWgramHarness(blockchain, deployer)
+  })
+
+  it('keeps the mint StateInit size aligned with the live deploy message', async () => {
+    const minter = await deployMinter(blockchain, deployer)
+    const result = await minter.sendMint(deployer.getSender(), {
+      value: toNano('1.5'),
+      mintOpcode: WGRAM_MINT_OPCODE,
+      message: {
+        queryId: 1n,
+        destination: alice.address,
+        tonAmount: toNano('0.2'),
+        jettonAmount: toNano('1'),
+        from: null,
+        responseDestination: deployer.address,
+        forwardTonAmount: 0n,
+        customPayload: null,
+      },
+    })
+
+    const init = internalTxTo(result, minter.address).outMessages.get(0)?.init
+    expect(init).toBeDefined()
+    expect(cellStats(beginCell().store(storeStateInit(init!)).endCell())).toEqual({
+      bits: Number(await harness.getMessageSizeMintStateInitBits()),
+      cells: Number(await harness.getMessageSizeMintStateInitCells()),
+    })
   })
 
   it('keeps fee-shape constants aligned with live transfer and burn message bodies', async () => {

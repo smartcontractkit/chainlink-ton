@@ -87,48 +87,7 @@ func (s *pgLogStore) insertLogsWithBatching(ctx context.Context, logs []logModel
 // insertLogsWithinTx performs the actual batch insertion within a transaction
 func (s *pgLogStore) insertLogsWithinTx(ctx context.Context, orm *DSORM, logs []logModel, batchInsertSize, minBatchSize uint32) (int64, error) {
 	batchSize := int(batchInsertSize)
-	query := `INSERT INTO ton.log_poller_logs (
-			filter_id,
-			chain_id,
-			address,
-			event_sig,
-			data_header,
-			data_payload,
-			tx_hash,
-			tx_lt,
-			tx_timestamp,
-			msg_lt,
-			msg_index,
-			block_workchain,
-			block_shard,
-			block_seqno,
-			block_root_hash,
-			block_file_hash,
-			master_block_seqno,
-			created_at,
-			expires_at
-		) VALUES (
-			:filter_id,
-			:chain_id,
-			:address,
-			:event_sig,
-			:data_header,
-			:data_payload,
-			:tx_hash,
-			:tx_lt,
-			:tx_timestamp,
-			:msg_lt,
-			:msg_index,
-			:block_workchain,
-			:block_shard,
-			:block_seqno,
-			:block_root_hash,
-			:block_file_hash,
-			:master_block_seqno,
-			NOW(),
-			:expires_at
-		) ON CONFLICT DO NOTHING
-	`
+	query := logpoller.InsertLogsQuery
 
 	var totalInserted int64
 	for i := 0; i < len(logs); i += batchSize {

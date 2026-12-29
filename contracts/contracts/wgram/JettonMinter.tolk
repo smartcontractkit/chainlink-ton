@@ -159,8 +159,9 @@ fun onInternalMessage(in: InMessage) {
             assert (internalTransferMsg.sendExcessesTo != contract.getAddress()) throw (WGram_Error.InvalidRecipient);
             // Minting must not impersonate a peer wallet transfer initiator.
             assert (internalTransferMsg.transferInitiator == null) throw (Jetton_Error.InvalidOp);
-            // The caller must fund the hosted GRAM backing, the extra transfer budget, and the
-            // minter's own outbound deploy/forward fee rather than borrowing it from minter surplus.
+            // The caller must fund the hosted GRAM backing, the extra transfer budget, the
+            // minter's own outbound deploy/forward fee, and this handler's gas rather than
+            // borrowing them from minter surplus.
             checkAmountIsEnoughToMint(in.valueCoins, jettonAmount, msg.tonAmount, in.originalForwardFee);
 
             // The extra mint budget must independently cover the receiver-side transfer/forward flow.

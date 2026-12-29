@@ -773,6 +773,65 @@ describe('wGRAM', () => {
       expect(await totalSupply()).toEqual(0n)
     })
 
+    it('funds the minimum-value mint without spending the minter reserve', async () => {
+      const minterReserve = toNano('0.01')
+      const jettonAmount = toNano('1')
+      const tonAmount = toNano('0.2')
+      const minterContract = await blockchain.getContract(minter.address)
+      minterContract.balance = minterReserve
+      const snapshot = blockchain.snapshot()
+
+      async function mintWithValue(value: bigint) {
+        await blockchain.loadFrom(snapshot)
+        const { result } = await sendMint({
+          destination: alice.address,
+          jettonAmount,
+          tonAmount,
+          forwardTonAmount: toNano('0.05'),
+          customPayload: beginCell().storeStringTail('mint-forward').endCell(),
+          value,
+        })
+        return result
+      }
+
+      async function passesValueCheck(value: bigint) {
+        const { description } = internalTransactionTo(await mintWithValue(value), minter.address)
+        return description.computePhase.exitCode !== JettonErrorCodes.NOT_ENOUGH_GAS
+      }
+
+      let rejectedValue = jettonAmount + tonAmount
+      let minimumValue = rejectedValue + toNano('0.1')
+      expect(await passesValueCheck(rejectedValue)).toBe(false)
+      expect(await passesValueCheck(minimumValue)).toBe(true)
+      while (rejectedValue + 1n < minimumValue) {
+        const candidate = (rejectedValue + minimumValue) / 2n
+        if (await passesValueCheck(candidate)) {
+          minimumValue = candidate
+        } else {
+          rejectedValue = candidate
+        }
+      }
+
+      const rejected = await mintWithValue(minimumValue - 1n)
+      expect(rejected.transactions).toHaveTransaction({
+        from: deployer.address,
+        to: minter.address,
+        success: false,
+        exitCode: JettonErrorCodes.NOT_ENOUGH_GAS,
+      })
+      expect(await totalSupply()).toEqual(0n)
+
+      const minted = await mintWithValue(minimumValue)
+      expect(minted.transactions).toHaveTransaction({
+        from: deployer.address,
+        to: minter.address,
+        success: true,
+      })
+      expect(await walletBalance(alice.address)).toEqual(jettonAmount)
+      expect(await totalSupply()).toEqual(jettonAmount)
+      expect(await contractBalance(minter.address)).toBeGreaterThanOrEqual(minterReserve)
+    })
+
     it('rejects underfunded mint transfer budget when forwarding TON', async () => {
       const { result } = await sendMint({
         destination: alice.address,

@@ -42,7 +42,7 @@ Rules the tuning phase applies:
 | `OnRamp.ExecutorFinishedSuccessfully` | none                                        | emit `CCIPMessageSent`, `R0`, `Router_MessageSent` `m128`                                                 | event plus one message                                                                  |
 | `Router.MessageSent`                  | none                                        | `Router_CCIPSendACK` `m64`                                                                                | the user gets the leftover here                                                         |
 | `SendExecutor` error exit             | none                                        | `OnRamp_ExecutorFinishedWithError` `m128`                                                                 | OnRamp refunds the reserved fee                                                         |
-| `Router.GetSenderAccount`             | `GetSenderAccount()` 0.03                   | `Deployable_Initialize` 0.01 `m1`, `R0`, `DepositAccount_Init` `m128`                                     | two messages                                                                            |
+| `Router.GetSenderAccount`             | `GetSenderAccount(context)` 0.0255, plus the measuring and three forwards of `context` (at most 256 cells) | `Deployable_Initialize` 0.01 `m1`, `R0`, `DepositAccount_Init` `m128`                                     | two messages                                                                            |
 
 Measured failure paths (`tests/gas-report/ccip`, the "rejected" flows) all cost less than the success
 path of the same entrypoint: FeeQuoter rejection, pool rejection of the LockOrBurn relay and a failed

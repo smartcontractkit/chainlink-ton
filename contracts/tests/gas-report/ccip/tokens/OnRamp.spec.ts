@@ -10,7 +10,7 @@ import * as deployable from '../../../../testing/helpers/lib/Deployable'
 import * as fq from '@chainlink/ton-ccip-contracts/bindings/FeeQuoter'
 import * as or from '@chainlink/ton-ccip-contracts/bindings/OnRamp'
 import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
-import { Costs } from '../../../../testing/helpers/ccip/Router'
+import { Costs, getSenderAccountCost } from '../../../../testing/helpers/ccip/Router'
 import { Costs as RegistryCosts } from '../../../../testing/helpers/ccip/TokenAdminRegistry'
 import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
 import * as tp from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
@@ -21,6 +21,7 @@ import EVM_ADDRESS from '../../../utils/evmAddress'
 import { AddressBook, BalanceRule, GasReport, gasReportConfig } from '../../utils'
 import {
   createExtraArgs,
+  createMaxContext,
   createPayloadBytes,
   HARD_MAX_DATA_BYTES,
   SEND_DATA_SIZE_SWEEP,
@@ -175,11 +176,11 @@ describe('CCIP OnRamp Token Transfer Gas Estimation', () => {
     return token
   }
 
-  async function addressBook(token: TokenWithPool) {
-    const senderAccount = await router.getSenderAccountAddress(sender.address, token.minter.address)
+  async function addressBook(token: TokenWithPool, user = sender) {
+    const senderAccount = await router.getSenderAccountAddress(user.address, token.minter.address)
     const wallet = (owner: Address) => token.minter.getWalletAddress(owner)
     const book = new AddressBook({
-      Sender: [sender, 'external'],
+      Sender: [user, 'external'],
       Router: [router, 'ccip'],
       OnRamp: [onRamp, 'ccip'],
       FeeQuoter: [feeQuoter, 'ccip'],
@@ -196,7 +197,7 @@ describe('CCIP OnRamp Token Transfer Gas Estimation', () => {
       ],
       [`${token.kind}Pool`]: [token.pool, 'token'],
       Minter: [token.minter, 'token'],
-      SenderWallet: [await wallet(sender.address), 'token'],
+      SenderWallet: [await wallet(user.address), 'token'],
       SenderAccountWallet: [await wallet(senderAccount), 'token'],
       PoolWallet: [await wallet(token.pool), 'token'],
     })
@@ -326,6 +327,34 @@ describe('CCIP OnRamp Token Transfer Gas Estimation', () => {
         book,
         retains: onRampRetains.getAccount,
         budget: Costs.getSenderAccount - Costs.depositAccountReserve,
+      })
+      expect(result.transactions).toHaveTransaction({
+        from: router.address,
+        to: senderAccount,
+        deploy: true,
+        success: true,
+      })
+    })
+
+    it('should measure Sender account deployment with the largest context', async () => {
+      const user = await blockchain.treasury(`${kind}-context-sender`)
+      const { book, senderAccount } = await addressBook(token, user)
+      const context = createMaxContext()
+      const value = getSenderAccountCost(context)
+      const { result } = await report.measure(`${kind}: Get Sender Account + Max Context`, {
+        run: () =>
+          router.sendRouterGetSenderAccount(user.getSender(), value, {
+            token: token.minter.address,
+            context,
+          }),
+        book,
+        retains: onRampRetains.getAccount,
+        budget: value - Costs.depositAccountReserve,
+      })
+      expect(result.transactions).toHaveTransaction({
+        from: router.address,
+        to: user.address,
+        op: rt.Router_UseSenderAccount.PREFIX,
       })
       expect(result.transactions).toHaveTransaction({
         from: router.address,

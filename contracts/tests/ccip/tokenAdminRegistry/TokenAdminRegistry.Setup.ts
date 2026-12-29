@@ -15,7 +15,6 @@ type Result = { transactions: BlockchainTransaction[] }
 
 export const RegistryErrors = tar.TokenAdminRegistry.Errors
 export const EntryErrors = tare.TokenAdminRegistryEntry.Errors
-export const CELL_UNDERFLOW = 9
 
 /** Enough value for any root operation, including a stale entry upgrade round trip. */
 export const OPERATION_VALUE = toNano('0.2')

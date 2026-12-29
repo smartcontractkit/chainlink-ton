@@ -55,6 +55,8 @@ type Config struct {
 	MCBlockCacheSize          int // LRU cache maps shard block keys to masterchain seqno
 
 	// Database configuration - simple values with defaults
+	// BatchInsertSize is the number of log rows per insert; ValidateConfig caps it at
+	// MaxBatchInsertSize(), the most rows PostgreSQL accepts in a single query.
 	BatchInsertSize uint32
 	MinBatchSize    uint32
 	SaveThreshold   uint32 // Number of logs to buffer in memory before saving
@@ -72,8 +74,8 @@ type Config struct {
 var DefaultConfigSet = Config{
 	PollPeriod:                config.MustNewDuration(5 * time.Second),
 	PageSize:                  100,
-	LogPollerStartingLookback: config.MustNewDuration(24 * time.Hour),          // Look back 24 hours on startup
-	BlockTime:                 config.MustNewDuration(2500 * time.Millisecond), // TON block time is approximately 2.5 seconds
+	LogPollerStartingLookback: config.MustNewDuration(24 * time.Hour),         // Look back 24 hours on startup
+	BlockTime:                 config.MustNewDuration(400 * time.Millisecond), // TON block time is approximately 400 ms
 
 	// memory estimation per log:
 	// - in-memory models.Log: ~342 bytes + Data field (BOC cell) ≈ 1842 bytes
@@ -143,9 +145,11 @@ func (c *Config) ValidateConfig() (err error) {
 	if c.BatchInsertSize == 0 {
 		return errors.New("batch_insert_size must be greater than 0")
 	}
-	// postgresql wire protocol limit: 65,535 params / 17 params per row ≈ 3,855 max rows
-	if c.BatchInsertSize > 3800 {
-		return fmt.Errorf("batch_insert_size (%d) exceeds postgresql parameter limit (max 3800 rows)", c.BatchInsertSize)
+	// The insert binds one parameter per row column, and PostgreSQL rejects a query
+	// with more bound parameters than fit in a Bind message. MaxBatchInsertSize
+	// derives the row cap from the insert statement itself.
+	if maxRows := MaxBatchInsertSize(); c.BatchInsertSize > maxRows {
+		return fmt.Errorf("batch_insert_size (%d) exceeds postgresql parameter limit (max %d rows)", c.BatchInsertSize, maxRows)
 	}
 	if c.MinBatchSize == 0 {
 		return errors.New("min_batch_size must be greater than 0")

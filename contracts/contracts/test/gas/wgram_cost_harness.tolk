@@ -24,11 +24,14 @@ get fun get_gasConsumptionJettonTransfer(): int { return GAS_CONSUMPTION_JettonT
 get fun get_gasConsumptionJettonReceive(): int { return GAS_CONSUMPTION_JettonReceive; }
 get fun get_gasConsumptionBurnRequest(): int { return GAS_CONSUMPTION_BurnRequest; }
 get fun get_gasConsumptionBurnNotification(): int { return GAS_CONSUMPTION_BurnNotification; }
+get fun get_gasConsumptionMintNew(): int { return GAS_CONSUMPTION_MintNew; }
 
 get fun get_messageSizeBurnNotificationBits(): int { return MESSAGE_SIZE_BurnNotification_bits; }
 get fun get_messageSizeBurnNotificationCells(): int { return MESSAGE_SIZE_BurnNotification_cells; }
 get fun get_messageSizeReturnExcessesBits(): int { return MESSAGE_SIZE_ReturnExcesses_bits; }
 get fun get_messageSizeReturnExcessesCells(): int { return MESSAGE_SIZE_ReturnExcesses_cells; }
+get fun get_messageSizeMintStateInitBits(): int { return MESSAGE_SIZE_MintStateInit_bits; }
+get fun get_messageSizeMintStateInitCells(): int { return MESSAGE_SIZE_MintStateInit_cells; }
 
 get fun get_forwardInitStateOverhead(): coins { return forwardInitStateOverhead(); }
 get fun get_jettonWalletMinStorageFee(): coins { return calculateJettonWalletMinStorageFee(); }

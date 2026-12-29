@@ -8,4 +8,5 @@ const RECEIVER_ERROR_CODE = RECEIVER_FACILITY_ID * 100;
 enum Receiver_Error {
     Unauthorized = RECEIVER_ERROR_CODE, // 5400,
     LowValue,
+    InvalidSendMode,
 }

@@ -1,5 +1,7 @@
+import { beginCell } from '@ton/core'
+
 import { costs } from '@chainlink/ton-ccip-contracts'
-import { Costs as RouterCosts } from '../../testing/helpers/ccip/Router'
+import { Costs as RouterCosts, getSenderAccountCost } from '../../testing/helpers/ccip/Router'
 import { executeValue as helperExecuteValue } from '../../testing/helpers/ccip/OffRamp'
 
 // The published costs (packages/ton-ccip-contracts/src/costs.ts) mirror the Tolk `*_Costs` functions.
@@ -26,7 +28,11 @@ describe('published costs', () => {
   })
 
   it('costs.getSenderAccount is the Router GetSenderAccount cost', () => {
-    expect(costs.getSenderAccount).toBe(RouterCosts.getSenderAccount)
+    const leaf = beginCell().storeUint(1, 32).endCell()
+    const context = beginCell().storeUint(2, 7).storeRef(leaf).storeRef(leaf).endCell()
+
+    expect(costs.getSenderAccount({ context: null })).toBe(RouterCosts.getSenderAccount)
+    expect(costs.getSenderAccount({ context })).toBe(getSenderAccountCost(context))
   })
 
   describe('costs.execute', () => {
