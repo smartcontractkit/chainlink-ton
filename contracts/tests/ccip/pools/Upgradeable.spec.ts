@@ -70,7 +70,13 @@ function findUpgradeEvent(result: { transactions: any[] }, contract: Address) {
       candidate.inMessage?.info.type === 'internal' &&
       candidate.inMessage.info.dest.equals(contract),
   )
-  const event = tx?.outMessages.values().find((msg: Message) => msg.info.type === 'external-out')
+  const event = tx?.outMessages
+    .values()
+    .find(
+      (msg: Message) =>
+        msg.info.type === 'external-out' &&
+        msg.info.dest?.value === BigInt(upgradeable.eventTopics.Upgraded),
+    )
   return event ? upgradeable.builder.event.upgraded.load(event.body.beginParse()) : undefined
 }
 

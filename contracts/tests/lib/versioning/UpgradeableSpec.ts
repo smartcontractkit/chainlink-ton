@@ -266,7 +266,10 @@ export function newUpgradeSpec<
               tx.inMessage.info.dest.equals(prevContract.address),
           )
           const event = upgradeTransaction?.outMessages.values().find((msg: Message) => {
-            return msg.info.type === 'external-out'
+            return (
+              msg.info.type === 'external-out' &&
+              msg.info.dest?.value === BigInt(upgradeable.eventTopics.Upgraded)
+            )
           })
           expect(event).toBeDefined()
 
