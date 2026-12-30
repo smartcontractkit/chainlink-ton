@@ -13,6 +13,7 @@ import (
 
 	"github.com/smartcontractkit/chainlink-ton/cciplib/ton/tvm"
 	"github.com/smartcontractkit/chainlink-ton/pkg/bindings"
+	"github.com/smartcontractkit/chainlink-ton/pkg/bindings/lib/versioning/upgradeable"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/ownable2step"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/router"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ton/codec"
@@ -147,7 +148,7 @@ func TestMessageEnvelopeRawBOCStringInput(t *testing.T) {
 		require.Equal(t, wantCell.Hash(), reloadedCell.Hash())
 	})
 
-	t.Run("ambiguous contract leaves metadata empty", func(t *testing.T) {
+	t.Run("shared message keeps the opcode and leaves the contract empty", func(t *testing.T) {
 		registry := tvm.ContractTLBRegistry{
 			"contract.A": tvm.MustNewTLBMap([]any{router.ApplyRampUpdates{}}),
 			"contract.B": tvm.MustNewTLBMap([]any{router.ApplyRampUpdates{}}),
@@ -158,26 +159,125 @@ func TestMessageEnvelopeRawBOCStringInput(t *testing.T) {
 		require.NoError(t, decoded.LoadDecoded(registry))
 		require.Equal(t, "ApplyRampUpdates", decoded.Metadata.TypeName)
 		require.Empty(t, decoded.Metadata.Contract)
-		require.Zero(t, decoded.Metadata.Opcode)
+		require.Equal(t, uint64(0x7db6745d), decoded.Metadata.Opcode)
 
+		// Decoding again from the cached cell resolves by opcode alone.
+		require.NoError(t, decoded.LoadDecoded(registry))
 		gotCell, err := decoded.ToCell()
 		require.NoError(t, err)
 		require.Equal(t, wantCell.Hash(), gotCell.Hash())
 
-		// Without contract/opcode the object form could not be reloaded, so the
-		// decoded envelope is persisted as a raw BOC string.
 		encoded, err := json.Marshal(&decoded)
 		require.NoError(t, err)
-		require.Equal(t, string(raw), string(encoded))
+		require.Contains(t, string(encoded), `"contract":"","type":"ApplyRampUpdates","opcode":"0x7db6745d","payload":{`)
 
 		var reloaded codec.MessageEnvelope[any]
 		require.NoError(t, json.Unmarshal(encoded, &reloaded))
 		require.NoError(t, reloaded.LoadDecoded(registry))
-		require.Equal(t, "ApplyRampUpdates", reloaded.Metadata.TypeName)
 		reloadedCell, err := reloaded.ToCell()
 		require.NoError(t, err)
 		require.Equal(t, wantCell.Hash(), reloadedCell.Hash())
 	})
+}
+
+// conflictingRampUpdates has the opcode of router.ApplyRampUpdates but is a
+// different Go type.
+type conflictingRampUpdates router.ApplyRampUpdates
+
+func TestMessageEnvelopeWithoutContract(t *testing.T) {
+	const payload = `{"QueryID":3,"OnRampUpdates":null,"OffRampAdds":null,"OffRampRemoves":null}`
+	load := func(t *testing.T, typeName, opcode string, registry tvm.ContractTLBRegistry) (codec.MessageEnvelope[any], error) {
+		t.Helper()
+		var env codec.MessageEnvelope[any]
+		raw := `{"contract":"","type":"` + typeName + `","opcode":"` + opcode + `","payload":` + payload + `}`
+		require.NoError(t, json.Unmarshal([]byte(raw), &env))
+		return env, env.LoadDecoded(registry)
+	}
+
+	conflicting := tvm.ContractTLBRegistry{
+		"contract.A": tvm.MustNewTLBMap([]any{router.ApplyRampUpdates{}}),
+		"contract.B": tvm.MustNewTLBMap([]any{router.ApplyRampUpdates{}}),
+		"contract.C": tvm.MustNewTLBMap([]any{conflictingRampUpdates{}}),
+	}
+
+	t.Run("fills the contract when only one registers the message", func(t *testing.T) {
+		env, err := load(t, "ApplyRampUpdates", "0x7db6745d", bindings.Registry)
+		require.NoError(t, err)
+		require.Equal(t, bindings.TypeRouter, env.Metadata.Contract)
+	})
+
+	t.Run("rejects an opcode registered with different types", func(t *testing.T) {
+		_, err := load(t, "ApplyRampUpdates", "0x7db6745d", conflicting)
+		require.ErrorContains(t, err, "ambiguous message type for opcode=0x7db6745d")
+	})
+
+	t.Run("rejects an unknown opcode", func(t *testing.T) {
+		_, err := load(t, "ApplyRampUpdates", "0x00000001", bindings.Registry)
+		require.ErrorContains(t, err, "message type not found in registry")
+	})
+
+	t.Run("rejects a mismatched type", func(t *testing.T) {
+		_, err := load(t, "Upgrade", "0x7db6745d", bindings.Registry)
+		require.ErrorContains(t, err, "message type mismatch")
+	})
+
+	t.Run("falls back to raw BOC when the opcode is not enough", func(t *testing.T) {
+		env := codec.MessageEnvelope[any]{Value: &router.ApplyRampUpdates{QueryID: 3}}
+		require.NoError(t, env.LoadDecoded(conflicting))
+		require.Empty(t, env.Metadata.Contract)
+		require.Zero(t, env.Metadata.Opcode)
+
+		want, err := json.Marshal(env.Cell)
+		require.NoError(t, err)
+		got, err := json.Marshal(&env)
+		require.NoError(t, err)
+		require.Equal(t, string(want), string(got))
+	})
+}
+
+// Messages shared by several contracts in the real registry round-trip through
+// the readable object form.
+func TestMessageEnvelopeSharedRegistryMessageRoundTrip(t *testing.T) {
+	want, err := tlb.ToCell(upgradeable.Upgrade{QueryID: 7, Code: cell.BeginCell().MustStoreUInt(1, 8).EndCell()})
+	require.NoError(t, err)
+	raw, err := json.Marshal(want)
+	require.NoError(t, err)
+
+	var env codec.MessageEnvelope[any]
+	require.NoError(t, json.Unmarshal(raw, &env))
+	require.NoError(t, env.LoadDecoded(bindings.Registry))
+
+	encoded, err := json.Marshal(&env)
+	require.NoError(t, err)
+	require.Contains(t, string(encoded), `"contract":"","type":"Upgrade","opcode":"0x0aa811ed","payload":{"QueryID":7`)
+
+	var reloaded codec.MessageEnvelope[any]
+	require.NoError(t, json.Unmarshal(encoded, &reloaded))
+	require.NoError(t, reloaded.LoadDecoded(bindings.Registry))
+	got, err := reloaded.ToCell()
+	require.NoError(t, err)
+	require.Equal(t, want.Hash(), got.Hash())
+}
+
+// An opcode shared by several contracts must resolve to one message type, or it
+// cannot be decoded without knowing the contract.
+func TestRegistrySharedOpcodesHaveOneType(t *testing.T) {
+	types := map[uint64]reflect.Type{}
+	for contract, tlbs := range bindings.Registry {
+		for opcode, v := range tlbs {
+			if opcode == tvm.TLBMapKeyStorage {
+				continue
+			}
+			typ := reflect.TypeOf(v)
+			if typ.Kind() == reflect.Pointer {
+				typ = typ.Elem()
+			}
+			if seen, ok := types[opcode]; ok {
+				require.Equal(t, seen, typ, "opcode 0x%08x in %s", opcode, contract)
+			}
+			types[opcode] = typ
+		}
+	}
 }
 
 // LoadDecoded must not leave partially updated state when nested decoding fails.

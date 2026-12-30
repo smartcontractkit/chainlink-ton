@@ -81,9 +81,7 @@ func NewMessageMeta(contract tvm.FullyQualifiedName, typ reflect.Type) (MessageM
 // messageTypeName returns the bare registry name for a TL-B message type,
 // dereferencing pointers and dropping generic instantiation suffixes.
 func messageTypeName(typ reflect.Type) string {
-	for typ.Kind() == reflect.Pointer {
-		typ = typ.Elem()
-	}
+	typ = derefType(typ)
 	name := typ.Name()
 	if i := strings.IndexByte(name, '['); i >= 0 {
 		name = name[:i]
@@ -143,8 +141,9 @@ func MustWrapMessage[T any](contract tvm.FullyQualifiedName, val T) *MessageEnve
 // MarshalJSON ensures we persist the cached payload bytes when present.
 // A cell without contract/opcode metadata is persisted as a raw BOC string.
 func (e MessageEnvelope[T]) MarshalJSON() ([]byte, error) {
-	// The object form is reloaded by (contract, opcode), so without metadata it
-	// could not be decoded again. Emit the raw BOC form UnmarshalJSON accepts.
+	// The object form is reloaded by opcode (and contract, when known), so without
+	// metadata it could not be decoded again. Emit the raw BOC form UnmarshalJSON
+	// accepts.
 	if !e.hasTypeMetadata() && e.Cell != nil {
 		return json.Marshal(e.Cell)
 	}
@@ -272,13 +271,17 @@ func (e *MessageEnvelope[T]) LoadDecoded(r tvm.ContractTLBRegistry) error {
 		return fmt.Errorf("failed to convert loaded message to cell: %w", err)
 	}
 
-	// Metadata-free raw BOC input: fill contract and opcode when the decoded
-	// type identifies a single registered contract.
+	// Unknown contract (e.g. raw BOC input): fill contract and opcode when the
+	// decoded type identifies a single registered contract. When several contracts
+	// share the message, fill only the opcode: it is enough to resolve the type
+	// again, and the contract is left empty rather than guessed.
 	valType := reflect.TypeOf(val)
-	if !e.hasTypeMetadata() {
+	if e.Metadata.Contract == "" {
 		if opcode, err := messageMagic(valType); err == nil {
 			if contract, ok := uniqueContractForType(r, opcode, messageTypeName(valType)); ok {
 				e.Metadata.Contract = contract
+				e.Metadata.Opcode = opcode
+			} else if shared, err := lookupSharedType(r, opcode); err == nil && derefType(reflect.TypeOf(shared)) == derefType(valType) {
 				e.Metadata.Opcode = opcode
 			}
 		}
@@ -305,6 +308,36 @@ func uniqueContractForType(r tvm.ContractTLBRegistry, opcode uint64, typeName st
 		matches++
 	}
 	return found, matches == 1
+}
+
+// lookupSharedType resolves a message type by opcode alone, for envelopes whose
+// contract is unknown. Several contracts may register the same opcode (e.g.
+// shared library messages), which is unambiguous as long as they all register
+// the same Go type; otherwise the contract is required and an error is returned.
+func lookupSharedType(r tvm.ContractTLBRegistry, opcode uint64) (any, error) {
+	var found any
+	for _, tlbs := range r {
+		registered, ok := tlbs[opcode]
+		if !ok {
+			continue
+		}
+		if found != nil && derefType(reflect.TypeOf(registered)) != derefType(reflect.TypeOf(found)) {
+			return nil, fmt.Errorf("ambiguous message type for opcode=0x%08x: contracts register different types, envelope contract is required", opcode)
+		}
+		found = registered
+	}
+	if found == nil {
+		return nil, fmt.Errorf("message type not found in registry for contract= opcode=0x%08x", opcode)
+	}
+	return found, nil
+}
+
+// derefType strips all pointer indirections from typ.
+func derefType(typ reflect.Type) reflect.Type {
+	for typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
+	return typ
 }
 
 // coerceDecodedToType normalizes a decoded value to the envelope type parameter T.
@@ -368,21 +401,33 @@ func isInstantiatedTypeName(name, bare string) bool {
 }
 
 // hasTypeMetadata reports whether the envelope carries contract/opcode
-// metadata. Metadata-free envelopes come from raw BOC strings.
+// metadata. Metadata-free envelopes come from raw BOC strings. The contract may
+// be empty with the opcode set when several contracts share the message.
 func (e MessageEnvelope[T]) hasTypeMetadata() bool {
 	return e.Metadata.Contract != "" || e.Metadata.Opcode != 0
 }
 
 // messageMagic returns the TL-B magic (message opcode) of a message type.
 func messageMagic(typ reflect.Type) (uint64, error) {
-	for typ.Kind() == reflect.Pointer {
-		typ = typ.Elem()
-	}
+	typ = derefType(typ)
 	opcode, err := tvm.ExtractMagic(typ)
 	if err != nil {
 		return 0, fmt.Errorf("failed to extract opcode for decoded type %s: %w", messageTypeName(typ), err)
 	}
 	return opcode, nil
+}
+
+// lookupType resolves the registry type for opcode, scoped to the envelope
+// contract when known and across all contracts otherwise.
+func (e MessageEnvelope[T]) lookupType(r tvm.ContractTLBRegistry, opcode uint64) (any, error) {
+	if e.Metadata.Contract == "" {
+		return lookupSharedType(r, opcode)
+	}
+	registered, ok := r.Lookup(e.Metadata.Contract, opcode)
+	if !ok {
+		return nil, fmt.Errorf("message type not found in registry for contract=%s opcode=0x%08x", e.Metadata.Contract, opcode)
+	}
+	return registered, nil
 }
 
 // lookupMetadataType resolves the registry type selected by envelope metadata
@@ -395,11 +440,7 @@ func (e MessageEnvelope[T]) lookupMetadataType(r tvm.ContractTLBRegistry, opcode
 	if opcode != e.Metadata.Opcode {
 		return nil, fmt.Errorf("message opcode mismatch: envelope has 0x%08x, message has 0x%08x", e.Metadata.Opcode, opcode)
 	}
-	registered, ok := r.Lookup(e.Metadata.Contract, opcode)
-	if !ok {
-		return nil, fmt.Errorf("message type not found in registry for contract=%s opcode=0x%08x", e.Metadata.Contract, opcode)
-	}
-	return registered, nil
+	return e.lookupType(r, opcode)
 }
 
 // validateMetadata checks that envelope metadata, when present, matches a
@@ -454,9 +495,9 @@ func (e MessageEnvelope[T]) decode(r tvm.ContractTLBRegistry) (T, error) {
 			return zero, fmt.Errorf("message payload is null for contract=%s opcode=0x%08x", e.Metadata.Contract, e.Metadata.Opcode)
 		}
 
-		typ, ok := r.Lookup(e.Metadata.Contract, e.Metadata.Opcode)
-		if !ok {
-			return zero, fmt.Errorf("message type not found in registry for contract=%s opcode=0x%08x", e.Metadata.Contract, e.Metadata.Opcode)
+		typ, err := e.lookupType(r, e.Metadata.Opcode)
+		if err != nil {
+			return zero, err
 		}
 
 		// Create pointer to concrete decode target type (avoid **T when registry stores *T)
