@@ -144,18 +144,19 @@ func TestF2_branchedDataCell_rejected(t *testing.T) {
 	require.Contains(t, err.Error(), "invalid snake chain")
 }
 
-// TestF2_partialByteCell_isPaddedOffchain pins the decoder's lenient behaviour on
-// the other half of finding 2: a cell holding a partial byte is padded up to a
-// whole byte, mid-chain as well as terminal. The on-chain canonical check rejects
-// these shapes, so this padding is only reachable for events emitted before the
-// contract fix deployed — it must stay understood rather than silently change.
-func TestF2_partialByteCell_isPaddedOffchain(t *testing.T) {
+// TestF2_partialByteCell_isRejected covers the byte-snake half of finding 2:
+// a cell holding a partial byte is not a canonical encoding, mid-chain as well
+// as terminal. The on-chain canonical check rejects these shapes, so the Go
+// decoder must reject them too rather than silently pad (which changes the
+// bytes and therefore the message hash).
+func TestF2_partialByteCell_isRejected(t *testing.T) {
 	t.Run("terminal partial byte", func(t *testing.T) {
 		tail := cell.BeginCell().MustStoreSlice([]byte{0xAB}, 4).EndCell()
 
 		var snake common.SnakeBytes
-		require.NoError(t, snake.LoadFromCell(tail.MustBeginParse()))
-		require.Equal(t, []byte{0xA0}, []byte(snake), "partial byte is padded, not rejected")
+		err := snake.LoadFromCell(tail.MustBeginParse())
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "not a whole number of bytes")
 	})
 
 	t.Run("mid-chain partial byte", func(t *testing.T) {
@@ -165,8 +166,9 @@ func TestF2_partialByteCell_isPaddedOffchain(t *testing.T) {
 			EndCell()
 
 		var snake common.SnakeBytes
-		require.NoError(t, snake.LoadFromCell(head.MustBeginParse()))
-		require.Equal(t, []byte{0xA0, 0x00}, []byte(snake), "mid-chain partial byte is padded too")
+		err := snake.LoadFromCell(head.MustBeginParse())
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "not a whole number of bytes")
 	})
 }
 

@@ -58,11 +58,11 @@ func buildAny2TVMTokenTransfer(
 		}
 	}
 
-	destPoolTonAddr := AddressBytesToTONAddressWithBurning(tokenAmount.DestTokenAddress)
+	destTokenTonAddr := AddressBytesToTONAddressWithBurning(tokenAmount.DestTokenAddress)
 	return ocr.Any2TVMTokenTransfer{
 		SourcePoolAddress: poolAddrCell,
 		ExtraData:         extraData,
-		DestPoolAddress:   destPoolTonAddr,
+		DestTokenAddress:  destTokenTonAddr,
 		Amount:            tlbe.BigUint256{Int: tokenAmount.Amount.Int},
 		DestGasAmount:     destGasAmount,
 	}, nil

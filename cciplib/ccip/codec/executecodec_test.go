@@ -191,7 +191,7 @@ func TestExecutePluginCodecV1_TON(t *testing.T) {
 		destGasAmount := tlb.FromNanoTONU(uint64(1000))
 		tokenTransfer := ocr.Any2TVMTokenTransfer{
 			SourcePoolAddress: common.CrossChainAddress("test-pool"),
-			DestPoolAddress:   addr,
+			DestTokenAddress:  addr,
 			DestGasAmount:     &destGasAmount,
 			ExtraData:         extraDataCell,
 			Amount:            tlbe.BigUint256{Int: maxAmount},
@@ -265,11 +265,11 @@ func TestExecutePluginCodecV1_TON(t *testing.T) {
 			assert.Contains(t, err.Error(), "cannot convert none address to raw format")
 		})
 
-		t.Run("decode fails with NoneAddress dest pool in token transfer", func(t *testing.T) {
+		t.Run("decode fails with NoneAddress dest token in token transfer", func(t *testing.T) {
 			modified := onChainReport
 			tokenAmounts := make(common.SnakedCell[ocr.Any2TVMTokenTransfer], len(onChainReport.Message.TokenAmounts))
 			copy(tokenAmounts, onChainReport.Message.TokenAmounts)
-			tokenAmounts[0].DestPoolAddress = address.NewAddressNone()
+			tokenAmounts[0].DestTokenAddress = address.NewAddressNone()
 			modified.Message.TokenAmounts = tokenAmounts
 
 			_, err := codec.Decode(ctx, serializeBOC(t, modified))
@@ -289,13 +289,13 @@ func TestExecutePluginCodecV1_TON(t *testing.T) {
 			assert.Contains(t, err.Error(), "failed to convert receiver address to raw format")
 		})
 
-		t.Run("decode fails with ExternalAddress dest pool in token transfer", func(t *testing.T) {
+		t.Run("decode fails with ExternalAddress dest token in token transfer", func(t *testing.T) {
 			modified := onChainReport
 			tokenAmounts := make(common.SnakedCell[ocr.Any2TVMTokenTransfer], len(onChainReport.Message.TokenAmounts))
 			copy(tokenAmounts, onChainReport.Message.TokenAmounts)
 			addressData := make([]byte, 32)
 			copy(addressData[28:], []byte{0x01, 0x02, 0x03, 0x04})
-			tokenAmounts[0].DestPoolAddress = address.NewAddressExt(0, 32, addressData)
+			tokenAmounts[0].DestTokenAddress = address.NewAddressExt(0, 32, addressData)
 			modified.Message.TokenAmounts = tokenAmounts
 
 			_, err := codec.Decode(ctx, serializeBOC(t, modified))

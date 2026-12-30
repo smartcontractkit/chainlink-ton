@@ -238,8 +238,10 @@ const SNAKE_CELL_MAX_BYTES = 127;
 /// Validates that a byte snake is exactly what the offchain verifiers reconstruct
 /// when reading it with `ldref`/`cds`. Rejects exotic cells (library references
 /// carry a 264-bit descriptor, not user content), any non-terminal cell with more
-/// than one continuation ref, and non-terminal cells that are not byte-full —
-/// the offchain decoder follows only the first branch and pads partial bytes.
+/// than one continuation ref, non-terminal cells that are not byte-full —
+/// the offchain decoder follows only the first branch and pads partial bytes —
+/// and an empty terminal cell below the root, a trailing empty continuation that
+/// canonical re-encoding drops.
 /// Returns the total number of bytes.
 fun cell.assertCanonicalByteSnake(self): int {
     var curr: cell? = self;
@@ -259,6 +261,8 @@ fun cell.assertCanonicalByteSnake(self): int {
         if (refs == 0) {
             // only the terminal cell may be partial, and only by whole bytes
             assert (bits % 8 == 0) throw (Utils_Error.InvalidData);
+            // only the root may be empty; a non-root terminal cell must carry bytes
+            assert (cells == 1 || bits > 0) throw (Utils_Error.InvalidData);
         } else {
             assert (refs == 1) throw (Utils_Error.InvalidData);
             assert (bits == SNAKE_CELL_MAX_BYTES * 8) throw (Utils_Error.InvalidData);

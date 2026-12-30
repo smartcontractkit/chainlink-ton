@@ -1949,6 +1949,21 @@ describe('FeeQuoter GetValidatedFee', () => {
       )
     })
 
+    it('rejects a byte snake with an empty terminal continuation cell', async () => {
+      // A byte-full cell referencing an empty terminal cell encodes 127 bytes
+      // with a different cell tree than canonical packing, which drops the
+      // empty ref.
+      const data = beginCell()
+        .storeBuffer(Buffer.alloc(127, 1)) // byte-full non-terminal cell
+        .storeRef(Cell.EMPTY)
+        .endCell()
+
+      await setup.assertGetFeeValidationError(
+        rawDataMessage(data),
+        feeQuoter.FeeQuoter.Errors['FeeQuoter_Error.InvalidMsgData'],
+      )
+    })
+
     it('reports TooManySVMExtraArgsAccounts (not the Sui error) for too many accounts', async () => {
       const message = rt.Router_CCIPSend.create({
         destChainSelector: ChainSelectors.testnet.solana,

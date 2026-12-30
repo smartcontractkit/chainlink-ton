@@ -44,10 +44,11 @@ type RampMessageHeader struct {
 // Any2TVMTokenTransfer represents a token transfer within a ramp message.
 type Any2TVMTokenTransfer struct {
 	SourcePoolAddress common.CrossChainAddress `tlb:"^"`
-	DestPoolAddress   *address.Address         `tlb:"addr"`
-	DestGasAmount     *tlb.Coins               `tlb:"."`
-	ExtraData         *cell.Cell               `tlb:"maybe ^"`
-	Amount            tlbe.BigUint256          `tlb:"."`
+	// DestTokenAddress is the destination-chain token address (on-chain field `token`).
+	DestTokenAddress *address.Address `tlb:"addr"`
+	DestGasAmount    *tlb.Coins       `tlb:"."`
+	ExtraData        *cell.Cell       `tlb:"maybe ^"`
+	Amount           tlbe.BigUint256  `tlb:"."`
 }
 
 // TVM2AnyRampMessage for execution context (includes onramp address in header)

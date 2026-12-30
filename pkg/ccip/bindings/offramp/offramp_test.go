@@ -114,14 +114,14 @@ func TestExecute_EncodingAndDecoding(t *testing.T) {
 	tokenAmountsSlice := []ocr.Any2TVMTokenTransfer{
 		{
 			SourcePoolAddress: onrampAddr,
-			DestPoolAddress:   addr,
+			DestTokenAddress:  addr,
 			DestGasAmount:     &destGasAmount,
 			ExtraData:         dummyCell,
 			Amount:            tlbe.BigUint256{Int: big.NewInt(10)},
 		},
 		{
 			SourcePoolAddress: onrampAddr,
-			DestPoolAddress:   addr,
+			DestTokenAddress:  addr,
 			DestGasAmount:     &destGasAmount,
 			ExtraData:         dummyCell,
 			Amount:            tlbe.BigUint256{Int: big.NewInt(20)},
