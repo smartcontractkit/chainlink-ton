@@ -225,15 +225,28 @@ func (e *MessageEnvelope[T]) LoadFromCell(slice *cell.Slice) error {
 	return err
 }
 
-// LoadFromRegistry attempts to populate the Value T field from the Payload or Cell using the provided registry.
+// MaxEnvelopeNestingDepth is the maximum nesting depth accepted when loading nested message envelopes.
+//
+// The root envelope has depth 0; each envelope found inside a decoded message increments the depth.
+const MaxEnvelopeNestingDepth = 32
+
+// ErrEnvelopeNestingTooDeep is returned when nested message envelopes exceed MaxEnvelopeNestingDepth.
+var ErrEnvelopeNestingTooDeep = errors.New("message envelope nesting depth exceeds maximum")
+
+// LoadDecoded attempts to populate the Value T field from the Payload or Cell using the provided registry.
 func (e *MessageEnvelope[T]) LoadDecoded(r tvm.ContractTLBRegistry) error {
-	val, err := e.decode(r)
+	return e.loadDecoded(r, 0)
+}
+
+// loadDecoded is LoadDecoded carrying the nesting depth used to bound recursive loading.
+func (e *MessageEnvelope[T]) loadDecoded(r tvm.ContractTLBRegistry, depth int) error {
+	val, err := e.decode(r, depth)
 	if err != nil {
 		return fmt.Errorf("failed to load message from registry: %w", err)
 	}
 
 	e.Value = val
-	if err = LoadNestedEnvelopes(e.Value, r); err != nil {
+	if err = loadNestedEnvelopes(e.Value, r, depth+1); err != nil {
 		return fmt.Errorf("failed to load nested message envelopes: %w", err)
 	}
 
@@ -284,8 +297,14 @@ func coerceDecodedToType[T any](inst any) (T, bool) {
 }
 
 // decode attempts to decode the message using either the Payload or Cell and the provided registry.
-func (e MessageEnvelope[T]) decode(r tvm.ContractTLBRegistry) (T, error) {
+// depth is the envelope nesting depth; decoding fails with ErrEnvelopeNestingTooDeep above MaxEnvelopeNestingDepth.
+func (e MessageEnvelope[T]) decode(r tvm.ContractTLBRegistry, depth int) (T, error) {
 	var zero T
+
+	if depth > MaxEnvelopeNestingDepth {
+		return zero, fmt.Errorf("%w: depth %d exceeds maximum %d for contract=%s opcode=0x%08x",
+			ErrEnvelopeNestingTooDeep, depth, MaxEnvelopeNestingDepth, e.Metadata.Contract, e.Metadata.Opcode)
+	}
 
 	if e.Payload == nil && e.Cell == nil && !lo.IsNil(e.Value) {
 		return e.Value, nil
