@@ -9,7 +9,6 @@ import (
 
 	"github.com/xssnick/tonutils-go/address"
 	"github.com/xssnick/tonutils-go/tlb"
-	"github.com/xssnick/tonutils-go/ton/wallet"
 	"github.com/xssnick/tonutils-go/tvm/cell"
 )
 
@@ -54,11 +53,6 @@ func newTx(request Request, createdAt time.Time, ttl time.Duration) (*Tx, error)
 		Expiration: expiration,
 		ID:         request.ID,
 	}, nil
-}
-
-// carriesAllBalance reports whether the wallet sends its whole remaining balance with tx.
-func (tx *Tx) carriesAllBalance() bool {
-	return tx.Mode&wallet.CarryAllRemainingBalance != 0
 }
 
 // validateUnixSeconds32 errors unless t's unix seconds fit in a uint32, the type of a message's

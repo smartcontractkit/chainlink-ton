@@ -253,12 +253,15 @@ func TestEnqueueReleasesReservationWhenNotQueued(t *testing.T) {
 	require.Empty(t, tm.accountStore.GetTxStore(w.Address().String()).queuedTxs)
 }
 
-func TestEnqueueCarryAllRemainingBalanceIsAdmittedAlone(t *testing.T) {
+func TestEnqueueRejectsCarryAllRemainingBalance(t *testing.T) {
 	tm, w := newStartedTestTxm(t, &slowAPIClient{})
-	request := Request{FromWallet: *w, ContractAddress: *w.WalletAddress(), Amount: tlb.MustFromTON("0.1")}
+	request := Request{
+		Mode:            wallet.IgnoreErrors | wallet.CarryAllRemainingBalance,
+		FromWallet:      *w,
+		ContractAddress: *w.WalletAddress(),
+		Amount:          tlb.MustFromTON("0.1"),
+	}
 
-	carryAll := request
-	carryAll.Mode = wallet.CarryAllRemainingBalance
-	require.NoError(t, tm.Enqueue(carryAll))
-	require.ErrorContains(t, tm.Enqueue(request), "carries the whole remaining balance")
+	require.ErrorContains(t, tm.Enqueue(request), "CarryAllRemainingBalance is not supported")
+	require.Empty(t, tm.broadcastChan)
 }

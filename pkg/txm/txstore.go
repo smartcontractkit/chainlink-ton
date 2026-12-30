@@ -1,7 +1,6 @@
 package txm
 
 import (
-	"errors"
 	"fmt"
 	"math/big"
 	"sort"
@@ -26,7 +25,6 @@ type FinalizedTx struct {
 	ExitCode        tvm.ExitCode
 	TraceSucceeded  bool
 	MaxDebit        tlb.Coins
-	CarriesAll      bool
 	// FinalizedAtMs is when the transaction was finalized, as a Unix timestamp in milliseconds.
 	// It ages the entry out of the store once the retention period has elapsed.
 	FinalizedAtMs uint64
@@ -50,39 +48,26 @@ func NewTxStore() *TxStore {
 }
 
 // Reserve queues tx if balance, less the debits it doesn't reflect yet, covers it. balance and
-// lastTxLT must come from the same account snapshot. A carry-all tx drains whatever the wallet
-// has when it executes, so it is only admitted alone.
+// lastTxLT must come from the same account snapshot.
 func (s *TxStore) Reserve(tx *Tx, balance *big.Int, lastTxLT uint64) error {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 
 	reserved := new(big.Int)
-	outstanding, carryAllOutstanding := 0, false
-	count := func(maxDebit tlb.Coins, carriesAll bool) {
-		reserved.Add(reserved, maxDebit.Nano())
-		outstanding++
-		carryAllOutstanding = carryAllOutstanding || carriesAll
-	}
 	for queued := range s.queuedTxs {
-		count(queued.MaxDebit, queued.carriesAllBalance())
+		reserved.Add(reserved, queued.MaxDebit.Nano())
 	}
 	for lt, unconfirmed := range s.unconfirmedTxs {
 		if lt > lastTxLT {
-			count(unconfirmed.Tx.MaxDebit, unconfirmed.Tx.carriesAllBalance())
+			reserved.Add(reserved, unconfirmed.Tx.MaxDebit.Nano())
 		}
 	}
 	for lt, finalized := range s.finalizedTxs {
 		if lt > lastTxLT {
-			count(finalized.MaxDebit, finalized.CarriesAll)
+			reserved.Add(reserved, finalized.MaxDebit.Nano())
 		}
 	}
 
-	if carryAllOutstanding {
-		return errors.New("a queued transaction carries the whole remaining balance")
-	}
-	if tx.carriesAllBalance() && outstanding > 0 {
-		return fmt.Errorf("cannot carry the whole remaining balance while %d queued transactions reserve part of it", outstanding)
-	}
 	available := new(big.Int).Sub(balance, reserved)
 	if available.Cmp(tx.MaxDebit.Nano()) < 0 {
 		return fmt.Errorf("insufficient balance for transmission: have %s, of which %s reserved by queued transactions, need %s",
@@ -144,7 +129,6 @@ func (s *TxStore) MarkFinalized(lt uint64, success bool, exitCode tvm.ExitCode, 
 		ExitCode:        exitCode,
 		TraceSucceeded:  success,
 		MaxDebit:        unconfirmedTx.Tx.MaxDebit,
-		CarriesAll:      unconfirmedTx.Tx.carriesAllBalance(),
 		FinalizedAtMs:   finalizedAtMs,
 	}
 

@@ -177,6 +177,11 @@ func (t *Txm) Enqueue(request Request) error {
 		return fmt.Errorf("txm not ready: %w", err)
 	}
 
+	// It sends whatever the wallet has when it executes, including the balance reserved by other transactions.
+	if request.Mode&wallet.CarryAllRemainingBalance != 0 {
+		return fmt.Errorf("send mode %d not allowed: CarryAllRemainingBalance is not supported", request.Mode)
+	}
+
 	if _, err := parseStateInit(request.StateInit); err != nil {
 		return err
 	}
