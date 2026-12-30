@@ -109,8 +109,9 @@ type messageJSON struct {
 // MessageEnvelope is the JSON-friendly representation of a TL-B message.
 // The generic type parameter T represents the specific message type being wrapped.
 //
-// The JSON wire shape is defined by messageJSON via MarshalJSON/UnmarshalJSON;
-// the struct fields themselves are never serialized by reflection.
+// The JSON wire shape is defined via MarshalJSON/UnmarshalJSON: messageJSON, or
+// a raw BOC string for a cell without contract/opcode metadata. The struct
+// fields themselves are never serialized by reflection.
 type MessageEnvelope[T any] struct {
 	Metadata MessageMeta
 	Payload  json.RawMessage
@@ -140,7 +141,14 @@ func MustWrapMessage[T any](contract tvm.FullyQualifiedName, val T) *MessageEnve
 }
 
 // MarshalJSON ensures we persist the cached payload bytes when present.
+// A cell without contract/opcode metadata is persisted as a raw BOC string.
 func (e MessageEnvelope[T]) MarshalJSON() ([]byte, error) {
+	// The object form is reloaded by (contract, opcode), so without metadata it
+	// could not be decoded again. Emit the raw BOC form UnmarshalJSON accepts.
+	if !e.hasTypeMetadata() && e.Cell != nil {
+		return json.Marshal(e.Cell)
+	}
+
 	payload := json.RawMessage("null")
 	//nolint:gocritic // allow if-else
 	if e.Payload != nil && json.Valid(e.Payload) {

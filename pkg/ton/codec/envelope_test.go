@@ -115,10 +115,10 @@ func TestMessageEnvelopeRawBOCStringInput(t *testing.T) {
 		require.Equal(t, wantCell.Hash(), gotCell.Hash())
 
 		// A value-typed T is never nil, so before decoding its zero Value must
-		// not be serialized as the payload.
+		// not be serialized as the payload: the raw BOC is preserved instead.
 		encoded, err := json.Marshal(&decoded)
 		require.NoError(t, err)
-		require.Contains(t, string(encoded), `"payload":null`)
+		require.Equal(t, string(raw), string(encoded))
 
 		require.NoError(t, decoded.LoadDecoded(bindings.Registry))
 		require.Equal(t, "ApplyRampUpdates", decoded.Metadata.TypeName)
@@ -129,6 +129,22 @@ func TestMessageEnvelopeRawBOCStringInput(t *testing.T) {
 		require.NoError(t, err)
 		require.Contains(t, string(encoded), `"type":"ApplyRampUpdates"`)
 		require.NotContains(t, string(encoded), `"payload":null`)
+	})
+
+	t.Run("undecoded cell round-trips", func(t *testing.T) {
+		var env codec.MessageEnvelope[any]
+		require.NoError(t, json.Unmarshal(raw, &env))
+
+		encoded, err := json.Marshal(&env)
+		require.NoError(t, err)
+		require.Equal(t, string(raw), string(encoded))
+
+		var reloaded codec.MessageEnvelope[any]
+		require.NoError(t, json.Unmarshal(encoded, &reloaded))
+		require.NoError(t, reloaded.LoadDecoded(bindings.Registry))
+		reloadedCell, err := reloaded.ToCell()
+		require.NoError(t, err)
+		require.Equal(t, wantCell.Hash(), reloadedCell.Hash())
 	})
 
 	t.Run("ambiguous contract leaves metadata empty", func(t *testing.T) {
@@ -147,6 +163,20 @@ func TestMessageEnvelopeRawBOCStringInput(t *testing.T) {
 		gotCell, err := decoded.ToCell()
 		require.NoError(t, err)
 		require.Equal(t, wantCell.Hash(), gotCell.Hash())
+
+		// Without contract/opcode the object form could not be reloaded, so the
+		// decoded envelope is persisted as a raw BOC string.
+		encoded, err := json.Marshal(&decoded)
+		require.NoError(t, err)
+		require.Equal(t, string(raw), string(encoded))
+
+		var reloaded codec.MessageEnvelope[any]
+		require.NoError(t, json.Unmarshal(encoded, &reloaded))
+		require.NoError(t, reloaded.LoadDecoded(registry))
+		require.Equal(t, "ApplyRampUpdates", reloaded.Metadata.TypeName)
+		reloadedCell, err := reloaded.ToCell()
+		require.NoError(t, err)
+		require.Equal(t, wantCell.Hash(), reloadedCell.Hash())
 	})
 }
 
