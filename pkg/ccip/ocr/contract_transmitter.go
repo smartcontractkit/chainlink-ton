@@ -22,6 +22,7 @@ import (
 	"github.com/smartcontractkit/chainlink-ton/cciplib/ccip/bindings/common"
 	"github.com/smartcontractkit/chainlink-ton/cciplib/ccip/bindings/ocr"
 	"github.com/smartcontractkit/chainlink-ton/cciplib/ccip/codec"
+	"github.com/smartcontractkit/chainlink-ton/cciplib/ton/tvm"
 	"github.com/smartcontractkit/chainlink-ton/pkg/ccip/bindings/offramp"
 	"github.com/smartcontractkit/chainlink-ton/pkg/txm"
 )
@@ -107,6 +108,9 @@ func (c *ccipTransmitter) Transmit(
 	offrampAddress, err := parseOfframpAddress(c.offrampAddress)
 	if err != nil {
 		return fmt.Errorf("invalid offramp address: %w", err)
+	}
+	if offrampAddress.Equals(tvm.ZeroAddress) {
+		return errors.New("refusing to transmit to the zero offramp address placeholder")
 	}
 
 	rawContextBytes := rawReportContext(configDigest, seqNr)

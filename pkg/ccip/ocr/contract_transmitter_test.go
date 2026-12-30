@@ -1,6 +1,8 @@
 package ocr
 
 import (
+	"context"
+	"errors"
 	"math"
 	"math/big"
 	"testing"
@@ -10,10 +12,18 @@ import (
 	"github.com/xssnick/tonutils-go/address"
 	"github.com/xssnick/tonutils-go/tlb"
 
+	"github.com/smartcontractkit/libocr/offchainreporting2plus/ocr3types"
+	ocrtypes "github.com/smartcontractkit/libocr/offchainreporting2plus/types"
+
+	"github.com/smartcontractkit/chainlink-common/pkg/logger"
+	commontypes "github.com/smartcontractkit/chainlink-common/pkg/types"
+
 	"github.com/smartcontractkit/chainlink-ton/cciplib/ccip/bindings/common"
 	"github.com/smartcontractkit/chainlink-ton/cciplib/ccip/bindings/ocr"
 	"github.com/smartcontractkit/chainlink-ton/cciplib/ton/tlbe"
 	"github.com/smartcontractkit/chainlink-ton/cciplib/ton/tvm"
+	"github.com/smartcontractkit/chainlink-ton/pkg/ton/tracetracking"
+	"github.com/smartcontractkit/chainlink-ton/pkg/txm"
 )
 
 func TestGetReportTxInfo(t *testing.T) {
@@ -655,4 +665,43 @@ func TestParseOfframpAddress(t *testing.T) {
 		_, err := parseOfframpAddress("")
 		require.Error(t, err)
 	})
+}
+
+type fakeTxManager struct {
+	enqueued []txm.Request
+}
+
+func (f *fakeTxManager) Start(context.Context) error    { return nil }
+func (f *fakeTxManager) Close() error                   { return nil }
+func (f *fakeTxManager) Ready() error                   { return nil }
+func (f *fakeTxManager) HealthReport() map[string]error { return nil }
+func (f *fakeTxManager) Name() string                   { return "fakeTxManager" }
+func (f *fakeTxManager) InflightCount() (int, int)      { return 0, 0 }
+func (f *fakeTxManager) Enqueue(req txm.Request) error {
+	f.enqueued = append(f.enqueued, req)
+	return nil
+}
+
+func (f *fakeTxManager) GetTransactionStatus(context.Context, uint64) (commontypes.TransactionStatus, tvm.ExitCode, tlb.Coins, error) {
+	return 0, 0, tlb.Coins{}, errors.New("not implemented")
+}
+
+func (f *fakeTxManager) GetClient(context.Context) (tracetracking.SignedAPIClient, error) {
+	return tracetracking.SignedAPIClient{}, errors.New("not implemented")
+}
+
+func TestTransmitRejectsZeroOfframpAddress(t *testing.T) {
+	txm := &fakeTxManager{}
+	transmitter, err := NewCCIPTransmitter(txm, logger.Test(t), tvm.ZeroAddressStr, CommitCallData, &Config{})
+	require.NoError(t, err)
+
+	err = transmitter.Transmit(
+		t.Context(),
+		ocrtypes.ConfigDigest{},
+		1,
+		ocr3types.ReportWithInfo[[]byte]{},
+		nil,
+	)
+	require.ErrorContains(t, err, "zero offramp address placeholder")
+	assert.Empty(t, txm.enqueued)
 }
