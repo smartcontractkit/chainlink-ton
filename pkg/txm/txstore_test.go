@@ -656,3 +656,43 @@ func TestTxStore_InflightCount(t *testing.T) {
 		assert.Equal(t, 4, store.InflightCount())
 	})
 }
+
+func TestTxStore_Reserve(t *testing.T) {
+	balance := tlb.MustFromTON("100").Nano()
+	newQueuedTx := func(maxDebit string) *Tx { return &Tx{MaxDebit: tlb.MustFromTON(maxDebit)} }
+
+	t.Run("processed transaction counts only against snapshots that don't reflect it", func(t *testing.T) {
+		s := NewTxStore()
+		tx := newQueuedTx("60")
+		require.NoError(t, s.Reserve(tx, balance, 10))
+
+		requireCounted := func() {
+			t.Helper()
+			require.ErrorContains(t, s.Reserve(newQueuedTx("60"), balance, 10), "insufficient balance")
+			fits := newQueuedTx("40")
+			require.NoError(t, s.Reserve(fits, balance, 10))
+			s.Release(fits)
+
+			reflected := newQueuedTx("40")
+			require.NoError(t, s.Reserve(reflected, tlb.MustFromTON("40").Nano(), 11))
+			s.Release(reflected)
+		}
+
+		require.NoError(t, s.AddUnconfirmed(11, 1000, tx))
+		require.Empty(t, s.queuedTxs)
+		requireCounted()
+
+		require.NoError(t, s.MarkFinalized(11, true, 0, uint64(time.Now().UnixMilli())))
+		requireCounted()
+	})
+
+	t.Run("queued transaction counts whatever the snapshot", func(t *testing.T) {
+		s := NewTxStore()
+		tx := newQueuedTx("60")
+		require.NoError(t, s.Reserve(tx, balance, 10))
+		require.ErrorContains(t, s.Reserve(newQueuedTx("60"), balance, 20), "insufficient balance")
+
+		s.Release(tx)
+		require.NoError(t, s.Reserve(newQueuedTx("60"), balance, 20))
+	})
+}

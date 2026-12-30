@@ -17,6 +17,7 @@ type Tx struct {
 	From            address.Address               // wallet used to send the message
 	To              address.Address               // destination address
 	Amount          tlb.Coins                     // amount to send
+	MaxDebit        tlb.Coins                     // balance the wallet needs to send the tx: Amount plus wallet gas
 	Body            *cell.Cell                    // optional body to attach
 	StateInit       *cell.Cell                    // optional, for deploying new contracts
 	Bounceable      bool                          // whether the destination is bounceable
