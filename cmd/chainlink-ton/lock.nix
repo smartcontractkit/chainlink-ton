@@ -1,5 +1,5 @@
 # Notice: `pkgs.lib.fakeHash` can be used as a placeholder,
 #   but `lock-nix-tidy` will only replace actual hashes.
 {pkgs}: {
-  chainlink-ton = "sha256-tyOgXlGAmnCIj34xMoi2vDY0Lz6MYEQrqyDF9iY/jdQ=";
+  chainlink-ton = "sha256-Wng6fvhAsaSSDLe2FHftM2mHjOr1o2C27DQnfiniQlg=";
 }

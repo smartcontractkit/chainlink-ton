@@ -1,3 +1,3 @@
 {pkgs}: {
-  oplint = "sha256-tyOgXlGAmnCIj34xMoi2vDY0Lz6MYEQrqyDF9iY/jdQ=";
+  oplint = "sha256-Wng6fvhAsaSSDLe2FHftM2mHjOr1o2C27DQnfiniQlg=";
 }
