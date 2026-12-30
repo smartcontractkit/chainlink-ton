@@ -20,7 +20,10 @@ import * as tr from '../../../testing/wrappers/ccip/TestReceiver'
 import * as of from '@chainlink/ton-ccip-contracts/bindings/OffRamp'
 import * as rt from '@chainlink/ton-ccip-contracts/bindings/Router'
 import * as deposit from '@chainlink/ton-ccip-contracts/bindings/account/DepositAccount'
-import { JettonWallet } from '@chainlink/ton-ccip-contracts/bindings/cct/JettonWallet'
+import {
+  JettonWallet,
+  CCT_ReturnExcessesBack,
+} from '@chainlink/ton-ccip-contracts/bindings/cct/JettonWallet'
 import * as tp from '@chainlink/ton-ccip-contracts/bindings/pool/TokenPool'
 import * as trg from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistryEntry'
 import * as tar from '@chainlink/ton-ccip-contracts/bindings/TokenAdminRegistry'
@@ -2178,6 +2181,12 @@ describe('OffRamp - Execute', () => {
         to: setup.router.address,
         op: rt.Router_RelayReleaseOrMint.PREFIX,
         success: true,
+        // The relay carries the caller of Execute, so the jetton's unused TON returns to it.
+        body: (body) =>
+          !!body &&
+          rt.Router_RelayReleaseOrMint.fromSlice(body.beginParse()).sendExcessesTo.equals(
+            setup.transmitters[0].address,
+          ),
       })
       expect(result.transactions).toHaveTransaction({
         from: setup.router.address,
@@ -2219,6 +2228,15 @@ describe('OffRamp - Execute', () => {
         to: executorAddress,
         op: deposit.DepositAccount_ForwardNotification.PREFIX,
         success: true,
+      })
+
+      // The receiver's jetton wallet returns the transfer's unused TON to the caller of Execute.
+      expect(result.transactions).toHaveTransaction({
+        from: await setup.jettonMinter.getWalletAddress(receiverAccount),
+        to: setup.transmitters[0].address,
+        op: CCT_ReturnExcessesBack.PREFIX,
+        success: true,
+        value: (v) => v !== undefined && v > 0n,
       })
 
       // 6. The delivery is reported independently of execution: ReceiveExecutor
@@ -2910,8 +2928,21 @@ describe('OffRamp - Execute', () => {
         setup.DEFAULT_TOKEN_AMOUNT * 10n,
       )
 
-      // Manual execute should retry the releaseOrMint and succeed.
-      const manualResult = await setup.manualExecuteReport(report, undefined, true)
+      // Manual execute from another caller should retry the releaseOrMint and succeed.
+      const manualExecutor = await blockchain.treasury('manualExecutor')
+      const manualResult = await setup.manualExecuteReport(report, undefined, true, manualExecutor)
+      // The executor is reused, and the jetton's unused TON returns to the caller of the retry.
+      expect(manualResult.transactions).toHaveTransaction({
+        from: setup.offRamp.address,
+        to: setup.router.address,
+        op: rt.Router_RelayReleaseOrMint.PREFIX,
+        success: true,
+        body: (body) =>
+          !!body &&
+          rt.Router_RelayReleaseOrMint.fromSlice(body.beginParse()).sendExcessesTo.equals(
+            manualExecutor.address,
+          ),
+      })
       expect(manualResult.transactions).toHaveTransaction({
         from: setup.router.address,
         to: setup.tokenPool.address,
@@ -3027,6 +3058,12 @@ describe('OffRamp - Execute', () => {
         to: setup.router.address,
         op: rt.Router_RelayReleaseOrMint.PREFIX,
         success: true,
+        // The relay carries the caller of Execute, so the jetton's unused TON returns to it.
+        body: (body) =>
+          !!body &&
+          rt.Router_RelayReleaseOrMint.fromSlice(body.beginParse()).sendExcessesTo.equals(
+            setup.transmitters[0].address,
+          ),
       })
       expect(result.transactions).toHaveTransaction({
         from: setup.router.address,

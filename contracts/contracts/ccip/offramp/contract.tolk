@@ -11,7 +11,6 @@ import "../../lib/ocr/multi_ocr3_base"
 import "../../lib/ocr/types"
 import "../../lib/ocr/errors"
 import "../../lib/utils"
-import "../../lib/jetton/messages"
 import "../../lib/tvm/bounce"
 import "../../lib/tvm/errors"
 import "../lib/client/receiver/types"
@@ -137,8 +136,6 @@ fun onInternalMessage(in:InMessage) {
             assertSenderIsReceiverExecutor(msg.execId, in.senderAddress);
             onNotifyFailure(msg);
         }
-        // Passive excess return from a release/mint jetton transfer; retain it in the off-ramp.
-        ReturnExcessesBack => {}
         // Sender must be owner
         OffRamp_SetDynamicConfig => {
             val st = lazy Storage.load();
@@ -707,8 +704,7 @@ fun onReleaseOrMint(st: Storage, sendExecutor: address, msg: OffRamp_ReleaseOrMi
             request: msg.request,
             requestedFinalityConfig: msg.requestedFinalityConfig,
             replyTo: sendExecutor,
-            // TODO[TP]: [NONEVM-5336] consider routing to the original transmitter
-            sendExcessesTo: contract.getAddress(),
+            sendExcessesTo: msg.excessesTo,
         }
     });
     relayMsg.send(SEND_MODE_CARRY_ALL_REMAINING_MESSAGE_VALUE | SEND_MODE_BOUNCE_ON_ACTION_FAIL);

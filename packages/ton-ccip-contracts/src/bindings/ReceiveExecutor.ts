@@ -843,6 +843,7 @@ export const OffRamp_NotifyFailure = {
  >     destGasAmount: coins
  >     requestedFinalityConfig: uint32
  >     request: Cell<TokenPool_ReleaseOrMintInV1>
+ >     excessesTo: address
  > }
  */
 export interface OffRamp_ReleaseOrMint {
@@ -853,6 +854,7 @@ export interface OffRamp_ReleaseOrMint {
     destGasAmount: coins
     requestedFinalityConfig: uint32
     request: TokenPool_ReleaseOrMintInV1
+    excessesTo: c.Address
 }
 
 export const OffRamp_ReleaseOrMint = {
@@ -865,6 +867,7 @@ export const OffRamp_ReleaseOrMint = {
         destGasAmount: coins
         requestedFinalityConfig: uint32
         request: TokenPool_ReleaseOrMintInV1
+        excessesTo: c.Address
     }): OffRamp_ReleaseOrMint {
         return {
             $: 'OffRamp_ReleaseOrMint',
@@ -882,6 +885,7 @@ export const OffRamp_ReleaseOrMint = {
             destGasAmount: s.loadCoins(),
             requestedFinalityConfig: s.loadUintBig(32),
             request: loadCellRef<TokenPool_ReleaseOrMintInV1>(s, TokenPool_ReleaseOrMintInV1.fromSlice),
+            excessesTo: s.loadAddress(),
         }
     },
     store(self: OffRamp_ReleaseOrMint, b: c.Builder): void {
@@ -892,6 +896,7 @@ export const OffRamp_ReleaseOrMint = {
         b.storeCoins(self.destGasAmount);
         b.storeUint(self.requestedFinalityConfig, 32);
         storeCellRef<TokenPool_ReleaseOrMintInV1>(self.request, b, TokenPool_ReleaseOrMintInV1.store);
+        b.storeAddress(self.excessesTo);
     },
     toCell(self: OffRamp_ReleaseOrMint): c.Cell {
         return makeCellFrom<OffRamp_ReleaseOrMint>(self, OffRamp_ReleaseOrMint.store);
