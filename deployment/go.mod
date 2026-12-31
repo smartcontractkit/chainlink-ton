@@ -4,11 +4,6 @@ go 1.27.1
 
 toolchain go1.27.4
 
-// TMP: remove in follow up PR
-replace github.com/smartcontractkit/chainlink-ton/cciplib => ../cciplib
-
-replace github.com/smartcontractkit/chainlink-ton => ../
-
 require (
 	github.com/Masterminds/semver/v3 v3.5.0
 	github.com/ethereum/go-ethereum v1.17.4
@@ -21,7 +16,7 @@ require (
 	github.com/smartcontractkit/chainlink-common v0.11.2-0.20260915214759-02f2214d5823
 	github.com/smartcontractkit/chainlink-deployments-framework v0.126.0
 	github.com/smartcontractkit/chainlink-protos/job-distributor v0.20.0
-	github.com/smartcontractkit/chainlink-ton v1.0.5-0.20261120192314-cbcce0c797bc
+	github.com/smartcontractkit/chainlink-ton v1.0.5-0.20261222105327-9ba5d5a64f1a
 	github.com/smartcontractkit/chainlink-ton/cciplib v0.1.1-0.20261218135952-a79cf790f55f
 	github.com/smartcontractkit/mcms v0.55.3-0.20260924131108-702d781252f8
 	github.com/stretchr/testify v1.12.1
