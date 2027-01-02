@@ -1,7 +1,7 @@
 # Notice: `pkgs.lib.fakeHash` can be used as a placeholder,
 #   but `lock-nix-tidy` will only replace actual hashes.
 {pkgs}: {
-  contracts = "sha256-Mvt2MoM0ECl/hQac76s/14D1kLRFDZYazr+tfdzVyjQ=";
+  contracts = "sha256-E0vC/NofY3IIpB/w9lHeuulBMD3ga6kMXsMDTq9JwqY=";
   contracts-jetton = "sha256-EZtvTf19MjSKTWNir6pcP9XHwUIpE4ILSlhS+cQD/7w=";
 
   # Published release tarballs (GH release `contracts/<version>`).
